@@ -71,8 +71,8 @@ const transitionActions = [...ACTION_GROUPS.transition];
 	<canvas id="l2d-canvas" class="l2d-canvas-hidden" aria-label="当前角色 Live2D 互动舞台"></canvas>
 	<div id="l2d-loading" class="l2d-load-card">
 	 <div class="l2d-load-content">
-	  <div id="l2d-loading-title" class="l2d-load-title">{selectable?"准备就绪":`正在唤醒${ch.shortName}…`}</div>
-	  <div id="l2d-hint" class="l2d-load-hint">{selectable?"选择角色或开启舞台，即可开始互动。":"正在准备…"}</div>
+	  <div id="l2d-loading-title" class="l2d-load-title">{selectable?"今天想见哪位？":`正在唤醒${ch.shortName}…`}</div>
+	  <div id="l2d-hint" class="l2d-load-hint">{selectable?"选定角色后开启互动，走进放学后的奉仕部。":"正在准备…"}</div>
 	  <div class="l2d-progress"><div id="l2d-bar"></div></div>
 	  <button class="l2d-activate" id="l2d-activate" type="button" hidden={!selectable}>开启互动</button>
 	 </div>
@@ -83,6 +83,17 @@ const transitionActions = [...ACTION_GROUPS.transition];
 	<span id="l2d-status">{selectable?"模型按需加载 · 离开舞台停止渲染":initialStatus}</span>
 </p>
 </div>
+
+{selectable && <aside class="l2d-exhibit-guide" aria-label="互动展厅导览">
+ <div class="l2d-guide-heading"><small>EXHIBIT GUIDE / 互动指南</small><h3>放学后的三种相遇。</h3><p>从三位角色中任选一位入场，再亲自探索她的小动作与表情。</p></div>
+ <div class="l2d-guide-features">
+  <div><Icon name="fa6-solid:shirt" /><span><strong>换装与姿态</strong><small>2 套服装 · 3 种常驻姿态</small></span></div>
+  <div><Icon name="fa6-solid:face-smile" /><span><strong>表情收藏</strong><small>14 种情绪变化</small></span></div>
+  <div><Icon name="fa6-solid:person-running" /><span><strong>动作演出</strong><small>主动作、特效与姿态过渡</small></span></div>
+  <div><Icon name="fa6-solid:eye" /><span><strong>实时互动</strong><small>目光跟随与口型演示</small></span></div>
+ </div>
+ <p class="l2d-guide-note"><Icon name="fa6-solid:circle-info" /> 互动舞台开启后，此处即显示演出控制台。未开启时不加载模型。</p>
+</aside>}
 
 <!-- A fieldset makes actions genuinely inert until the requested model is committed. -->
 <fieldset id="l2d-controls" class="l2d-controls" disabled>

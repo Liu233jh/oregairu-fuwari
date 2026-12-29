@@ -2,6 +2,7 @@
 	import { onMount, tick } from "svelte";
 	import { musicTracks, type MusicTrack } from "../data/music-tracks";
 	import { url } from "../utils/url-utils";
+	import { articleRoute, nextReadingId, rememberBall, restoreBall, containBall, placePanel, normalizedPoint, type Point, type ViewportBounds, type Placement } from "../scripts/music-player-state";
 
 	type Track = MusicTrack & { local?: boolean; digest?: string };
 	type StoredTrack = { id: string; title: string; file: File; created: number; kind?: MusicTrack["kind"]; digest?: string };
@@ -28,6 +29,21 @@
 	let audio: HTMLAudioElement;
 	let launcher: HTMLButtonElement;
 	let panel: HTMLElement;
+	let safeArea: HTMLElement;
+	let readingMode = false;
+	let readingSuppressed = false;
+	let readingPage = false;
+	let autoplayBlocked = false;
+	let playOrigin: "reading" | "manual" = "manual";
+	let pageObserver: MutationObserver | undefined;
+	let pageJob: ReturnType<typeof setTimeout> | undefined;
+	let ballRatio: Point = {x: 0, y: 1};
+	let ball: Point | undefined;
+	let panelPlacement: Placement | undefined;
+	let panelStyle = "";
+	let drag: {pointer: number; start: Point; initial: Point; moved: boolean} | undefined;
+	let dragging = false;
+	let suppressClick = false;
 	let open = false;
 	let playing = false;
 	let loading = false;
@@ -48,6 +64,7 @@
 
 	$: selected = tracks.find(track => track.id === activeId);
 	$: visibleTracks = tracks.filter(track => queueFilter === "all" || (queueFilter === "instrumental" ? track.kind === "instrumental" : track.kind === "op" || track.kind === "ed"));
+	$: panelStyle = panelPlacement ? `left:${panelPlacement.left}px;width:${panelPlacement.width}px;max-height:${panelPlacement.maxHeight}px;${panelPlacement.top !== undefined ? `top:${panelPlacement.top}px;bottom:auto` : `bottom:${panelPlacement.bottom}px;top:auto`}` : "";
 	$: if (mounted && audio) {
 		audio.volume = volume;
 		audio.muted = muted;
@@ -107,7 +124,7 @@
 		if (!mounted) return;
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({
-				id: activeId, volume, muted, filter: queueFilter,
+				id: activeId, volume, muted, filter: queueFilter, readingMode, readingSuppressed, ballRatio,
 				time: loadedId === activeId ? currentTime : (resumeId === activeId ? resumeTime : 0),
 			}));
 		} catch { /* playback still works without storage */ }
@@ -119,11 +136,15 @@
 			if (saved && typeof saved === "object") {
 				volume = Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : volume;
 				muted = saved.muted === true;
+				readingMode = saved.readingMode === true;
+				readingSuppressed = saved.readingSuppressed === true;
+				if (saved.ballRatio && typeof saved.ballRatio === "object") ballRatio = normalizedPoint(saved.ballRatio);
 				if (["all", "instrumental", "songs"].includes(saved.filter)) queueFilter = saved.filter;
 				resumeId = typeof saved.id === "string" ? saved.id : "";
 				resumeTime = Number.isFinite(saved.time) ? Math.max(0, saved.time) : 0;
 			}
 		} catch { /* defaults */ }
+		updateBall();
 		try {
 			const savedTracks = await readStoredTracks();
 			if (!mounted) return;
@@ -136,14 +157,18 @@
 		} else if (!tracks.some(track => track.id === activeId)) {
 			activeId = tracks[0]?.id ?? "";
 		}
+		schedulePageCheck();
 	}
 
-	async function chooseTrack(id: string, play = true, restore = false) {
+	async function chooseTrack(id: string, play = true, restore = false, origin: "reading" | "manual" = "manual") {
 		const track = tracks.find(item => item.id === id);
 		if (!track || !audio) return;
 		const token = ++generation;
+		playOrigin = origin;
+		if (origin === "manual" && readingMode) readingSuppressed = true;
+		if (origin === "reading") autoplayBlocked = false;
 		message = "";
-		if (loadedId !== id) {
+		if (loadedId !== id || audio.error) {
 			audio.pause();
 			activeId = id;
 			loadedId = id;
@@ -161,6 +186,7 @@
 			return;
 		}
 		loading = true;
+		savePreferences();
 		try {
 			await audio.play();
 		} catch (error) {
@@ -168,7 +194,10 @@
 			loading = false;
 			playing = false;
 			if (error instanceof DOMException && error.name === "AbortError") return;
-			message = "无法播放这首歌，请确认浏览器支持此格式或音频仍可访问。";
+			if (origin === "reading") {
+				autoplayBlocked = true;
+				message = "浏览器没有允许自动播放，点一下「开始阅读音乐」即可。";
+			} else message = "无法播放这首歌，请确认浏览器支持此格式或音频仍可访问。";
 		}
 	}
 
@@ -176,6 +205,8 @@
 		if (!selected || !audio) { setOpen(true); return; }
 		if (playing || loading) {
 			++generation;
+			if (readingMode) readingSuppressed = true;
+			playOrigin = "manual";
 			audio.pause();
 			playing = false;
 			loading = false;
@@ -189,6 +220,117 @@
 		const index = visibleTracks.findIndex(track => track.id === activeId);
 		const next = index === -1 ? (direction > 0 ? 0 : visibleTracks.length - 1) : (index + direction + visibleTracks.length) % visibleTracks.length;
 		void chooseTrack(visibleTracks[next].id);
+	}
+	function stopAutomaticReading() {
+		if (playOrigin !== "reading" || !audio) return;
+		++generation;
+		audio.pause();
+		playing = loading = false;
+	}
+	function startReading(force = false) {
+		if (!readingMode || !readingPage || (!force && (readingSuppressed || autoplayBlocked))) return;
+		if (!force && audio && !audio.paused) return;
+		const id = nextReadingId(builtInTracks, force ? "" : loadedId);
+		if (!id) return;
+		readingSuppressed = false;
+		autoplayBlocked = false;
+		void chooseTrack(id, true, false, "reading");
+	}
+	function toggleReadingMode() {
+		readingMode = !readingMode;
+		readingSuppressed = false;
+		autoplayBlocked = false;
+		if (readingMode && readingPage) startReading(true);
+		else if (!readingMode) stopAutomaticReading();
+		message = readingMode ? "已开启阅读模式：阅读文章时自动随机播放纯音乐。" : "已关闭阅读模式，手动选歌仍可播放。";
+		savePreferences();
+	}
+	function resumeReading() {
+		readingSuppressed = false;
+		autoplayBlocked = false;
+		startReading(true);
+		savePreferences();
+	}
+	function endedTrack() {
+		if (playOrigin === "reading") {
+			if (!readingMode || !readingPage || readingSuppressed) { playing = loading = false; return; }
+			const id = nextReadingId(builtInTracks, loadedId);
+			if (id) void chooseTrack(id, true, false, "reading");
+			return;
+		}
+		step(1);
+	}
+	function updateReadingPage() {
+		pageObserver?.disconnect();
+		pageObserver = undefined;
+		// The online article island hydrates after navigation: wait for an actual article.
+		const route = articleRoute(location.pathname, location.search, import.meta.env.BASE_URL);
+		const actual = route === "static" ? !!document.querySelector("main #post-container") : route === "online" ? !!document.querySelector("main article") : false;
+		const was = readingPage;
+		readingPage = actual;
+		if (!actual && route === "online") {
+			const main = document.querySelector("main");
+			if (main) {
+				pageObserver = new MutationObserver(() => { if (main.querySelector("article")) schedulePageCheck(); });
+				pageObserver.observe(main,{childList:true,subtree:true});
+			}
+		}
+		if (!actual && was) stopAutomaticReading();
+		if (actual && !was) startReading();
+	}
+	function schedulePageCheck() {
+		clearTimeout(pageJob);
+		pageJob = setTimeout(updateReadingPage, 0);
+	}
+	function viewportBounds(): ViewportBounds {
+		const safe = safeArea?.getBoundingClientRect();
+		const vv = window.visualViewport;
+		const left = vv?.offsetLeft ?? 0, top = vv?.offsetTop ?? 0;
+		return {
+			left: Math.max(safe?.left ?? 8, left + 8),
+			top: Math.max(safe?.top ?? 8, top + 8),
+			right: Math.min(safe?.right ?? innerWidth - 8, left + (vv?.width ?? innerWidth) - 8),
+			bottom: Math.min(safe?.bottom ?? innerHeight - 8, top + (vv?.height ?? innerHeight) - 8),
+		};
+	}
+	function ballSize() { return launcher?.offsetWidth || 48; }
+	function updateBall() {
+		if (!mounted) return;
+		const bounds = viewportBounds(), size = ballSize();
+		ball = restoreBall(ballRatio, bounds, size);
+		panelPlacement = placePanel(ball,bounds,size,document.documentElement.clientHeight);
+	}
+	function startDrag(event: PointerEvent) {
+		if (!event.isPrimary || event.button !== 0) return;
+		suppressClick = false;
+		const rect = launcher.getBoundingClientRect();
+		drag = {pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},initial:{x:rect.left,y:rect.top},moved:false};
+		launcher.setPointerCapture(event.pointerId);
+	}
+	function moveDrag(event: PointerEvent) {
+		if (!drag || drag.pointer !== event.pointerId) return;
+		const dx = event.clientX - drag.start.x, dy = event.clientY - drag.start.y;
+		if (!drag.moved && Math.hypot(dx,dy)<6) return;
+		drag.moved = dragging = true;
+		open = false;
+		const bounds=viewportBounds(),size=ballSize();
+		ball=containBall({x:drag.initial.x+dx,y:drag.initial.y+dy},bounds,size);
+		ballRatio=rememberBall(ball,bounds,size);
+		panelPlacement=placePanel(ball,bounds,size,document.documentElement.clientHeight);
+		event.preventDefault();
+	}
+	function finishDrag(event: PointerEvent) {
+		if (!drag || drag.pointer!==event.pointerId) return;
+		suppressClick = drag.moved;
+		drag = undefined;
+		dragging = false;
+		if (launcher.hasPointerCapture(event.pointerId)) launcher.releasePointerCapture(event.pointerId);
+		savePreferences();
+	}
+	function ballClick(event: MouseEvent) {
+		const ignore = suppressClick && event.detail !== 0;
+		suppressClick = false;
+		if (!ignore) void setOpen(!open);
 	}
 	function seek(event: Event) {
 		if (!audio || !duration || !Number.isFinite(duration)) return;
@@ -329,6 +471,7 @@
 
 	async function setOpen(value: boolean, focus = false) {
 		open = value;
+		if (value) updateBall();
 		if (focus) {
 			await tick();
 			launcher?.focus();
@@ -337,6 +480,7 @@
 
 	onMount(() => {
 		mounted = true;
+		updateBall();
 		void loadPreferences();
 		const handleKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && open && panel?.contains(document.activeElement)) void setOpen(false, true);
@@ -344,6 +488,12 @@
 		const handleHide = () => savePreferences();
 		window.addEventListener("keydown", handleKey);
 		window.addEventListener("pagehide", handleHide);
+		window.addEventListener("resize", updateBall);
+		window.visualViewport?.addEventListener("resize",updateBall);
+		window.visualViewport?.addEventListener("scroll",updateBall);
+		document.addEventListener("swup:page:view",schedulePageCheck);
+		document.addEventListener("swup:content:replace",schedulePageCheck);
+		window.addEventListener("popstate",schedulePageCheck);
 		return () => {
 			savePreferences();
 			mounted = false;
@@ -351,6 +501,14 @@
 			audio?.pause();
 			window.removeEventListener("keydown", handleKey);
 			window.removeEventListener("pagehide", handleHide);
+			window.removeEventListener("resize",updateBall);
+			window.visualViewport?.removeEventListener("resize",updateBall);
+			window.visualViewport?.removeEventListener("scroll",updateBall);
+			document.removeEventListener("swup:page:view",schedulePageCheck);
+			document.removeEventListener("swup:content:replace",schedulePageCheck);
+			window.removeEventListener("popstate",schedulePageCheck);
+			pageObserver?.disconnect();
+			clearTimeout(pageJob);
 			objectUrls.forEach(src => URL.revokeObjectURL(src));
 			objectUrls.clear();
 			localDb?.then(db => db.close()).catch(() => {});
@@ -386,24 +544,30 @@
 	</svg>
 {/snippet}
 
-<div class="spring-music" class:expanded={open}>
-	<!-- One media element outside Swup's replaced content; never starts automatically. -->
+<div class="spring-music" class:expanded={open} style={ball ? `left:${ball.x}px;top:${ball.y}px;bottom:auto` : ""}>
+	<span class="viewport-safety" bind:this={safeArea} aria-hidden="true"></span>
+	<!-- One media element outside Swup; auto starts only after explicit reading-mode opt-in. -->
 	<audio bind:this={audio} preload="none"
 		on:playing={() => { playing = true; loading = false; message = ""; }}
-		on:pause={() => { playing = false; loading = false; savePreferences(); }}
+		on:pause={() => { if (audio.paused) { playing = false; loading = false; savePreferences(); } }}
 		on:waiting={() => { if (audio && !audio.paused) loading = true; }}
 		on:loadedmetadata={metadata}
 		on:durationchange={metadata}
 		on:timeupdate={timeChanged}
-		on:ended={() => step(1)}
+		on:ended={endedTrack}
 		on:error={onMediaError}></audio>
 
 	{#if open}
-		<section class="music-panel" id="spring-music-panel" bind:this={panel} aria-label="音乐播放器">
+		<section class="music-panel" id="spring-music-panel" bind:this={panel} style={panelStyle} aria-label="音乐播放器">
 			<header class="panel-heading">
 				<div class="heading-copy"><span>AFTER SCHOOL · MUSIC</span><h2>部室唱片机</h2></div>
 				<button type="button" class="icon-button" title="收起播放器" aria-label="收起播放器" on:click={() => setOpen(false, true)}>{@render glyph("down")}</button>
 			</header>
+			<div class="reading-mode">
+				<div><strong>阅读模式 · 自动纯音乐</strong><small>{readingMode ? readingPage ? readingSuppressed || autoplayBlocked ? "已暂停自动播放，点下面继续" : "只在文章中随机播放两首纯音乐" : "已开启，进入文章后播放" : "默认关闭，自主选择开启"}</small></div>
+				<button type="button" class="mode-switch" role="switch" aria-checked={readingMode} aria-label="阅读模式自动播放纯音乐" on:click={toggleReadingMode}><span></span></button>
+			</div>
+			{#if readingMode && readingPage && (readingSuppressed || autoplayBlocked)}<button type="button" class="resume-reading" on:click={resumeReading}>开始阅读音乐</button>{/if}
 			<div class="now-playing">
 				<div class="album" class:spinning={playing && !loading}>
 					{#if selected?.cover}<img src={selected.cover} alt="" />{:else}<div class="record"><i></i><i></i><i></i><b>{@render glyph("note")}</b></div>{/if}
@@ -463,40 +627,43 @@
 				<div class="empty"><span>♫</span><p>{tracks.length ? "这个分类暂无音乐" : "唱片架暂时是空的"}</p><small>{tracks.length ? "试试切换到全部歌单，或导入相应分类。" : "导入本机 MP3 等音频，开始你的私人部室歌单。"}</small></div>
 			{/if}
 			{#if message}<p class="status" role="status">{message}</p>{/if}
-			<p class="privacy-note">本地导入仅保存在此浏览器，不会上传。音乐由你主动开启，站内浏览不打断。</p>
+			<p class="privacy-note">本地导入仅保存在此浏览器。手动播放站内不中断，阅读模式仅在文章中自动播放。</p>
 		</section>
 	{/if}
-	<div class="dock">
-		<button type="button" class="launcher" bind:this={launcher} aria-expanded={open} aria-controls={open ? "spring-music-panel" : undefined} on:click={() => setOpen(!open)}>
-			<span class="launcher-art" class:spinning={playing && !loading}>{@render glyph("note")}</span>
-			<span class="launcher-copy"><strong>{selected?.title || "部室唱片机"}</strong><small>{playing ? "播放中" : loading ? "加载中" : selected ? "音乐 · 已暂停" : "打开音乐歌单"}</small></span>
-			{#if open}<span class="launcher-chevron">{@render glyph("down")}</span>{/if}
-		</button>
-		<button type="button" class="dock-play" title={playing || loading ? "暂停音乐" : selected ? "播放音乐" : "打开音乐歌单"} aria-label={playing || loading ? "暂停音乐" : selected ? "播放音乐" : "打开音乐歌单"} on:click={togglePlayback}>
-			{#if loading}<span class="loader" aria-hidden="true"></span>{:else}{@render glyph(playing ? "pause" : selected ? "play" : "queue")}{/if}
-		</button>
-	</div>
+	<button type="button" class="launcher" class:dragging class:active={playing || loading} bind:this={launcher}
+		aria-expanded={open} aria-controls={open ? "spring-music-panel" : undefined} aria-label={open ? "收起部室唱片机" : "打开部室唱片机（可拖动）"}
+		title={selected?.title ? `${selected.title} · ${playing ? "播放中" : "可拖动"}` : "部室唱片机 · 可拖动"}
+		on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={finishDrag} on:pointercancel={finishDrag} on:lostpointercapture={finishDrag} on:click={ballClick}>
+		<span class="ball-record" class:spinning={playing && !loading}>{@render glyph("note")}</span>
+		{#if playing || loading}<span class="playing-dot" aria-hidden="true"></span>{/if}
+	</button>
 </div>
 
 <style>
-	.spring-music{position:fixed;z-index:45;left:clamp(.75rem,2vw,1.5rem);bottom:max(.8rem,env(safe-area-inset-bottom));font-size: .88rem;color:inherit;--music-accent:#4e8cba;--music-border:color-mix(in srgb,var(--primary) 19%,var(--line-divider));--music-glow:color-mix(in srgb,var(--primary) 14%,transparent)}
+	.spring-music{position:fixed;z-index:45;left:.75rem;bottom:max(.8rem,env(safe-area-inset-bottom));font-size: .88rem;color:inherit;--music-accent:#4e8cba;--music-border:color-mix(in srgb,var(--primary) 19%,var(--line-divider));--music-glow:color-mix(in srgb,var(--primary) 14%,transparent)}
 	:global(.dark) .spring-music{--music-accent:#9ac7ec}
 	.spring-music svg{width:1.15rem;height:1.15rem;flex-shrink:0}
 	.spring-music button:focus-visible,.import-button:focus-within{outline:2px solid var(--primary);outline-offset:2px}
 	.spring-music button:disabled{opacity:.35;cursor:not-allowed}
-	.dock,.music-panel{background:var(--card-bg);border:1px solid var(--music-border);box-shadow:0 6px 32px var(--music-glow),0 3px 12px #122d4520}
-	.dock{display:flex;align-items:center;gap:.35rem;border-radius:1.15rem;padding:.35rem .4rem .35rem .35rem;width:max-content;max-width:min(19rem,calc(100vw - 1.5rem))}
-	.launcher{display:flex;align-items:center;gap:.55rem;min-width:0;text-align:left;border-radius:.9rem}
-	.launcher-art{height:2.65rem;width:2.65rem;flex:none;display:grid;place-items:center;border-radius:.9rem;background:linear-gradient(145deg,#83b5da,#c2d9e7 48%,#eabed1);color:#244b66}
-	.launcher-art svg{width:1.35rem;height:1.35rem}
-	.launcher-copy{min-width:0;display:grid;gap:.1rem}
-	.launcher-copy strong{font-size:.85rem;font-weight:780;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:10rem}
-	.launcher-copy small{font-size:.65rem;opacity:.65;white-space:nowrap}
-	.launcher-chevron{display:grid;place-items:center;width:1.2rem}
-	.dock-play{height:2.5rem;width:2.5rem;flex:none;display:grid;place-items:center;border-radius:.8rem;color:var(--music-accent);background:color-mix(in srgb,var(--music-accent) 10%,transparent)}
-	.dock-play:hover,.icon-button:hover,.transport-button:hover{background:var(--btn-plain-bg-hover)}
-	.music-panel{position:absolute;bottom:calc(100% + .65rem);left:0;width:min(21.75rem,calc(100vw - 1.5rem));max-height:min(39rem,calc(100dvh - 6rem - env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain;border-radius:1.35rem;padding:1.05rem;animation:music-in .2s ease-out;scrollbar-width:thin}
-	@keyframes music-in{from{opacity:0;transform:translateY(.35rem) scale(.985)}}
+	.viewport-safety{position:fixed;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));visibility:hidden;pointer-events:none}
+	.launcher,.music-panel{background:var(--card-bg);border:1px solid var(--music-border);box-shadow:0 6px 28px var(--music-glow),0 3px 12px #122d4520}
+	.launcher{position:relative;display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;touch-action:none;user-select:none;cursor:grab;transition:box-shadow .18s ease}
+	.launcher.dragging{cursor:grabbing;box-shadow:0 0 0 3px var(--music-glow),0 8px 32px #122d4533}
+	.launcher.active{border-color:var(--music-accent)}
+	.ball-record{height:2.5rem;width:2.5rem;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#83b5da,#c2d9e7 48%,#eabed1);color:#244b66}
+	.ball-record svg{width:1.25rem;height:1.25rem}
+	.ball-record.spinning{animation:record-turn 12s linear infinite}
+	.playing-dot{position:absolute;right:.02rem;bottom:.09rem;border-radius:50%;width:.6rem;height:.6rem;background:#67baa2;border:2px solid var(--card-bg)}
+	.music-panel{position:fixed;left:.75rem;bottom:4.4rem;width:min(21.25rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 5rem);overflow:auto;overscroll-behavior:contain;border-radius:1.25rem;padding:.9rem;animation:music-in .18s ease-out;scrollbar-width:thin}
+	@keyframes music-in{from{opacity:0}}
+	.reading-mode{display:flex;align-items:center;justify-content:space-between;gap:.55rem;margin-bottom:.6rem;padding:.55rem .6rem;background:color-mix(in srgb,var(--music-accent) 8%,var(--card-bg));border-radius:.65rem}
+	.reading-mode strong{font-size:.77rem;font-weight:750;display:block}
+	.reading-mode small{display:block;line-height:1.4;font-size:.64rem;opacity:.7;margin-top:.12rem}
+	.mode-switch{width:2.55rem;height:1.48rem;flex:none;border-radius:1rem;display:flex;align-items:center;padding:.13rem;background:var(--line-divider)}
+	.mode-switch[aria-checked="true"]{background:var(--music-accent);justify-content:flex-end}
+	.mode-switch span{width:1.12rem;height:1.12rem;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0002}
+	.resume-reading{color:var(--music-accent);font-size:.75rem;padding:.4rem .5rem;margin-bottom:.6rem;width:100%;border:1px solid var(--music-border);border-radius:.5rem}
+	.icon-button:hover,.transport-button:hover{background:var(--btn-plain-bg-hover)}
 	.panel-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;gap:.5rem}
 	.heading-copy span{color:var(--music-accent);font-size:.62rem;font-weight:760;letter-spacing:.14em}
 	.heading-copy h2{font-size:1.25rem;line-height:1.25;font-weight:800;letter-spacing:.03em}
@@ -561,14 +728,6 @@
 	.empty small,.privacy-note,.status{font-size:.68rem;line-height:1.55}
 	.privacy-note{opacity:.6;margin:.65rem 0 0}
 	.status{color:var(--music-accent);background:var(--btn-regular-bg);border-radius:.5rem;padding:.45rem .6rem;margin:.55rem 0 0}
-	@media(max-width:700px){
-		.spring-music{left:.65rem;bottom:max(.65rem,env(safe-area-inset-bottom));}
-		.dock{max-width:calc(100vw - 1.3rem);padding:.25rem;gap:.2rem;border-radius:.95rem}
-		.launcher-art{width:2.3rem;height:2.3rem;border-radius:.75rem}
-		.launcher-copy strong{max-width:9rem;font-size:.8rem}
-		.launcher-copy small{font-size:.62rem}
-		.dock-play{width:2.3rem;height:2.3rem;border-radius:.72rem}
-		.music-panel{width:min(21rem,calc(100vw - 1.3rem));max-height:calc(100dvh - 5.1rem - env(safe-area-inset-bottom));padding:.9rem}
-	}
-	@media(prefers-reduced-motion:reduce){.music-panel,.spinning .record{animation:none}}
+	@media(max-width:700px){.music-panel{padding:.8rem}.launcher{width:3rem;height:3rem}}
+	@media(prefers-reduced-motion:reduce){.music-panel,.spinning .record,.ball-record.spinning{animation:none}}
 </style>

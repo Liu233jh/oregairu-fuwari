@@ -1262,7 +1262,43 @@ main#swup-container:has(.wa-band) {
 .l2d-unified .l2d-workbench { display:grid; grid-template-columns:minmax(0,1.27fr) minmax(0,1fr); align-items:start; gap:1rem; }
 .l2d-unified .l2d-display { position:sticky; top:5.8rem; min-width:0; }
 .l2d-unified .l2d-stage { height:clamp(365px,48vw,515px); margin-bottom:0!important; box-shadow:none; border-radius:.85rem; }
-.l2d-unified .l2d-stage img { height:100%; width:75%; }
+/* Resting stage: framed portrait above, rather than behind, its activation controls. */
+.l2d-unified .l2d-stage .l2d-poster { inset:2.65rem 1rem 9.4rem; overflow:visible; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.l2d-unified .l2d-stage .l2d-poster img {
+ width:auto; height:100%; max-width:80%; max-height:min(100%,235px); aspect-ratio:auto;
+ object-fit:contain; object-position:center; mask-image:none;
+ border-radius:.55rem; border:5px solid color-mix(in oklab,var(--card-bg) 94%,var(--c-char));
+ outline:1px solid var(--l2d-border); box-shadow:0 8px 28px -16px #132b4a88;
+}
+.l2d-unified .l2d-poster-veil { display:none; }
+.l2d-unified .l2d-stage[data-poster=true] .l2d-load-card { bottom:1rem; }
+.l2d-unified .l2d-stage[data-poster=true] .l2d-load-content {
+ background:transparent; backdrop-filter:none; border:0; box-shadow:none; padding:.3rem .4rem;
+}
+.l2d-unified .l2d-stage[data-poster=true] .l2d-load-title { font-size:1.1rem; letter-spacing:.02em; }
+.l2d-unified .l2d-stage[data-poster=true] .l2d-load-hint { max-width:25rem; margin:.28rem auto 0; }
+.l2d-unified .l2d-exhibit-guide { display:none; }
+.l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-controls { display:none; }
+.l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-exhibit-guide {
+ display:flex; flex-direction:column; justify-content:space-between; gap:1.1rem;
+ min-height:clamp(365px,48vw,515px); padding:clamp(1rem,2vw,1.5rem);
+ border:1px solid var(--l2d-border); border-radius:.85rem;
+ background:color-mix(in oklab,var(--c-char) 5%,var(--card-bg));
+}
+.l2d-guide-heading small { color:var(--c-char-dark); font-size:.64rem; font-weight:800; letter-spacing:.09em; }
+:root.dark .l2d-guide-heading small { color:var(--c-char); }
+.l2d-guide-heading h3 { font-size:clamp(1.15rem,2.2vw,1.5rem); font-weight:800; margin:.5rem 0; line-height:1.35; }
+.l2d-guide-heading p,.l2d-guide-note { font-size:.8rem; line-height:1.65; color:var(--text-75,var(--text-90,inherit)); }
+.l2d-guide-features { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; }
+.l2d-guide-features>div { display:flex; align-items:center; gap:.65rem; padding:.8rem .65rem; border:1px solid var(--l2d-border); border-radius:.65rem; background:var(--card-bg); min-width:0; }
+.l2d-guide-features svg { flex:none; font-size:1rem; color:var(--c-char-dark); }
+:root.dark .l2d-guide-features svg { color:var(--c-char); }
+.l2d-guide-features span { min-width:0; display:flex; flex-direction:column; gap:.22rem; }
+.l2d-guide-features strong { font-size:.8rem; line-height:1.25; }
+.l2d-guide-features small { font-size:.66rem; color:var(--text-75,var(--text-90,inherit)); line-height:1.4; }
+.l2d-guide-note { margin:0; padding-top:.7rem; border-top:1px solid var(--l2d-border); font-size:.72rem; }
+.l2d-guide-note svg { display:inline-block; margin-right:.25rem; color:var(--c-char-dark); }
+:root.dark .l2d-guide-note svg { color:var(--c-char); }
 .l2d-stage-label {
  position:absolute; z-index:3; left:1rem; right:1rem; top:.88rem; display:flex;
  justify-content:space-between; align-items:center; gap:.5rem; pointer-events:none;
@@ -1295,6 +1331,7 @@ main#swup-container:has(.wa-band) {
  .l2d-unified .l2d-workbench { grid-template-columns:1fr; }
  .l2d-unified .l2d-display { position:static; }
  .l2d-unified .l2d-stage { height:clamp(350px,60vw,500px); }
+ .l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-exhibit-guide { min-height:0; gap:.8rem; }
  .l2d-unified .l2d-control-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
 }
 @media (max-width:640px) {
@@ -1307,7 +1344,14 @@ main#swup-container:has(.wa-band) {
  .l2d-cast-tabs strong { font-size:.73rem; line-height:1.3; }
  .l2d-cast-tabs small { font-size:.5rem; }
  .l2d-unified .l2d-stage { height:clamp(310px,88vw,430px); }
- .l2d-unified .l2d-stage img { width:94%; height:100%; }
+ .l2d-unified .l2d-stage .l2d-poster { inset:2.3rem .75rem 9rem; }
+ .l2d-unified .l2d-stage .l2d-poster img { max-width:85%; max-height:min(100%,200px); border-width:4px; }
+ .l2d-unified .l2d-stage[data-poster=true] .l2d-load-card { bottom:.65rem; }
+ .l2d-guide-features { gap:.4rem; }
+ .l2d-guide-features>div { padding:.55rem .45rem; gap:.4rem; }
+ .l2d-guide-features svg { font-size:.85rem; }
+ .l2d-guide-features strong { font-size:.73rem; }
+ .l2d-guide-features small { font-size:.62rem; }
  .l2d-stage-label { font-size:.53rem; left:.65rem; right:.65rem; }
  .l2d-unified .l2d-control-grid { grid-template-columns:1fr!important; }
  .l2d-unified .l2d-panel .pill-btn { min-height:38px; }

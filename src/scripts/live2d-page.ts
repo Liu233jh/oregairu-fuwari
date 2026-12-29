@@ -105,7 +105,7 @@ class StageSession {
 		this.applyIdentity(this.desired);
 		if (this.selectable) {
 			this.updateControls();
-			this.showPoster("准备就绪", "选择角色或开启舞台，即可开始互动。", "开启互动");
+			this.showPoster("今天想见哪位？", "选定角色后开启互动，走进放学后的奉仕部。", "开启互动");
 		} else {
 			this.request(this.desired);
 		}
