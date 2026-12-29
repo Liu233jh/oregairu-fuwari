@@ -1,22 +1,54 @@
-import{json,sha256,rand,sameOrigin}from'../_lib.js';
-export async function onRequestPost({request,env}){
- try{
- if(!sameOrigin(request))return json({error:'bad origin'},403);
- const{email,code,nickname}=await request.json().catch(()=>({}));
- if(!email||!code)return json({error:'缺少邮箱或验证码'},400);
- const row=await env.DB.prepare('SELECT * FROM login_codes WHERE email=?').bind(email).first();
- if(!row||row.expires_at<Math.floor(Date.now()/1000))return json({error:'验证码过期'},400);
- if((row.attempts||0)>=5){await env.DB.prepare('DELETE FROM login_codes WHERE email=?').bind(email).run().catch(()=>{});return json({error:'尝试过多，请重新获取验证码'},429)}
- const hash=await sha256(email+code+env.CODE_PEPPER);
- if(row.code_hash!==hash){const r=await env.DB.prepare('UPDATE login_codes SET attempts=attempts+1 WHERE email=? AND code_hash=?').bind(email,row.code_hash).run().catch(()=>null);if((row.attempts||0)+1>=5)await env.DB.prepare('DELETE FROM login_codes WHERE email=?').bind(email).run().catch(()=>{});return json({error:'验证码不对'},400)}
- const consumed=await env.DB.prepare('DELETE FROM login_codes WHERE email=? AND code_hash=?').bind(email,hash).run();
- if(!consumed.meta||consumed.meta.changes!==1)return json({error:'验证码已失效，请重新获取'},400);
- const name=(nickname||'').slice(0,20)||email.split('@')[0];
- await env.DB.prepare("INSERT OR IGNORE INTO users(email,password_hash,name,email_verified) VALUES(?,'',?,1)").bind(email,name).run();
- const user=await env.DB.prepare('SELECT id,email,name AS nickname,role FROM users WHERE email=?').bind(email).first();
- if(!user)return json({error:'用户创建失败'},500);
- const token=rand(32);
- await env.DB.prepare("INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(await sha256(token),user.id).run();
- return json({user},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
- }catch(e){return json({error:'服务器错误: '+(e&&e.message||e)},500)}
+import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser } from '../_lib.js';
+import { rateLimit } from '../_rate.js';
+const MAX_CODE_ATTEMPTS = 20;
+export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
+  const body = await readJson(request);
+  const email = canonicalEmail(body?.email);
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
+  if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
+  try {
+    const now = Math.floor(Date.now()/1000);
+    const ip = request.headers.get('cf-connecting-ip') || '';
+    if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now))
+      return json({ error: '请求过于频繁，请稍后再试' }, 429);
+    const hash = await sha256(email + code + env.CODE_PEPPER);
+    const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
+    const token = rand(32), sessionHash = await sha256(token);
+    const eligible = 'email=? AND code_hash=? AND expires_at>? AND attempts<?';
+    const args = [email, hash, now, MAX_CODE_ATTEMPTS];
+    // D1 batch is one transaction. All writes are conditional on the same live
+    // code; the code is consumed only when a session has actually been created.
+    // A failure in any statement rolls back the new account, session and code.
+    const results = await env.DB.batch([
+      env.DB.prepare(`INSERT OR IGNORE INTO users(email,password_hash,name,email_verified)
+        SELECT ?,'',?,1 WHERE EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
+        AND NOT EXISTS(SELECT 1 FROM users WHERE lower(email)=?)`)
+        .bind(email,nickname||email.split('@')[0],...args,email),
+      env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
+        SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
+        AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
+        AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`)
+        .bind(sessionHash,email,email,...args),
+      env.DB.prepare(`UPDATE login_codes SET code_hash='',expires_at=0,attempts=?
+        WHERE ${eligible} AND EXISTS(SELECT 1 FROM sessions WHERE id=?)`)
+        .bind(MAX_CODE_ATTEMPTS,...args,sessionHash),
+      env.DB.prepare(`SELECT u.id,u.email,u.name AS nickname,u.role FROM sessions s
+        JOIN users u ON u.id=s.user_id WHERE s.id=?`).bind(sessionHash)
+    ]);
+    const user = results[3]?.results?.[0];
+    if (!user || results[1]?.meta?.changes !== 1 || results[2]?.meta?.changes !== 1) {
+      const wrong = await env.DB.prepare(`UPDATE login_codes SET attempts=attempts+1
+        WHERE email=? AND expires_at>? AND attempts<? AND code_hash<>?
+        RETURNING attempts`).bind(email,now,MAX_CODE_ATTEMPTS,hash).first();
+      if (wrong) return json({error:wrong.attempts>=MAX_CODE_ATTEMPTS?'验证码尝试次数已用完，请重新获取':'验证码不对',reason:wrong.attempts>=MAX_CODE_ATTEMPTS?'code_exhausted':'code_mismatch',remaining:MAX_CODE_ATTEMPTS-wrong.attempts},400);
+      const state = await env.DB.prepare("SELECT expires_at,attempts,code_hash='' AS used FROM login_codes WHERE email=?").bind(email).first();
+      if (!state || state.used) return json({error:'验证码未找到或已使用，请重新获取',reason:'code_unavailable'},400);
+      if (state.expires_at<=now) return json({error:'验证码已超过10分钟有效期，请重新获取',reason:'code_expired'},400);
+      if (state.attempts>=MAX_CODE_ATTEMPTS) return json({error:'验证码尝试次数已用完，请重新获取',reason:'code_exhausted'},400);
+      return json({error:'账号需要站长核对，请联系站长',reason:'account_conflict'},409);
+    }
+    return json({user:effectiveUser(env,user)},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+  } catch { return json({error:'登录服务暂不可用，请稍后再试'},503); }
 }

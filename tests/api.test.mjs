@@ -1,0 +1,207 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {onRequestPost as send} from '../functions/api/auth/request-code.js';
+import {onRequestPost as verify} from '../functions/api/auth/verify.js';
+import {onRequestPost as logout} from '../functions/api/auth/logout.js';
+import {onRequestGet as me} from '../functions/api/me.js';
+import {onRequestGet as activity} from '../functions/api/my-activity.js';
+import {onRequestGet as legacyActivity} from '../functions/api/me/activity.js';
+import {onRequestGet as overview} from '../functions/api/admin/overview.js';
+import * as adminPosts from '../functions/api/admin/posts.js';
+import * as articles from '../functions/api/articles.js';
+import * as comments from '../functions/api/comments.js';
+import {onRequestPost as react} from '../functions/api/react.js';
+import {sha256, sameOrigin} from '../functions/api/_lib.js';
+import {rateLimit} from '../functions/api/_rate.js';
+
+const base='https://oregairu.top';
+function fixture(){
+ const db=new DatabaseSync(':memory:');
+ for(const file of ['0001_init.sql','0002_auth_rate_limits.sql'])db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
+ const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return {results:db.prepare(sql).all(...vals)}},execute(){if(/^\s*SELECT/i.test(sql))return{results:db.prepare(sql).all(...vals),meta:{changes:0}};const r=db.prepare(sql).run(...vals);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.execute());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
+ const env={DB,CODE_PEPPER:'local-test-only',MAIL_FROM:'site@example.invalid',RESEND_API_KEY:'no-network',TURNSTILE_SECRET:'no-network',ADMIN_EMAIL:'owner@example.invalid'};
+ return {db,env};
+}
+function request(path,method='GET',body,cookie,headers={}){
+ return new Request(base+path,{method,headers:{'content-type':'application/json',origin:base,'cf-connecting-ip':'192.0.2.9',...(cookie?{cookie}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+}
+let code,sends;
+const originalFetch=globalThis.fetch;
+function networkMock(t){
+ code=undefined;sends=0;
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url)==='https://challenges.cloudflare.com/turnstile/v0/siteverify'){
+   const value=opts.body.get('response');
+   return Response.json(value==='valid'?{success:true,hostname:'oregairu.top',action:'login'}:
+    value==='wrong-host'?{success:true,hostname:'other.invalid',action:'login'}:
+    value==='no-action'?{success:true,hostname:'oregairu.top'}:{success:false});
+  }
+  if(String(url)==='https://api.resend.com/emails'){sends++;code=JSON.parse(opts.body).text.match(/\d{6}/)[0];return Response.json({id:'fixture'})}
+  throw Error('Unexpected network call');
+ };
+ t.after(()=>{globalThis.fetch=originalFetch});
+}
+async function call(handler,env,path,method,body,cookie,expected=200,headers){
+ const r=await handler({env,request:request(path,method,body,cookie,headers)});
+ const d=await r.json();assert.equal(r.status,expected,JSON.stringify(d));
+ assert.match(r.headers.get('cache-control'),/no-store/);return {r,d};
+}
+async function login(env,email){
+ await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const value=code;
+ const {r,d}=await call(verify,env,'/api/auth/verify','POST',{email,code:value});
+ assert.match(r.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/);
+ assert.ok(d.user); return {cookie:r.headers.get('set-cookie').split(';')[0],code:value,user:d.user};
+}
+test('fresh migrations and fail-closed Turnstile validation',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ await call(send,{...env,TURNSTILE_SECRET:undefined},'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'valid'},null,503);
+ await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid'},null,400);
+ await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'wrong-host'},null,400);
+ await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'no-action'},null,400);
+ assert.equal(sends,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+});
+test('production physical OTP column order: send binds explicit columns, not positional order',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ assert.deepEqual(db.prepare('PRAGMA table_info(login_codes)').all().map(x=>x.name),['email','code_hash','expires_at','attempts','last_sent','created_at']);
+ const email='order@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const row=db.prepare('SELECT attempts,last_sent,created_at,expires_at FROM login_codes WHERE email=?').get(email);
+ assert.equal(row.attempts,0);assert.ok(row.last_sent>0);assert.equal(row.created_at,row.last_sent);assert.equal(row.expires_at-row.last_sent,600);
+ await call(verify,env,'/api/auth/verify','POST',{email,code});
+});
+test('OTP atomic use, canonical email, resend cooldown and logout',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const u=await login(env,'  TEST@EXAMPLE.INVALID ');
+ assert.equal(u.user.email,'test@example.invalid');assert.equal(sends,1);
+ await call(verify,env,'/api/auth/verify','POST',{email:'test@example.invalid',code:u.code},null,400);
+ await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'valid'},null,429);
+ assert.equal((await call(me,env,'/api/me','GET',undefined,u.cookie)).d.user.role,'user');
+ await call(logout,env,'/api/auth/logout','POST',undefined,u.cookie,403,{origin:'https://other.invalid'});
+ await call(logout,env,'/api/auth/logout','POST',undefined,u.cookie);
+ assert.equal((await call(me,env,'/api/me','GET',undefined,u.cookie)).d.user,null);
+});
+test('twenty wrong codes prevent any further valid/invalid attempt',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='test@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const correct=code,wrong=correct==='000000'?'000001':'000000';
+ for(let i=0;i<20;i++)await call(verify,env,'/api/auth/verify','POST',{email,code:wrong},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:correct},null,400);
+ assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,20);
+});
+test('a correct code still works after nineteen incorrect attempts',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='retry@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const correct=code,wrong=correct==='000000'?'000001':'000000';
+ for(let i=0;i<19;i++)await call(verify,env,'/api/auth/verify','POST',{email,code:wrong},null,400);
+ const {d}=await call(verify,env,'/api/auth/verify','POST',{email,code:correct});
+ assert.equal(d.user.email,email);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:correct},null,400);
+});
+test('session failure rolls back account creation and code consumption, then retry succeeds',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='rollback@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const correct=code;
+ db.exec("CREATE TRIGGER fail_session BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT,'simulated failure'); END;");
+ await call(verify,env,'/api/auth/verify','POST',{email,code:correct},null,503);
+ assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
+ assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,0);
+ assert.ok(db.prepare('SELECT code_hash FROM login_codes WHERE email=?').get(email).code_hash);
+ db.exec('DROP TRIGGER fail_session');
+ await call(verify,env,'/api/auth/verify','POST',{email,code:correct});
+});
+test('expired, used and incorrect codes get distinct recovery messages',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='expire@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const correct=code,wrong=correct==='000000'?'000001':'000000';
+ const wrongResult=await call(verify,env,'/api/auth/verify','POST',{email,code:wrong},null,400);
+ assert.equal(wrongResult.d.reason,'code_mismatch');assert.equal(wrongResult.d.remaining,19);
+ db.prepare('UPDATE login_codes SET expires_at=? WHERE email=?').run(Math.floor(Date.now()/1000)-1,email);
+ assert.equal((await call(verify,env,'/api/auth/verify','POST',{email,code:correct},null,400)).d.reason,'code_expired');
+ db.prepare('UPDATE login_codes SET expires_at=? WHERE email=?').run(Math.floor(Date.now()/1000)+600,email);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:correct});
+ assert.equal((await call(verify,env,'/api/auth/verify','POST',{email,code:correct},null,400)).d.reason,'code_unavailable');
+});
+test('parallel OTP consumption admits one session',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='parallel@example.invalid';await call(send,env,'/api/auth/request-code','POST',{email,turnstile:'valid'});
+ const body={email,code};
+ const rs=await Promise.all(Array.from({length:4},()=>verify({env,request:request('/api/auth/verify','POST',body)})));
+ assert.deepEqual(rs.map(r=>r.status).sort(),[200,400,400,400]);
+ assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,1);
+});
+test('atomic hashed rate counters stop at limit and reset next window',async t=>{
+ const {env,db}=fixture();t.after(()=>db.close());
+ assert.equal(await rateLimit(env,'test','subject',2,60,100),true);
+ assert.equal(await rateLimit(env,'test','subject',2,60,100),true);
+ assert.equal(await rateLimit(env,'test','subject',2,60,100),false);
+ assert.equal(await rateLimit(env,'test','subject',2,60,120),true);
+ assert.notEqual(db.prepare('SELECT key FROM auth_rate_limits').get().key,'subject');
+});
+test('origin comparison rejects missing, malformed, scheme and cross-site mismatches',()=>{
+ assert.equal(sameOrigin(request('/x','POST')),true);
+ for(const origin of ['https://evil.invalid','http://oregairu.top','null','%%%'])assert.equal(sameOrigin(request('/x','POST',undefined,null,{origin})),false);
+ assert.equal(sameOrigin(new Request(base+'/x',{method:'POST'})),false);
+ assert.equal(sameOrigin(new Request(base+'/x',{method:'POST',headers:{'sec-fetch-site':'same-origin'}})),true);
+});
+test('administrators: no hardcoded defaults; configured role revocation takes effect immediately',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const a=await login(env,'owner@example.invalid');
+ assert.equal(a.user.role,'admin');
+ await call(overview,env,'/api/admin/overview','GET',undefined,a.cookie);
+ const revoked={...env,ADMIN_EMAIL:'replacement@example.invalid'};
+ await call(overview,revoked,'/api/admin/overview','GET',undefined,a.cookie,403);
+ assert.equal((await call(me,revoked,'/api/me','GET',undefined,a.cookie)).d.user.role,'user');
+ db.prepare("UPDATE users SET role='admin' WHERE id=?").run(a.user.id);
+ const noOverride={...env};delete noOverride.ADMIN_EMAIL;
+ await call(overview,noOverride,'/api/admin/overview','GET',undefined,a.cookie);
+ // Reading a role from the environment never mutates the database.
+ assert.equal(db.prepare('SELECT role FROM users WHERE id=?').get(a.user.id).role,'admin');
+});
+test('editor draft/publication, authorization and profile namespace regression',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const u=await login(env,'user@example.invalid'),a=await login(env,'owner@example.invalid');
+ const body={slug:'season-1',title:'Online fixture',content:'test only',status:'draft'};
+ await call(adminPosts.onRequestGet,env,'/api/admin/posts','GET',undefined,u.cookie,403);
+ await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,u.cookie,403);
+ await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,a.cookie);
+ await call(articles.onRequestGet,env,'/api/articles?slug=season-1','GET',undefined,null,404);
+ await call(comments.onRequestGet,env,'/api/comments?slug=article:season-1','GET',undefined,null,404);
+ await call(react,env,'/api/react','POST',{slug:'article:season-1',type:'like'},u.cookie,404);
+ await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,a.cookie,409);
+ await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',{...body,originalSlug:'season-1',status:'published'},a.cookie);
+ assert.equal((await call(articles.onRequestGet,env,'/api/articles?slug=season-1','GET')).d.article.title,body.title);
+ for(const slug of ['article:season-1','season-1']){
+  await call(comments.onRequestPost,env,'/api/comments','POST',{slug,content:'test only'},u.cookie);
+  await call(react,env,'/api/react','POST',{slug,type:'like'},u.cookie);
+  await call(react,env,'/api/react','POST',{slug,type:'favorite'},u.cookie);
+ }
+ for(const endpoint of [activity,legacyActivity]){
+  const {d}=await call(endpoint,env,'/api/my-activity','GET',undefined,u.cookie);
+  for(const rows of [d.comments,d.likes,d.favorites]){
+   assert.equal(rows.find(r=>r.slug==='article:season-1').href,'/articles/?slug=season-1');
+   assert.equal(rows.find(r=>r.slug==='season-1').href,'/posts/season-1/');
+   assert.equal(rows.find(r=>r.slug==='article:season-1').title,body.title);
+  }
+ }
+ await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},a.cookie,403,{origin:'https://evil.invalid'});
+ await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},u.cookie,403);
+ await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},a.cookie);
+ const {d}=await call(activity,env,'/api/my-activity','GET',undefined,u.cookie);
+ assert.equal(d.likes.find(r=>r.slug==='article:season-1').href,null);
+ assert.equal(d.likes.find(r=>r.slug==='article:season-1').available,false);
+ await call(comments.onRequestGet,env,'/api/comments?slug=article:season-1','GET',undefined,null,404);
+ await call(react,env,'/api/react','POST',{slug:'article:season-1',type:'favorite'},u.cookie,404);
+ await call(articles.onRequestGet,env,'/api/articles?slug=season-1','GET',undefined,null,404);
+});
+test('ordinary user cannot delete another comment; owner can delete it',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const u=await login(env,'user@example.invalid'),a=await login(env,'owner@example.invalid'),other=await login(env,'other@example.invalid');
+ const {d}=await call(comments.onRequestPost,env,'/api/comments','POST',{slug:'season-1',content:'test only'},u.cookie);
+ await call(comments.onRequestDelete,env,'/api/comments','DELETE',{id:d.id},other.cookie,404);
+ assert.equal(db.prepare('SELECT status FROM comments WHERE id=?').get(d.id).status,'visible');
+ await call(comments.onRequestDelete,env,'/api/comments','DELETE',{id:d.id},a.cookie);
+ assert.equal(db.prepare('SELECT status FROM comments WHERE id=?').get(d.id).status,'deleted');
+});

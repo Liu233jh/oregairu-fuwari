@@ -1,11 +1,13 @@
-# 春物语录 · GitHub Pages 部署版
+# 春物语录 · Cloudflare Pages 生产站
 
 《我的青春恋爱物语果然有问题》主题站 —— **给朋友看的公网版本**。
 本地自用版另有其一（那份带 Keystatic 写作后台，跑在本地 Node 上）。
 
 ## 线上地址
 
-**https://liu233jh.github.io/oregairu-fuwari/**
+**https://oregairu.top/**（正式站）
+
+历史静态镜像： https://liu233jh.github.io/oregairu-fuwari/
 
 ## 这里面有什么
 
@@ -28,7 +30,7 @@
 | 摘掉导航栏的「写作」链接 | Keystatic 是 `prerender: false` 的 SSR 路由，不在静态产物里，留着只会 404 |
 | Live2D 模型路径、角色页互跳、首页角色卡、`quotes-data.json` 改走 `url()` | 这些原本写死了绝对根路径，在 `base` 下会 404 |
 
-**写作功能不在这个版本里** —— 请用本地那份（`pnpm dev`）。
+生产站已提供站长在线编辑器；历史 GitHub Pages 只提供静态内容。维护请从 [交接文档](docs/HANDOVER.md) 和 [工程治理](docs/FOUNDATION.md) 开始。
 
 ## 部署方式
 

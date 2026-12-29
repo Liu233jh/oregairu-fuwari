@@ -1,10 +1,7 @@
 import{json,currentUser}from'../_lib.js';
-import{ensure}from'../articles.js';
 export async function onRequestGet({request,env}){
  const user=await currentUser(env,request).catch(()=>null);
  if(!user||user.role!=='admin')return json({error:'仅管理员'},403);
- await ensure(env);
- await env.DB.prepare('CREATE TABLE IF NOT EXISTS likes(post_slug TEXT,user_id INTEGER,PRIMARY KEY(post_slug,user_id))').run();
  const one=async(sql)=>{try{return(await env.DB.prepare(sql).first())?.n||0}catch{return 0}};
  const stats={
   users:await one('SELECT COUNT(*) n FROM users'),

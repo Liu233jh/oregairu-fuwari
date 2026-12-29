@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+const root='dist/client';
+const read=p=>readFileSync(join(root,p),'utf8');
+const required=['index.html','2/index.html','archive/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
+for(const path of required)assert.ok(existsSync(join(root,path)),path+' missing');
+const sourcePosts=readdirSync('src/content/posts').filter(p=>p.endsWith('.md'));
+for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),'index.html')),p+' missing');
+const quotes=JSON.parse(read('quotes-data.json'));
+assert.equal(quotes.items.length,quotes.total);
+assert.ok(quotes.items.length>0);
+const home=read('index.html');
+assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
+assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
+for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
+ assert.match(read(p),/name="robots" content="noindex, nofollow"/);
+}
+for(const p of ['robots.txt','sitemap-index.xml','rss.xml'])assert.ok(read(p).includes('https://oregairu.top/'),p+' wrong origin');
+for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
+ const text=read(z);
+ assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/panel)?|me)\/?<\/loc>/);
+}
+assert.ok(!read('robots.txt').includes('Disallow: /_astro/'));
+console.log('Production build verified:',sourcePosts.length,'posts,',quotes.items.length,'quotes, canonical URLs, private pages and search assets.');

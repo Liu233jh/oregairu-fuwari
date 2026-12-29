@@ -1,15 +1,42 @@
 <script>
- let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',tsId=null;
- const SITE_KEY='0x4AAAAAAHHgbRNLVc7l64-j';
- function renderTs(){if(typeof window==='undefined'||user)return;const el=document.getElementById('ts-box');if(!el||el.dataset.done)return;const go=()=>{if(window.turnstile&&!el.dataset.done){el.dataset.done='1';tsId=window.turnstile.render(el,{sitekey:SITE_KEY,action:'login',callback:t=>tsToken=t,'expired-callback':()=>tsToken=''})}};if(window.turnstile)go();else{const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=go;document.head.appendChild(s)}}
- $:if(open&&!user&&typeof window!=='undefined')setTimeout(renderTs,50);
+ import TurnstileWidget from './TurnstileWidget.svelte';
+ import {onMount} from 'svelte';
+ let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0;
  const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
  async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
- async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,turnstile:tsToken})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error;tsToken='';if(window.turnstile&&tsId!==null)window.turnstile.reset(tsId)}catch{msg='网络不太顺，稍后再试'}busy=false}
- async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;user=d.user||user;await load();notify()}}catch{msg='网络不太顺，稍后再试'}busy=false}
- async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false;notify()}
- if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null});window.addEventListener('oregairu:open-login',()=>{if(!user)open=true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
- load();
+ function changeEmail(){if(busy)return;sent=false;resending=false;sentAt=0;code='';tsToken='';msg='';}
+ function startResend(){if(busy)return;if(Date.now()-sentAt<60000){msg='请等待1分钟再重新获取验证码';return}resending=true;tsToken='';msg='请验证后重新发送；如果已收到上一封邮件，可先尝试登录。';}
+ async function sendCode(){
+  if(busy||(sent&&!resending))return;
+  email=email.trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg='先填正确的邮箱';return}
+  if(!tsToken){msg='请先完成人机验证';return}
+  busy=true;msg='';let success=false;
+  try{
+   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,turnstile:tsToken})});
+   const d=await r.json();
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg='验证码已发送，10分钟内有效，请使用最新一封邮件的6位数字。'}
+   else msg=d.error||'发送失败，请重试';
+  }catch{msg='网络不太顺，稍后再试'}
+  finally{tsToken='';if(!success)widget?.reset();busy=false}
+ }
+ async function login(){
+  if(busy||!sent)return;
+  code=code.trim();
+  if(!/^\d{6}$/.test(code)){msg='请填写6位数字验证码';return}
+  busy=true;msg='';
+  try{
+   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})});
+   const d=await r.json();
+   if(!r.ok||!d.user){msg=d.error||'登录失败，请重试';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（还可尝试 '+d.remaining+' 次）';return}
+   code='';sent=false;resending=false;sentAt=0;tsToken='';user=d.user;await load();
+   if(!user){msg='验证码已通过，但浏览器未保存登录状态。请使用浏览器打开本站后重新获取验证码。';return}
+   open=false;notify();
+  }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
+ }
+ async function logout(){try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试';return}user=null;open=false;notify()}catch{msg='退出失败，请重试'}}
+ onMount(()=>{const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);document.addEventListener('visibilitychange',onVisible);load();return()=>{window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);document.removeEventListener('visibilitychange',onVisible)}});
+
 </script>
 <div class="relative">
  <button class="btn-plain scale-animation rounded-lg h-11 px-3 font-bold active:scale-95" on:click={()=>open=!open}>{user?user.nickname:'游客 · 登录'}</button>
@@ -26,12 +53,18 @@
   {:else}
    <p class="font-bold text-lg">欢迎回来</p>
    <p class="text-sm opacity-60 mb-4">游客可浏览全站；登录后评论、点赞、收藏。邮箱验证码登录，新邮箱自动注册</p>
-   <input class="field" bind:value={email} type="email" placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
-   <div id="ts-box" class="ts"></div>
-   <button class="primary" disabled={busy} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
+   <input class="field" bind:value={email} type="email" autocomplete="email" disabled={busy||sent} placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
+   {#if !sent||resending}
+    <TurnstileWidget bind:token={tsToken} bind:this={widget} />
+    <button class="primary" disabled={busy||!tsToken} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
+   {/if}
    {#if sent}
-    <input class="field code" bind:value={code} inputmode="numeric" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&login()}>
+    <input class="field code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&login()}>
     <button class="primary" disabled={busy} on:click={login}>{busy?'登录中…':'登录 / 注册'}</button>
+    <div class="retry-actions">
+     {#if resending}<button disabled={busy} on:click={()=>{resending=false;tsToken='';msg='可直接输入已收到的验证码。'}}>取消重发</button>{:else}<button disabled={busy} on:click={startResend}>重新获取</button>{/if}
+     <button disabled={busy} on:click={changeEmail}>更换邮箱</button>
+    </div>
    {/if}
   {/if}
   {#if msg}<p class="msg">{msg}</p>{/if}
@@ -49,5 +82,7 @@
  .code{letter-spacing:.35em;text-align:center;font-weight:700}
  .primary{width:100%;padding:.7rem;border-radius:var(--r-sm);margin-bottom:.6rem;background:var(--primary);color:#fff;font-weight:800;transition:.15s}
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.98)} .primary:disabled{opacity:.6}
+ .retry-actions{display:flex;justify-content:space-between;gap:.65rem;margin-top:.5rem;font-size:.8rem;color:var(--primary)}
+ .retry-actions button:disabled{opacity:.5}
  .msg{font-size:.85rem;margin-top:.4rem;color:var(--primary)}
 </style>
