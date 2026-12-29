@@ -1,0 +1,27 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+import { Image } from "astro:assets";
+import room from "../assets/images/scene-room.webp";
+const characters = [
+ {name:"雪之下雪乃", jp:"Yukinoshita Yukino", role:"奉仕部部长 · 理性与真诚", tone:"#62b6ff", href:"/character/"},
+ {name:"由比滨结衣", jp:"Yuigahama Yui", role:"奉仕部成员 · 温柔与勇气", tone:"#ef8eae", href:"/yui/"},
+ {name:"一色彩羽", jp:"Isshiki Iroha", role:"学生会长 · 直率与机灵", tone:"#d9a848", href:"/iroha/"},
+];
+---
+<MainGridLayout title="奉仕部" description="三位角色的档案和 Live2D 互动入口">
+ <div class="exhibit-page exhibit-content">
+  <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
+  <header class="club-scene mt-4"><Image src={room} alt="奉仕部部室场景" width={1000} loading="eager"/><div><p>03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>三位角色 · 服装、表情、动作与场景互动</p></div></header>
+  <section class="exhibit-section"><h2>选择你想见的角色</h2><div class="exhibit-reading">{characters.map((c,i)=><a href={url(c.href)} style={"border-top:4px solid "+c.tone}><small>0{i+1} / {c.jp}</small><strong>{c.name}</strong><p>{c.role}</p><span class="exhibit-link">进入角色档案和互动 →</span></a>)}</div></section>
+  <p class="text-sm opacity-70">互动模型在各角色页按需加载；若设备不支持 WebGL，仍可阅读角色资料与语录。</p>
+  <a class="exhibit-link" href={url("/posts/character-guide/")}>查看全部人物关系 →</a>
+ </div>
+</MainGridLayout>
+<style>
+ .club-scene{position:relative;border-radius:1rem;overflow:hidden;min-height:16rem;isolation:isolate;color:#fff;display:flex;align-items:flex-end;padding:clamp(1.2rem,4vw,3rem);background:#27374c}
+ .club-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+ .club-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,20,36,.92),rgba(10,20,36,.08));z-index:-1}
+ .club-scene h1{font-size:clamp(1.6rem,4vw,2.8rem);font-weight:800;line-height:1.3;margin:.5rem 0}
+ .club-scene p{font-size:.85rem;letter-spacing:.08em}
+</style>

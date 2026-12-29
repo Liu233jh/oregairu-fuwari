@@ -1,0 +1,33 @@
+---
+import { url } from "../utils/url-utils";
+import { getCollection } from "astro:content";
+const quotes = await getCollection("quotes");
+const doors = [
+  { n:"01", title:"作品档案", en:"THE ARCHIVE", desc:"从观看顺序与人物关系，到三季故事和核心概念。", href:"/works/", note:"从这里认识春物" },
+  { n:"02", title:"语录档案", en:"THE WORDS", desc:`收录 ${quotes.length} 条语录，按人物、主题与关键词寻找。出处仍持续校对。`, href:"/quotes/", note:"翻阅语录" },
+  { n:"03", title:"奉仕部", en:"THE CLUBROOM", desc:"雪乃、结衣、一色在这里。走进她们的角色档案与 Live2D 互动场景。", href:"/club/", note:"推开部室的门" },
+  { n:"04", title:"春学专栏", en:"THE JOURNAL", desc:"剧情逐集导读、人物解读、考据与站长新文章，共用同一阅读入口。", href:"/articles/", note:"继续阅读" },
+];
+---
+<div class="exhibit-content">
+  <div class="exhibit-intro">
+    <p class="exhibit-kicker">OREGAIRU / THE FAN ARCHIVE</p>
+    <h2 class="exhibit-title">欢迎来到奉仕部。</h2>
+    <p class="exhibit-lead">这里是一座关于《春物》的非官方档案馆，也是可以慢慢探索的互动展馆。不必从一长串文章开始，选一扇门，按自己的方式走进故事。</p>
+  </div>
+  <div class="exhibit-index">
+    {doors.map(d=><a class="exhibit-door" href={url(d.href)}>
+      <div><p class="exhibit-kicker">{d.n} / {d.en}</p><h2>{d.title}</h2><p>{d.desc}</p></div>
+      <span class="exhibit-link">{d.note} →</span>
+    </a>)}
+  </div>
+  <section class="exhibit-section">
+    <p class="exhibit-kicker">CURATED READING</p><h2>不知道从哪里开始？</h2>
+    <div class="exhibit-reading">
+      <a href={url("/posts/intro-and-watch-order/")}><small>初次来访</small><strong>作品概览与观看顺序</strong><p>先认识作品，再开始追番。</p></a>
+      <a href={url("/posts/character-guide/")}><small>人物档案</small><strong>角色图鉴与关系</strong><p>梳理总武高中的人物关系。</p></a>
+      <a href={url("/posts/core-concepts/")}><small>深度阅读 · 含剧透</small><strong>核心概念与真物</strong><p>重读作品的思想线索。</p></a>
+    </div>
+  </section>
+  <p class="text-sm opacity-70 mt-8">非官方粉丝站 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>传统归档</a></p>
+</div>

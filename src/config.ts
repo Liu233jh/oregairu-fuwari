@@ -5,7 +5,6 @@ import type {
 	ProfileConfig,
 	SiteConfig,
 } from "./types/config";
-import { LinkPreset } from "./types/config";
 
 export const siteConfig: SiteConfig = {
 	title: "春物语录",
@@ -46,31 +45,13 @@ export const siteConfig: SiteConfig = {
 };
 
 export const navBarConfig: NavBarConfig = {
-	links: [
-		LinkPreset.Home,
-		LinkPreset.Archive,
-		{
-			name: "语录",
-			url: "/quotes/",
-		},
-		{
-			name: "雪乃",
-			url: "/character/",
-		},
-		{
-			name: "结衣",
-			url: "/yui/",
-		},
-		{
-			name: "一色",
-			url: "/iroha/",
-		},
-		// ⚠️ 部署版这里**没有**「写作」链接。
-		// /keystatic/ 是 prerender: false 的 SSR 路由，不在静态产物里 ——
-		// GitHub Pages 是纯静态托管，留着它只会点出 404。
-		// 写作功能请用本地那份（pnpm dev 或 pnpm build && node dist/server/entry.mjs）。
-		LinkPreset.About,
-	],
+ links: [
+  { name: "首页", url: "/" },
+  { name: "作品档案", url: "/works/" },
+  { name: "语录档案", url: "/quotes/" },
+  { name: "奉仕部", url: "/club/" },
+  { name: "春学专栏", url: "/articles/" },
+ ],
 };
 
 export const profileConfig: ProfileConfig = {

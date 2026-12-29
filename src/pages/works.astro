@@ -1,0 +1,19 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+import { getSortedPostsList } from "../utils/content-utils";
+const posts = await getSortedPostsList();
+const groups = [
+ {title:"第一章 · 从这里开始", ids:["about-yahari","intro-and-watch-order","faq"]},
+ {title:"第二章 · 三季故事（含剧透）", ids:["season-1","season-2","season-3"]},
+ {title:"第三章 · 人物与故事线（含剧透）", ids:["character-guide","car-accident-hidden-line","core-concepts"]},
+];
+---
+<MainGridLayout title="作品档案" description="春物作品导读、三季编年、人物与核心概念">
+ <div class="exhibit-page exhibit-content">
+  <a class="exhibit-link" href={url("/")}>首页 / 作品档案</a>
+  <header class="exhibit-intro mt-4"><p class="exhibit-kicker">01 / THE ARCHIVE</p><h1 class="exhibit-title">作品档案</h1><p class="exhibit-lead">按一条阅读路线认识《春物》，而非按照发布时间翻找文章。</p></header>
+  {groups.map(g=><section class="exhibit-section"><h2>{g.title}</h2><div class="exhibit-reading">{g.ids.map(id=>{const p=posts.find(p=>p.slug===id);return p&&<a href={url("/posts/"+p.slug+"/")}><small>{p.data.category}</small><strong>{p.data.title}</strong><p>{p.data.description}</p></a>})}</div></section>)}
+  <a class="exhibit-link" href={url("/articles/")}>全部春学专栏 →</a>
+ </div>
+</MainGridLayout>

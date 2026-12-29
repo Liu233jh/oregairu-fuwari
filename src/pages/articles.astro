@@ -1,5 +1,15 @@
 ---
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import ArticleView from "../components/ArticleView.svelte";
+import { getSortedPostsList } from "../utils/content-utils";
+import { getPostUrlBySlug } from "../utils/url-utils";
+const staticPosts=(await getSortedPostsList()).map(p=>({
+ slug:p.slug,title:p.data.title,description:p.data.description,
+ category:p.data.category,tags:p.data.tags,created_at:p.data.published.toISOString(),href:getPostUrlBySlug(p.slug)
+}));
 ---
-<MainGridLayout title="站长新文章"><ArticleView client:only="svelte" /></MainGridLayout>
+<MainGridLayout title="春学专栏">
+ <div class="exhibit-page exhibit-content">
+  <ArticleView staticPosts={staticPosts} client:load />
+ </div>
+</MainGridLayout>
