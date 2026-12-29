@@ -1,8 +1,11 @@
 <script>
- let user=null,open=false,email='',code='',msg='',sent=false,busy=false;
+ let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',tsId=null;
+ const SITE_KEY='0x4AAAAAAHHgbRNLVc7l64-j';
+ function renderTs(){if(typeof window==='undefined'||user)return;const el=document.getElementById('ts-box');if(!el||el.dataset.done)return;const go=()=>{if(window.turnstile&&!el.dataset.done){el.dataset.done='1';tsId=window.turnstile.render(el,{sitekey:SITE_KEY,callback:t=>tsToken=t,'expired-callback':()=>tsToken=''})}};if(window.turnstile)go();else{const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=go;document.head.appendChild(s)}}
+ $:if(open&&!user&&typeof window!=='undefined')setTimeout(renderTs,50);
  const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
  async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
- async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
+ async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,turnstile:tsToken})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;user=d.user||user;await load();notify()}}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false;notify()}
  if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null});window.addEventListener('oregairu:open-login',()=>{if(!user)open=true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
@@ -24,6 +27,7 @@
    <p class="font-bold text-lg">欢迎回来</p>
    <p class="text-sm opacity-60 mb-4">游客可浏览全站；登录后评论、点赞、收藏。邮箱验证码登录，新邮箱自动注册</p>
    <input class="field" bind:value={email} type="email" placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
+   <div id="ts-box" class="ts"></div>
    <button class="primary" disabled={busy} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
    {#if sent}
     <input class="field code" bind:value={code} inputmode="numeric" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&login()}>
