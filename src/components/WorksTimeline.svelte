@@ -1,0 +1,120 @@
+<script lang="ts">
+ import { onMount } from "svelte";
+ import { seasons, volumes, milestones, episodeKeys, volumeKeys } from "../data/works-timeline";
+ import { url } from "../utils/url-utils";
+ const storageKey="oregairu:watch-progress:v1";
+ const validKeys=new Set([...episodeKeys,...volumeKeys]);
+ let checked=new Set<string>();
+ let tab:"anime"|"novel"="anime";
+ let ready=false, resetPending=false, storageFailed=false;
+ let done=0, total=41, percent=0, nextKey:string|undefined, nextName="", nextAnchor="";
+ const persisted=(raw:string|null)=>{try{const x=JSON.parse(raw||"[]");return new Set<string>(Array.isArray(x)?x.filter((x):x is string=>typeof x==="string"&&validKeys.has(x)):[])}catch{return new Set<string>()}};
+ const keys=(t:"anime"|"novel")=>t==="anime"?episodeKeys:volumeKeys;
+ const num=(ids:readonly string[], state:Set<string>)=>ids.filter(k=>state.has(k)).length;
+ const seasonKeys=(id:string,count:number)=>Array.from({length:count},(_,i)=>id+"-"+(i+1));
+ $: total=keys(tab).length;
+ $: done=num(keys(tab),checked);
+ $: percent=Math.round(done/total*100);
+ $: nextKey=keys(tab).find(k=>!checked.has(k));
+ $: { if(!nextKey){nextName=tab==="anime"?"全部看完啦！":"全部读完啦！";nextAnchor="";}else if(nextKey.startsWith("v-")){nextName="第 "+nextKey.slice(2)+" 卷";nextAnchor="novel-books";}else{const season=seasons.find(s=>nextKey===s.ova.id||nextKey?.startsWith(s.id+"-"));nextName=season?(nextKey===season.ova.id?season.ova.title:"第 "+season.id.slice(1)+" 季 · 第 "+nextKey.split("-")[1]+" 话"):"";nextAnchor=season?.id||"";} }
+ function save(){try{localStorage.setItem(storageKey,JSON.stringify([...checked]));storageFailed=false;}catch{storageFailed=true;}}
+ function toggle(k:string){const n=new Set(checked);n.has(k)?n.delete(k):n.add(k);checked=n;save();}
+ function setAll(ids:readonly string[]){const n=new Set(checked), all=ids.every(k=>n.has(k));ids.forEach(k=>all?n.delete(k):n.add(k));checked=n;save();}
+ function reset(){if(!resetPending){resetPending=true;return}const n=new Set(checked);keys(tab).forEach(k=>n.delete(k));checked=n;resetPending=false;save();}
+ function go(){if(!nextAnchor)return;document.getElementById(nextAnchor)?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
+ function choose(t:"anime"|"novel"){tab=t;resetPending=false}
+ onMount(()=>{try{checked=persisted(localStorage.getItem(storageKey));}catch{storageFailed=true;}ready=true;const change=(e:StorageEvent)=>{if(e.key===storageKey)checked=persisted(e.newValue);};window.addEventListener("storage",change);return()=>window.removeEventListener("storage",change);});
+</script>
+
+<section class="timeline" aria-labelledby="timeline-title">
+ <header class="timeline-head">
+  <div class="timeline-copy"><p class="kicker">OREGAIRU / CHRONICLE</p><h2 id="timeline-title">从初见，直到真物。</h2><p>以发行与播出顺序，沿着春物走过的时光。</p></div>
+  <div class="timeline-poster-stack" aria-hidden="true">{#each seasons as s}<img src={s.art} alt="" loading="lazy" style="--ink:{s.accent}"/>{/each}</div>
+  <div class="mode" role="group" aria-label="作品视图"><button class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}>动画编年 <span>41 话</span></button><button class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")}>原著书架 <span>18 卷</span></button></div>
+ </header>
+ <div class="progress-panel">
+  <div class="progress-circle" style="--fill:{percent}%"><strong>{ready?percent:0}<small>%</small></strong></div>
+  <div class="progress-main"><p class="kicker">{tab==="anime"?"MY WATCHLIST":"MY BOOKSHELF"}</p><h3>{tab==="anime"?"我的追番进度":"我的原著进度"} <span>{done}/{total} {tab==="anime"?"话":"卷"}</span></h3><div class="track" role="progressbar" aria-valuenow={done} aria-valuemin="0" aria-valuemax={total} aria-label="完成进度"><span style="width:{percent}%"></span></div><p class="next">下一站：<strong>{nextName}</strong> <span>· 仅保存在当前浏览器</span></p></div>
+  <div class="progress-actions">{#if nextAnchor}<button class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
+ </div>
+ {#if storageFailed}<p class="warning">此浏览器无法保存进度，当前会话仍可使用。</p>{/if}
+ {#if tab==="anime"}
+  <div class="timeline-caption"><span>RELEASE ORDER / 2013 — 2023</span><span>三季 · 三部 OVA · 41 话</span></div>
+  <div class="rail">
+  {#each seasons as s}
+    <article class="season" id={s.id} style="--season:{s.accent}">
+     <aside class="year"><span class="year-dot"></span><strong>{s.year}</strong><small>{s.date.slice(5)}</small></aside>
+     <div class="chapter">
+      <div class="season-content">
+       <div class="poster"><img src={s.art} alt={s.title+" 季度封面"} loading="lazy"/><span>{s.phase}</span></div>
+       <div class="season-info"><p class="season-kicker">{s.subtitle} <span>{s.date} · {s.episodes} 话</span></p><h3>{s.title}</h3><p class="season-desc">{s.desc}</p>
+        <div class="season-stat"><strong>{num(seasonKeys(s.id,s.episodes),checked)}/{s.episodes} 已看</strong><button on:click={()=>setAll(seasonKeys(s.id,s.episodes))}>{num(seasonKeys(s.id,s.episodes),checked)===s.episodes?"取消全选":"标记整季"}</button></div>
+        <div class="episodes" role="group" aria-label={s.subtitle+"逐集进度"}>{#each seasonKeys(s.id,s.episodes) as k,i}<button class:watched={checked.has(k)} aria-pressed={checked.has(k)} aria-label={"第 "+(i+1)+" 话 · "+(checked.has(k)?"已观看":"未观看")} title={"第 "+(i+1)+" 话"} on:click={()=>toggle(k)}>{checked.has(k)?"✓":String(i+1).padStart(2,"0")}</button>{/each}</div>
+        <div class="season-links"><a class="watch" href={s.watch} target="_blank" rel="noopener noreferrer">▶ B 站番剧 ↗</a><a href={url("/posts/"+s.guide+"/")}>剧情导读 ↗</a><a href={s.source} target="_blank" rel="noopener noreferrer">播出资料 ↗</a></div>
+       </div>
+      </div>
+      <div class="ova"><span class="ova-thumb"><img src={s.ova.art} alt={s.ova.artLabel} loading="lazy"/></span><div><p class="ova-caption">EXTRA EPISODE · {s.ova.date}</p><h4>{s.ova.title} <span>1 话</span></h4><a class="ova-source" href={s.ova.source} target="_blank" rel="noopener noreferrer">{s.ova.artLabel} ↗</a></div><div class="ova-actions">{#if s.ova.watch}<a href={s.ova.watch} target="_blank" rel="noopener noreferrer">B 站 ↗</a>{:else}<a href={s.ova.source} target="_blank" rel="noopener noreferrer">发行资料 ↗</a>{/if}<button class:watched={checked.has(s.ova.id)} aria-pressed={checked.has(s.ova.id)} aria-label={s.ova.title+" · "+(checked.has(s.ova.id)?"已观看":"未观看")} on:click={()=>toggle(s.ova.id)}>{checked.has(s.ova.id)?"✓ 已看":"标记已看"}</button></div></div>
+     </div>
+    </article>
+  {/each}
+  </div>
+  <p class="source-note">日本播出／发行顺序；第 1 季的 13 话含 TV 番外。B 站播放受地区及会员权限影响；第三季 OVA 未核实 B 站正版入口，列发行资料。三季封面由站长提供；OVA 采用对应发行方官方剧照或发行图，保留原有版权标识。</p>
+ {:else}
+  <div class="timeline-caption"><span>NOVEL CHRONICLE / 2011 — 2026</span><span>14 正卷 · 4 短篇／番外卷</span></div>
+  <article id="novel-books" class="bookshelf"><div class="shelf-head"><div><p class="kicker">MAIN SERIES</p><h3>原著卷册收藏架</h3><p>点击一本书标记已读，主线与番外均可独立记录。</p></div><button on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div><div class="books">{#each volumes as v,i}<button class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}><small>{v.includes(".5")?"EXTRA":"VOLUME"}</small><strong>{v}</strong><span>{checked.has("v-"+v)?"✓ 已读":v.includes(".5")?"番外":"未读"}</span></button>{/each}</div><a href="https://e-comi.shogakukan.co.jp/books/09D180850000d0000000?page=2" target="_blank" rel="noopener noreferrer">小学馆原著卷册目录 ↗</a></article>
+  <div class="novel-rail">{#each milestones as m}<article class="novel-node"><p>{m.year} <small>{m.date}</small></p><div><h3>{m.title}</h3><span>{m.desc}</span></div><a href={m.source} target="_blank" rel="noopener noreferrer">出版资料 ↗</a></article>{/each}</div>
+ {/if}
+</section>
+<style>
+ .timeline{--ink:#367cb5;--edge:color-mix(in oklab,var(--primary) 18%,var(--line-divider));margin:1.2rem 0 1.8rem;min-width:0}
+ :global(.dark) .timeline{--ink:#a2cffa}
+ .timeline-head{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr auto;gap:1.15rem;padding:1.65rem 1.8rem 1.15rem;border-radius:1.15rem;background:linear-gradient(125deg,color-mix(in oklab,#8dbfea 28%,var(--card-bg)),var(--card-bg) 72%);border:1px solid var(--edge);overflow:hidden}
+ .timeline-copy{position:relative;z-index:1;min-width:0}.timeline-copy h2{font-weight:850;font-size:clamp(1.7rem,4vw,2.75rem);letter-spacing:-.045em;line-height:1.2;margin:.35rem 0 .6rem}.timeline-copy>p:last-child{font-size:.86rem;opacity:.76}
+ .kicker{font-size:.65rem;font-weight:800;letter-spacing:.14em;color:var(--ink)}
+ .timeline-poster-stack{display:flex;gap:.35rem;align-items:center;pointer-events:none;padding:0 .4rem;transform:rotate(-3deg)}
+ .timeline-poster-stack img{display:block;width:clamp(46px,6.2vw,105px);aspect-ratio:3/4;object-fit:cover;border:2px solid color-mix(in srgb,var(--ink) 55%,white);border-radius:.4rem;box-shadow:0 10px 22px #17284025}
+ .timeline-poster-stack img:nth-child(2){transform:translateY(-.45rem)}.timeline-poster-stack img:nth-child(3){transform:translateY(.1rem)}
+ .mode{display:flex;gap:.45rem;flex-wrap:wrap;grid-column:1/-1}
+ .mode button{padding:.65rem .95rem;border-radius:.65rem;border:1px solid var(--edge);font-size:.83rem;font-weight:800;background:var(--card-bg);color:var(--ink)}
+ .mode button span{font-size:.66rem;opacity:.75;margin-left:.3rem}.mode button.active{background:var(--ink);color:var(--card-bg)}
+ .progress-panel{margin:.7rem 0 1.1rem;display:flex;align-items:center;gap:.9rem;border:1px solid var(--edge);border-radius:.85rem;padding:.9rem 1.2rem;background:var(--card-bg)}
+ .progress-circle{flex:none;width:4.3rem;height:4.3rem;border-radius:50%;background:conic-gradient(var(--ink) var(--fill),color-mix(in oklab,var(--primary) 9%,var(--card-bg)) 0);display:grid;place-items:center}
+ .progress-circle strong{display:grid;place-content:center;display:block;text-align:center;background:var(--card-bg);border-radius:50%;width:3.65rem;height:3.65rem;line-height:3.65rem;font-size:1.28rem;font-weight:850;color:var(--ink)}.progress-circle small{font-size:.65rem}
+ .progress-main{min-width:0;flex:1}.progress-main h3{font-size:1rem;font-weight:800;margin:.15rem 0}.progress-main h3 span{font-size:.75rem;color:var(--ink);margin-left:.35rem}.track{height:.36rem;background:color-mix(in oklab,var(--primary) 11%,var(--card-bg));border-radius:10rem;overflow:hidden;margin:.42rem 0}.track span{display:block;height:100%;background:var(--ink);border-radius:inherit;transition:width .25s}
+ .next{font-size:.72rem;line-height:1.5}.next strong{color:var(--ink)}.next span{opacity:.58}
+ .progress-actions{flex:none;display:flex;flex-direction:column;gap:.3rem;align-items:stretch}.progress-actions button,.season-stat button,.shelf-head button{font-size:.73rem;font-weight:700;border:1px solid var(--edge);border-radius:.48rem;padding:.45rem .65rem;color:var(--ink)}.progress-actions .continue{background:var(--ink);color:var(--card-bg);border-color:transparent}.reset{opacity:.75}
+ .warning,.source-note{font-size:.72rem;color:var(--ink);line-height:1.65;margin:.75rem 0}
+ .timeline-caption{display:flex;justify-content:space-between;align-items:center;gap:.8rem;color:var(--ink);font-size:.68rem;font-weight:800;letter-spacing:.08em;margin:1.2rem 0 .8rem}
+ .rail{display:grid;gap:.9rem}
+ .season{display:grid;grid-template-columns:5.7rem minmax(0,1fr);position:relative;scroll-margin-top:6rem}
+ .year{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:.75rem .2rem .8rem 1.25rem;color:var(--season);isolation:isolate}
+ .year::before{content:"";position:absolute;top:0;bottom:-.9rem;left:.28rem;width:1px;background:color-mix(in srgb,var(--season) 65%,var(--line-divider))}
+ .season:last-child .year::before{bottom:.5rem}
+ .year-dot{position:absolute;left:0;top:1.22rem;width:.62rem;height:.62rem;border-radius:50%;border:2px solid var(--card-bg);box-shadow:0 0 0 1px var(--season);background:var(--season)}
+ .year strong{font-size:1.55rem;letter-spacing:-.06em;font-weight:850}.year small{font-size:.68rem;font-weight:750}
+ .chapter{min-width:0;background:var(--card-bg);border:1px solid color-mix(in srgb,var(--season) 35%,var(--edge));border-radius:1rem;overflow:hidden}
+ .season-content{display:grid;grid-template-columns:clamp(118px,16vw,185px) minmax(0,1fr);gap:1.2rem;padding:1.05rem;background:linear-gradient(120deg,color-mix(in oklab,var(--season) 13%,var(--card-bg)),var(--card-bg) 60%)}
+ .poster{position:relative;min-width:0;overflow:hidden;border-radius:.6rem;aspect-ratio:362/482;background:var(--season)}
+ .poster img{display:block;width:100%;height:100%;object-fit:contain}.poster span{position:absolute;bottom:0;inset-inline:0;background:linear-gradient(transparent,#17263cdc);padding:1rem .45rem .45rem;color:white;font-size:.58rem;font-weight:800;letter-spacing:.06em}
+ .season-info{min-width:0;display:flex;flex-direction:column;justify-content:center}
+ .season-kicker{font-size:.75rem;font-weight:800;color:color-mix(in srgb,var(--season) 80%,var(--text-90));margin:.1rem 0 .25rem}
+ .season-kicker span{font-size:.68rem;font-weight:600;opacity:.78;margin-left:.35rem}
+ .season-info h3{font-size:clamp(1rem,2vw,1.55rem);font-weight:850;line-height:1.3;letter-spacing:-.02em}.season-desc{font-size:.79rem;opacity:.8;margin:.45rem 0 .55rem;line-height:1.55}
+ .season-stat{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin:.12rem 0 .5rem}.season-stat strong{font-size:.76rem;color:var(--ink)}.season-stat button{color:var(--ink);padding:.28rem .5rem}
+ .episodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.05rem,1fr));gap:.3rem;max-width:31rem}
+ .episodes button,.ova-actions button{border:1px solid color-mix(in srgb,var(--season) 35%,var(--line-divider));background:var(--card-bg);border-radius:.42rem;min-height:2.05rem;font-size:.72rem;font-weight:700;color:var(--ink);transition:background .15s}
+ .episodes button:hover,.ova-actions button:hover{border-color:var(--season)}
+ .episodes button.watched,.ova-actions button.watched{background:color-mix(in oklab,var(--season) 40%,var(--card-bg));border-color:var(--season);font-weight:850;color:var(--text-90)}
+ .season-links{display:flex;align-items:center;gap:.45rem .85rem;flex-wrap:wrap;color:var(--ink);font-weight:750;font-size:.72rem;margin:.75rem 0 .05rem}.season-links .watch{padding:.4rem .65rem;background:color-mix(in oklab,var(--season) 20%,var(--card-bg));border:1px solid color-mix(in srgb,var(--season) 45%,var(--edge));border-radius:.45rem}
+ .ova{position:relative;display:flex;align-items:center;gap:.75rem;padding:.7rem 1.1rem;border-top:1px solid var(--edge);background:color-mix(in oklab,var(--season) 5%,var(--card-bg))}
+ .ova-thumb{display:grid;place-items:center;flex:none;width:6.3rem;height:3.65rem;border-radius:.42rem;overflow:hidden;background:color-mix(in oklab,var(--season) 16%,var(--card-bg));border:1px solid var(--edge)}.ova-thumb img{max-width:100%;width:100%;height:100%;object-fit:contain}.ova-source{font-size:.62rem;color:var(--ink);font-weight:650;display:block;margin-top:.15rem}.ova-content{flex:1}.ova-caption{font-size:.6rem;letter-spacing:.07em;font-weight:750;color:var(--ink)}.ova h4{font-size:.86rem;font-weight:800}.ova h4 span{font-weight:500;font-size:.69rem;opacity:.75;margin-left:.3rem}.ova-actions{margin-left:auto;display:flex;align-items:center;gap:.65rem;font-size:.72rem;font-weight:700;color:var(--ink)}.ova-actions button{padding:.25rem .55rem;white-space:nowrap}
+ .bookshelf{scroll-margin-top:6rem;padding:1.2rem;border-radius:.95rem;border:1px solid var(--edge);background:var(--card-bg)}
+ .shelf-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem}.shelf-head h3{font-size:1.3rem;font-weight:850;margin:.3rem 0}.shelf-head p:last-child{font-size:.77rem;opacity:.75}
+ .books{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.45rem;margin:.95rem 0}
+ .books button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:2/3;position:relative;gap:.2rem;border:1px solid var(--edge);border-left:4px solid color-mix(in oklab,var(--ink) 50%,var(--card-bg));border-radius:.25rem .5rem .5rem .25rem;background:linear-gradient(145deg,color-mix(in oklab,var(--ink) calc(10% + var(--book-offset)*4%),var(--card-bg)),var(--card-bg));color:var(--ink)}
+ .books small{font-size:.49rem;font-weight:850;letter-spacing:.05em}.books strong{font-size:clamp(.95rem,2vw,1.35rem);font-weight:850}.books span{font-size:.65rem}.books button.extra{border-left-color:#ce9a4c}.books button.read{background:color-mix(in oklab,var(--ink) 34%,var(--card-bg));border-color:var(--ink)}.bookshelf>a{font-size:.76rem;font-weight:750;color:var(--ink)}
+ .novel-rail{display:grid;gap:.55rem;margin-top:.8rem}.novel-node{display:grid;grid-template-columns:5rem 1fr auto;gap:.9rem;align-items:center;padding:.8rem 1rem;border-left:3px solid var(--ink);background:var(--card-bg);border-radius:.5rem}.novel-node>p{font-size:1rem;font-weight:800;color:var(--ink)}.novel-node>p small{font-size:.65rem;display:block}.novel-node h3{font-size:1rem;font-weight:800}.novel-node span{font-size:.75rem;opacity:.75}.novel-node a{font-size:.74rem;color:var(--ink);font-weight:700}
+ a:hover{text-decoration:underline;text-underline-offset:.2rem}button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+ @media(max-width:640px){.timeline-head{padding:1.05rem;gap:.6rem;grid-template-columns:1fr}.timeline-poster-stack{position:absolute;right:.6rem;top:.65rem;opacity:.19;z-index:-1}.timeline-copy h2{font-size:1.8rem}.mode button{padding:.48rem .7rem}.progress-panel{padding:.7rem;gap:.6rem;flex-wrap:wrap}.progress-circle{width:3.6rem;height:3.6rem}.progress-circle strong{width:3rem;height:3rem;line-height:3rem;font-size:1.05rem}.progress-main{min-width:9rem}.progress-actions{flex-direction:row;justify-content:flex-end;width:100%}.season{grid-template-columns:1fr}.year{flex-direction:row;align-items:baseline;gap:.5rem;padding:.2rem 0 .3rem 1.1rem;margin-left:.25rem}.year-dot{top:.7rem}.year::before{display:none}.year strong{font-size:1.25rem}.season-content{padding:.65rem;gap:.7rem;grid-template-columns:84px minmax(0,1fr)}.poster span{font-size:.42rem;padding:.6rem .2rem .25rem}.season-kicker span{display:block;margin:0}.season-desc{font-size:.73rem}.episodes{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(1.8rem,1fr));gap:.22rem}.episodes button{min-height:1.85rem}.season-links{gap:.35rem .6rem}.ova{padding:.5rem .65rem;gap:.4rem}.ova-thumb{width:3.5rem;height:2.65rem}.ova-caption{font-size:.5rem}.ova h4{font-size:.75rem}.ova-source{font-size:.55rem}.ova-actions{gap:.35rem}.ova-actions button{padding:.2rem .35rem;font-size:.68rem}.books{grid-template-columns:repeat(6,minmax(0,1fr));gap:.3rem}.books small{font-size:.44rem}.novel-node{grid-template-columns:3.8rem 1fr;gap:.4rem .6rem;padding:.6rem .75rem}.novel-node a{grid-column:2}.timeline-caption{font-size:.6rem}.source-note{font-size:.68rem}}
+ @media(prefers-reduced-motion:reduce){.track span,.episodes button{transition:none}}
+</style>

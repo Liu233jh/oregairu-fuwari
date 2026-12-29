@@ -1,4 +1,5 @@
 ---
+import WorksTimeline from "../components/WorksTimeline.svelte";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { url } from "../utils/url-utils";
 import { getSortedPostsList } from "../utils/content-utils";
@@ -12,8 +13,15 @@ const groups = [
 <MainGridLayout title="作品档案" description="春物作品导读、三季编年、人物与核心概念">
  <div class="exhibit-page exhibit-content">
   <a class="exhibit-link" href={url("/")}>首页 / 作品档案</a>
-  <header class="exhibit-intro mt-4"><p class="exhibit-kicker">01 / THE ARCHIVE</p><h1 class="exhibit-title">作品档案</h1><p class="exhibit-lead">按一条阅读路线认识《春物》，而非按照发布时间翻找文章。</p></header>
+  <header class="archive-title"><div><p class="exhibit-kicker">01 / THE ARCHIVE</p><h1>作品档案</h1></div><p>按一条阅读路线认识《春物》，从动画与小说的时间线出发。</p></header>
+  <WorksTimeline client:load />
   {groups.map(g=><section class="exhibit-section"><h2>{g.title}</h2><div class="exhibit-reading">{g.ids.map(id=>{const p=posts.find(p=>p.slug===id);return p&&<a href={url("/posts/"+p.slug+"/")}><small>{p.data.category}</small><strong>{p.data.title}</strong><p>{p.data.description}</p></a>})}</div></section>)}
   <a class="exhibit-link" href={url("/articles/")}>全部春学专栏 →</a>
  </div>
 </MainGridLayout>
+<style>
+.archive-title{display:flex;align-items:end;justify-content:space-between;gap:1rem;padding:.6rem 0 .3rem;border-bottom:1px solid var(--line-divider)}
+.archive-title h1{font-size:clamp(1.7rem,3vw,2.3rem);font-weight:850;line-height:1.2}
+.archive-title>p{font-size:.82rem;opacity:.72;line-height:1.6;max-width:25rem;text-align:right}
+@media(max-width:640px){.archive-title{display:block}.archive-title>p{text-align:left;margin-top:.4rem}}
+</style>
