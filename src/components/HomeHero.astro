@@ -29,9 +29,11 @@ import { Icon } from "astro-icon/components";
 import { CHARACTER_CARDS, LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
 
 import heroFull from "../assets/images/hero-full.webp";
-import heroFullSm from "../assets/images/hero-full-sm.webp";
+import { getImage } from "astro:assets";
 import wideArt from "../assets/images/wide-art.webp";
 
+const heroImgs = await Promise.all([640,960,1280,1920].map(width=>getImage({src:heroFull,width,format:"webp",quality:56})));
+const wideImgs = await Promise.all([960,1600].map(width=>getImage({src:wideArt,width,format:"webp",quality:60})));
 const TITLE = "我的青春恋爱物语果然有问题";
 const SUBTITLE = "青春是一场谎言、一种罪恶。";
 
@@ -76,8 +78,8 @@ const PETALS = Array.from({ length: 26 }, () => {
 <section class="hero-full">
 	<img
 		class="hero-full-img"
-		src={heroFull.src}
-		srcset={`${heroFullSm.src} 1280w, ${heroFull.src} 2560w`}
+		src={heroImgs[2].src}
+		srcset={heroImgs.map((im,i)=>`${im.src} ${[640,960,1280,1920][i]}w`).join(", ")}
 		sizes="100vw"
 		width={heroFull.width}
 		height={heroFull.height}
@@ -138,7 +140,9 @@ const PETALS = Array.from({ length: 26 }, () => {
 		-->
 		<button type="button" class="wa-frame" popovertarget="wa-lightbox" aria-label="放大查看全员群像">
 			<img
-				src={wideArt.src}
+				src={wideImgs[0].src}
+				srcset={`${wideImgs[0].src} 960w, ${wideImgs[1].src} 1600w`}
+				sizes="100vw"
 				width={wideArt.width}
 				height={wideArt.height}
 				alt="春物全员群像：总武高中众角色横向排开"
@@ -148,7 +152,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 			<span class="wa-hint"><Icon name="fa6-solid:magnifying-glass-plus" /> 点击放大</span>
 		</button>
 		<div id="wa-lightbox" popover="auto" class="wa-lightbox">
-			<img src={wideArt.src} alt="春物全员群像（放大）" />
+			<img src={wideImgs[1].src} loading="lazy" decoding="async" alt="春物全员群像（放大）" />
 			<button
 				type="button"
 				class="wa-close"

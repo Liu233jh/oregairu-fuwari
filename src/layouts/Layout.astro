@@ -1,7 +1,7 @@
 ---
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
+import "@fontsource/roboto/latin-400.css";
+import "@fontsource/roboto/latin-500.css";
+import "@fontsource/roboto/latin-700.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
 import { profileConfig, siteConfig } from "@/config";
@@ -18,7 +18,6 @@ import {
 import { defaultFavicons } from "../constants/icon";
 import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
-import "katex/dist/katex.css";
 import "../styles/custom.css";
 
 interface Props {
@@ -307,7 +306,8 @@ function initCustomScrollbar() {
 		},
 	});
 
-	const katexElements = document.querySelectorAll('.katex-display') as NodeListOf<HTMLElement>;
+	if(document.querySelector('.katex')){const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/katex@0.16.27/dist/katex.min.css';document.head.appendChild(l);}
+const katexElements = document.querySelectorAll('.katex-display') as NodeListOf<HTMLElement>;
 
 	const katexObserverOptions = {
 		root: null,
@@ -507,7 +507,6 @@ window.onresize = () => {
 
 <script>
 import PhotoSwipeLightbox from "photoswipe/lightbox"
-import "photoswipe/style.css"
 // 全局页面初始化调度器：让 Live2D / 语录页在 Swup 软导航后也能初始化
 // （必须放在 <script> 里 —— 放在 frontmatter 会变成服务端 import，那里没有 document）
 import "../scripts/page-init"
@@ -515,7 +514,7 @@ import "../scripts/page-init"
 let lightbox: PhotoSwipeLightbox
 let pswp = import("photoswipe")
 
-function createPhotoSwipe() {
+async function createPhotoSwipe() { await import("photoswipe/style.css");
 	lightbox = new PhotoSwipeLightbox({
 		gallery: ".custom-md img, #post-cover img",
 		pswpModule: () => pswp,

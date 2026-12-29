@@ -11,7 +11,7 @@
  *   document 上的监听器不会随 <main> 被替换而消失，所以调度器一直在。
  */
 
-import { initLive2D, destroyLive2D } from "./live2d-page";
+let live2dMod:any=null;
 import { initQuotes } from "./quotes-page";
 import { initHeroTyping, destroyHeroTyping } from "./hero-typing";
 import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
@@ -21,7 +21,7 @@ let scheduled = false;
 
 async function dispatch() {
 	// 先清理上一页遗留的实例（避免 Pixi 内存泄漏 / 定时器空转 / 监听器堆积）
-	destroyLive2D();
+	live2dMod?.destroyLive2D();
 	destroyHeroTyping();
 	destroyHeroScroll();
 	destroyPageBleed();
@@ -37,7 +37,7 @@ async function dispatch() {
 	initHeroTyping();
 	initHeroScroll();
 	initPageBleed();
-	initLive2D().catch((err) => console.error("[page-init] live2d", err));
+	if(document.querySelector(".l2d-stage")){ const load=()=>import("./live2d-page").then(m=>{live2dMod=m;return m.initLive2D();}).catch((err)=>console.error("[page-init] live2d",err)); if("requestIdleCallback" in window) requestIdleCallback(()=>load(),{timeout:1500}); else setTimeout(load,300); }
 }
 
 /**
