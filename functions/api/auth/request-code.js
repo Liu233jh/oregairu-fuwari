@@ -1,6 +1,7 @@
 import { json, sha256, validEmail, canonicalEmail, sameOrigin, readJson } from '../_lib.js';
 import { rateLimit, pruneAuthRecords } from '../_rate.js';
-const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev'];
+// The dedicated staging alias is a first-party hostname, not a wildcard.
+const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
   const body = await readJson(request);
@@ -28,8 +29,15 @@ export async function onRequestPost({ request, env }) {
       // Do not silently accept a missing hostname or action.
       const hostname = new URL(request.url).hostname;
       const allowedHosts = new Set(typeof env.TURNSTILE_HOSTS === 'string' ? env.TURNSTILE_HOSTS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : defaultHosts);
-      if (!check.success || !allowedHosts.has(hostname) || check.hostname !== hostname || check.action !== 'login') {
-        return json({ error: '人机验证失败，请重试' }, 400);
+      if (!allowedHosts.has(hostname)) {
+        return json({ error: '此访问域名尚未启用注册验证，请使用正式站或固定预览站。', reason: 'turnstile_host_not_allowed' }, 400);
+      }
+      if (!check.success) {
+        const expired = Array.isArray(check['error-codes']) && check['error-codes'].includes('timeout-or-duplicate');
+        return json({ error: expired ? '人机验证已过期或已使用，请重新验证。' : '人机验证未通过，请重新验证。', reason: expired ? 'turnstile_expired' : 'turnstile_failed' }, 400);
+      }
+      if (check.hostname !== hostname || check.action !== 'login') {
+        return json({ error: '验证来源与当前页面不一致，请刷新页面重新验证。', reason: 'turnstile_origin_mismatch' }, 400);
       }
     }
     const now = Math.floor(Date.now() / 1000);

@@ -35,6 +35,9 @@ function networkMock(t){
   if(String(url)==='https://challenges.cloudflare.com/turnstile/v0/siteverify'){
    const value=opts.body.get('response');
    return Response.json(value==='valid'?{success:true,hostname:'oregairu.top',action:'login'}:
+    value==='preview-valid'?{success:true,hostname:'preview.oregairu.top',action:'login'}:
+    value==='other-valid'?{success:true,hostname:'other.invalid',action:'login'}:
+    value==='expired'?{success:false,'error-codes':['timeout-or-duplicate']}:
     value==='wrong-host'?{success:true,hostname:'other.invalid',action:'login'}:
     value==='no-action'?{success:true,hostname:'oregairu.top'}:{success:false});
   }
@@ -63,6 +66,21 @@ test('fresh migrations and fail-closed Turnstile validation',async t=>{
  await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'no-action'},null,400);
  assert.equal(sends,0);
  assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+});
+test('fixed preview domain accepts only its own verified registration token; unknown aliases and expired tokens stay blocked',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ async function from(host,token,email,config=env){
+  const req=new Request('https://'+host+'/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json',origin:'https://'+host,'cf-connecting-ip':'192.0.2.9'},body:JSON.stringify({email,mode:'register',turnstile:token})});
+  const r=await send({request:req,env:config});return {status:r.status,body:await r.json()};
+ }
+ assert.equal((await from('preview.oregairu.top','valid','mismatch@example.invalid')).body.reason,'turnstile_origin_mismatch');
+ assert.equal((await from('other.invalid','other-valid','other@example.invalid')).body.reason,'turnstile_host_not_allowed');
+ assert.equal((await from('preview.oregairu.top','expired','expired@example.invalid')).body.reason,'turnstile_expired');
+ assert.equal((await from('preview.oregairu.top','preview-valid','restricted@example.invalid',{...env,TURNSTILE_HOSTS:'oregairu.top'})).body.reason,'turnstile_host_not_allowed');
+ assert.equal(sends,0);
+ const good=await from('preview.oregairu.top','preview-valid','preview@example.invalid');
+ assert.equal(good.status,200);assert.equal(good.body.ok,true);assert.equal(sends,1);
+ assert.ok(db.prepare('SELECT email FROM login_codes WHERE email=?').get('preview@example.invalid'));
 });
 test('production physical OTP column order: send binds explicit columns, not positional order',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
