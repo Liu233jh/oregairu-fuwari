@@ -90,6 +90,27 @@ const doors = [
  .reading-arrow{font-size:1.1rem;color:var(--accent);margin-right:.5rem}
  .foyer-reading-list a:hover{background:color-mix(in oklab,var(--accent) 5%,transparent)}
  .foyer-foot{font-size:.75rem;opacity:.78;margin-top:2rem}
+ @media(min-width:1024px){
+  .foyer{width:min(100%,1240px);padding-top:1.6rem;padding-bottom:1.2rem}
+  .foyer-welcome{min-height:0;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  .foyer-copy{padding:1.8rem 2rem}
+  .foyer-copy h2{font-size:clamp(2.25rem,3.5vw,3rem);margin:.3rem 0 .65rem}
+  .foyer-jp{margin-top:.5rem}
+  .foyer-lead{line-height:1.65;max-width:34rem}
+  .foyer-cta{margin-top:1rem}
+  .foyer-gallery,.foyer-reading{margin-top:1.85rem}
+  .foyer-section-label{margin-bottom:.75rem}
+  .foyer-doors{gap:.8rem}
+  .foyer-door{min-height:190px;padding:1rem 1.2rem}
+  .foyer-door-copy{margin-top:.75rem}
+  .foyer-door h3{font-size:1.65rem}
+  .foyer-door-link{margin-top:.5rem}
+  .foyer-reading-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;border:0}
+  .foyer-reading-list a{height:100%;gap:.55rem;padding:.8rem;background:var(--paper);border:1px solid var(--line);border-radius:.65rem}
+  .reading-no{min-width:1.5rem;font-size:1rem}
+  .reading-arrow{margin:0}
+  .foyer-foot{margin-top:1.2rem}
+ }
  @media(max-width:640px){
   .foyer-welcome{grid-template-columns:1fr;min-height:0}
   .foyer-copy{padding:1.6rem 1.2rem}

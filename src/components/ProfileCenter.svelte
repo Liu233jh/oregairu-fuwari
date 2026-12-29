@@ -16,6 +16,7 @@
    <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
    <div class="min-w-0"><h1 class="text-2xl font-bold truncate">{user.nickname}{#if user.role==='admin'} <span class="badge">❄ 站长</span>{/if}</h1><p class="text-sm opacity-60 truncate">{user.email}</p></div>
   </div>
+  <button class="account-security" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:password-reset'))}>设置 / 修改登录密码</button>
   <div class="stats">
    <button class:active={tab==='comments'} on:click={()=>tab='comments'}><b>{comments.length}</b><span>我的评论</span></button>
    <button class:active={tab==='likes'} on:click={()=>tab='likes'}><b>{likes.length}</b><span>♥ 点赞</span></button>
@@ -37,6 +38,7 @@
  .avatar{width:3.5rem;height:3.5rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;font-size:1.4rem;color:#fff;background:var(--primary);flex:none}
  .badge{font-size:.75rem;padding:.15rem .5rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--primary);vertical-align:middle}
  .primary{margin-top:1rem;padding:.7rem 1.4rem;border-radius:var(--r-sm);background:var(--primary);color:#fff;font-weight:800}
+ .account-security{margin-top:.8rem;font-size:.85rem;color:var(--primary);font-weight:700}
  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1.2rem 0}
  .stats button{padding:.8rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);display:flex;flex-direction:column;gap:.15rem;transition:.15s}
  .stats button b{font-size:1.3rem}.stats button span{font-size:.8rem;opacity:.6}

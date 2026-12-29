@@ -1,11 +1,16 @@
 import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
+import { validPassword, hashPassword } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
   const body = await readJson(request);
   const email = canonicalEmail(body?.email);
-  const existingOnly = body?.mode === 'login';
+  const reset = body?.mode === 'password-reset';
+  const existingOnly = body?.mode === 'login' || reset;
+  const newPassword = body?.password;
+  const createPassword = reset || (!existingOnly && newPassword !== undefined && newPassword !== '');
+  if (createPassword && !validPassword(newPassword)) return json({error:'密码需要15–128个字符，推荐使用长口令'},400);
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
   if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
@@ -14,32 +19,44 @@ export async function onRequestPost({ request, env }) {
     const ip = request.headers.get('cf-connecting-ip') || '';
     if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now))
       return json({ error: '请求过于频繁，请稍后再试' }, 429);
-    const hash = await sha256(existingOnly ? JSON.stringify(['existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
+    const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
     const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
     const token = rand(32), sessionHash = await sha256(token);
     const eligible = 'email=? AND code_hash=? AND expires_at>? AND attempts<?';
     const args = [email, hash, now, MAX_CODE_ATTEMPTS];
+    // Only derive a new password after checking the code is live. Every write below
+    // still rechecks that code transactionally to prevent concurrent reuse.
+    const liveCode = createPassword && await env.DB.prepare(`SELECT 1 AS valid FROM login_codes WHERE ${eligible}`).bind(...args).first();
+    const passwordHash = liveCode ? await hashPassword(newPassword,env.CODE_PEPPER) : '';
+    if (createPassword && !liveCode) args[1]='__ineligible__';
     // D1 batch is one transaction. All writes are conditional on the same live
     // code; the code is consumed only when a session has actually been created.
     // A failure in any statement rolls back the new account, session and code.
     const results = await env.DB.batch([
       env.DB.prepare(`INSERT OR IGNORE INTO users(email,password_hash,name,email_verified)
-        SELECT ?,'',?,1 WHERE ?=0 AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
+        SELECT ?,?,?,1 WHERE ?=0 AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
         AND NOT EXISTS(SELECT 1 FROM users WHERE lower(email)=?)`)
-        .bind(email,nickname||email.split('@')[0],existingOnly?1:0,...args,email),
+        .bind(email,reset?'':passwordHash,nickname||email.split('@')[0],existingOnly?1:0,...args,email),
       env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
         SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
         AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
         AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`)
         .bind(sessionHash,email,email,...args),
+      ...(reset && liveCode ? [
+        env.DB.prepare(`UPDATE users SET password_hash=?,email_verified=1 WHERE lower(email)=?
+          AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)
+          AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(passwordHash,email,sessionHash,...args),
+        env.DB.prepare(`DELETE FROM sessions WHERE id<>? AND user_id=(SELECT user_id FROM sessions WHERE id=?)
+          AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(sessionHash,sessionHash,...args)
+      ] : []),
       env.DB.prepare(`UPDATE login_codes SET code_hash='',expires_at=0,attempts=?
         WHERE ${eligible} AND EXISTS(SELECT 1 FROM sessions WHERE id=?)`)
         .bind(MAX_CODE_ATTEMPTS,...args,sessionHash),
       env.DB.prepare(`SELECT u.id,u.email,u.name AS nickname,u.role FROM sessions s
         JOIN users u ON u.id=s.user_id WHERE s.id=?`).bind(sessionHash)
     ]);
-    const user = results[3]?.results?.[0];
-    if (!user || results[1]?.meta?.changes !== 1 || results[2]?.meta?.changes !== 1) {
+    const user = results.at(-1)?.results?.[0];
+    if (!user || results[1]?.meta?.changes !== 1 || results.at(-2)?.meta?.changes !== 1) {
       const wrong = await env.DB.prepare(`UPDATE login_codes SET attempts=attempts+1
         WHERE email=? AND expires_at>? AND attempts<? AND code_hash<>?
         RETURNING attempts`).bind(email,now,MAX_CODE_ATTEMPTS,hash).first();
