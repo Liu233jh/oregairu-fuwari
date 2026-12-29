@@ -1,8 +1,6 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: d111b839d9647088a4a95ca419dd66a7003e25bc
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
