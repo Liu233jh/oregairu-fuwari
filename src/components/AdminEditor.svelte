@@ -5,11 +5,23 @@
  function edit(a){({slug,title,description,tags,content}=a);window.scrollTo({top:0,behavior:'smooth'})}
  function clear(){title=slug=description=tags=content='';msg=''}
  async function del(s){if(!confirm('确定删除这篇？'))return;await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});await load()}
+ if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;if(user?.role==='admin')load();else articles=[]});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
  load();
 </script>
+{#if !user||user.role!=='admin'}
+<section class="card-base p-10 text-center" style="border-radius:1.25rem">
+ <p class="text-4xl mb-3">❄</p>
+ <h1 class="text-xl font-bold">这里什么都没有</h1>
+ <p class="opacity-60 mt-2">{user?'这个页面只有站长能看':'请先用站长邮箱登录'}</p>
+ <a href="/" style="display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)">← 回首页</a>
+</section>
+{:else}
 <section class="card-base p-5 md:p-8" style="border-radius:1.25rem">
- <h1 class="text-2xl md:text-3xl font-bold">✎ 在线编辑器</h1>
- <p class="opacity-60 mt-1 mb-6">{user?('当前：'+user.email+(user.role==='admin'?' · 管理员':' · 非管理员')):'请先点右上角用站长邮箱登录'}</p>
+ <div class="flex items-center justify-between flex-wrap gap-3">
+  <h1 class="text-2xl md:text-3xl font-bold">✎ 在线编辑器</h1>
+  <a class="ghost" href="/admin/panel/">❄ 站长后台</a>
+ </div>
+ <p class="opacity-60 mt-1 mb-6">当前：{user.email} · 管理员</p>
  <div class="grid gap-3">
   <input class="field big" bind:value={title} placeholder="文章标题 *">
   <div class="grid md:grid-cols-2 gap-3">
@@ -41,6 +53,7 @@
  {/each}
  {#if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
 </section>
+{/if}
 <style>
  .field{padding:.75rem .95rem;border-radius:.9rem;background:rgb(0 0 0/.05);outline:2px solid transparent;transition:.15s;width:100%}
  :global(.dark) .field{background:rgb(255 255 255/.08)} .field:focus{outline-color:var(--primary)}

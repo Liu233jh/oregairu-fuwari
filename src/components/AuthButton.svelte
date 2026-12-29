@@ -5,7 +5,7 @@
  async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;user=d.user||user;await load();notify()}}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false;notify()}
- if(typeof window!=='undefined')window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null});
+ if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null});window.addEventListener('oregairu:open-login',()=>{if(!user)open=true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
  load();
 </script>
 <div class="relative">
@@ -17,7 +17,7 @@
     <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
     <div class="min-w-0"><p class="font-bold truncate">{user.nickname}</p><p class="text-sm opacity-60 truncate">{user.email}</p></div>
    </div>
-   {#if user.role==='admin'}<a class="menu" href="/admin/">✎ 在线编辑器</a>{/if}
+   {#if user.role==='admin'}<a class="menu" href="/admin/panel/">❄ 站长后台</a><a class="menu" href="/admin/">✎ 在线编辑器</a>{/if}
    <a class="menu" href="/articles/">站长新文章</a>
    <button class="menu text-left w-full" on:click={logout}>退出登录</button>
   {:else}

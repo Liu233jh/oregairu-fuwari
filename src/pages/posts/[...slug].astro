@@ -12,6 +12,7 @@ import { licenseConfig } from "src/config";
 import ImageWrapper from "../../components/misc/ImageWrapper.astro";
 import PostMetadata from "../../components/PostMeta.astro";
 import Comments from "../../components/Comments.svelte";
+import LikeButton from "../../components/LikeButton.svelte";
 import { profileConfig, siteConfig } from "../../config";
 import { formatDateToYYYYMMDD } from "../../utils/date-utils";
 
@@ -134,5 +135,6 @@ const jsonLd = {
         </a>
     </div>
 
+<LikeButton slug={entry.slug} client:only="svelte" />
 <Comments slug={entry.slug} client:only="svelte" />
 </MainGridLayout>

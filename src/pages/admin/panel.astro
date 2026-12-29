@@ -1,0 +1,5 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import AdminPanel from "../../components/AdminPanel.svelte";
+---
+<MainGridLayout title="站长后台"><AdminPanel client:only="svelte" /></MainGridLayout>

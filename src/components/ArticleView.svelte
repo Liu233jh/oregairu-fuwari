@@ -1,5 +1,6 @@
 <script>
  import Comments from './Comments.svelte';
+ import LikeButton from './LikeButton.svelte';
  let articles=[],article=null,loading=true;
  async function load(){try{const slug=new URLSearchParams(location.search).get('slug');
   if(slug){article=(await(await fetch('/api/articles?slug='+encodeURIComponent(slug))).json()).article}
@@ -18,6 +19,7 @@
   {#each article.content.split(/\n\n+/) as p}{#if p.startsWith('## ')||p.startsWith('# ')}<h2>{p.replace(/^#+\s/,'')}</h2>{:else}<p>{p}</p>{/if}{/each}
   </div>
  </article>
+ <LikeButton slug={'article:'+article.slug} />
  <Comments slug={'article:'+article.slug} />
 {:else}
  <section class="card-base p-5 md:p-8" style="border-radius:1.25rem">
