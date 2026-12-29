@@ -25,5 +25,11 @@ for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
  const text=read(z);
  assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/panel)?|me)\/?<\/loc>/);
 }
+for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#f0c04a']]){
+ const markup=read(path+'/index.html');
+ assert.ok(markup.includes('l2d-atmosphere') && markup.includes('l2d-ring-late') && markup.includes('l2d-dots'),path+' atmosphere missing');
+ assert.ok(markup.includes('--c-char:'+color),path+' accent mismatch');
+ assert.doesNotMatch(markup,/class="l2d-skeleton"/);
+}
 assert.ok(!read('robots.txt').includes('Disallow: /_astro/'));
 console.log('Production build verified:',sourcePosts.length,'posts,',quotes.items.length,'quotes, canonical URLs, private pages and search assets.');

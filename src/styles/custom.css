@@ -281,31 +281,69 @@ body {
   background: linear-gradient(180deg, var(--stage-dark-from) 0%, var(--stage-dark-from) 45%, var(--stage-dark-to) 100%);
 }
 
-/* 中央柔光（照搬 DSH 插件手法） */
-.l2d-stage::before {
-  content: "";
+/* Quiet, character-colored atmosphere. The two rings expand slowly in place.
+   No loading shimmer remains behind the transparent Live2D canvas. */
+.l2d-stage {
+  isolation: isolate;
+  --atmosphere-strength: .65;
+}
+:root.dark .l2d-stage { --atmosphere-strength: .9; }
+.l2d-atmosphere {
   position: absolute;
-  top: 8%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40%;
-  aspect-ratio: 1;
-  max-width: 520px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,255,.75) 0%, rgba(255,255,255,0) 70%);
-  filter: blur(6px);
+  inset: 0;
+  z-index: 0;
   pointer-events: none;
+  overflow: hidden;
+  opacity: var(--atmosphere-strength);
 }
-
-:root.dark .l2d-stage::before {
-  background: radial-gradient(circle, var(--stage-glow) 0%, transparent 70%);
+.l2d-ring {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: clamp(124px, 36%, 310px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, var(--c-char) 60%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 14px color-mix(in oklab, var(--c-char) 18%, transparent),
+    inset 0 0 10px color-mix(in oklab, var(--c-char) 10%, transparent);
+  animation: l2dQuietRipple 12s linear infinite;
+  animation-delay: -2.5s;
+  opacity: 0;
 }
-
+.l2d-ring-late { animation-delay: -8.5s; }
+@keyframes l2dQuietRipple {
+  0% { transform: translate(-50%, -50%) scale(.7); opacity: 0; }
+  20% { opacity: .43; }
+  60% { opacity: .3; }
+  100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; }
+}
+.l2d-dots {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 15% 24%, color-mix(in oklab, var(--c-char) 65%, transparent) 0 3px, transparent 4px),
+    radial-gradient(circle at 25% 64%, color-mix(in oklab, var(--c-char) 45%, transparent) 0 5px, transparent 7px),
+    radial-gradient(circle at 9% 81%, color-mix(in oklab, var(--c-char) 55%, transparent) 0 2px, transparent 4px),
+    radial-gradient(circle at 81% 18%, color-mix(in oklab, var(--c-char) 45%, transparent) 0 5px, transparent 7px),
+    radial-gradient(circle at 88% 50%, color-mix(in oklab, var(--c-char) 60%, transparent) 0 3px, transparent 5px),
+    radial-gradient(circle at 76% 79%, color-mix(in oklab, var(--c-char) 55%, transparent) 0 4px, transparent 6px);
+}
 .l2d-stage canvas {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
+}
+#l2d-loading { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .l2d-ring {
+    animation: none;
+    transform: translate(-50%, -50%) scale(1.15);
+    opacity: .25;
+  }
+  .l2d-ring-late { transform: translate(-50%, -50%) scale(1.6); opacity: .16; }
+  .l2d-stage canvas { transition: none !important; }
 }
 
 /* 演出控制面板 */
@@ -1126,9 +1164,7 @@ main#swup-container:has(.wa-band) {
   .wa-cap { font-size: .68rem; }
 }
 
-/* Live2D 骨架占位 + 进度 + 淡入 */
-.l2d-skeleton{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:200% 100%;animation:l2dShimmer 1.4s infinite}
-@keyframes l2dShimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+/* Live2D 加载进度 + 画布淡入（背景不再扫光） */
 .l2d-stage canvas{transition:opacity .45s ease}
 .l2d-canvas-hidden{opacity:0}
 .l2d-progress{width:180px;height:4px;margin:10px auto 0;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
