@@ -4,7 +4,7 @@
  let mode='password',password='',confirmation='',resetForUser=false;
  function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';password='';confirmation='';}
  function closePanel(){open=false;password='';confirmation='';if(resetForUser){resetForUser=false;changeEmail();mode='password';}}
- function togglePanel(){if(open){closePanel();return}open=true;msg='';}
+ function togglePanel(){if(busy)return;if(open){closePanel();return}open=true;msg='';}
  function openReset(){if(busy)return;resetForUser=!!user;changeEmail();mode='password-reset';email=user?.email||email;open=true;}
  function cancelReset(){if(busy)return;resetForUser=false;changeEmail();mode='password';password='';confirmation='';}
  const validNewPassword=()=>[...password].length>=15&&[...password].length<=128;
@@ -22,7 +22,7 @@
   try{
    const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
    const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='register'?'验证码已发送，10分钟内有效，请使用最新邮件。':'若邮箱已注册，请查收验证码（10分钟内有效）。'}
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='register'?'验证码已发送，10分钟内有效，请使用最新邮件。':'若邮箱已注册，请查收验证码（10分钟内有效）。如刚获取过其他验证码，请等待1分钟后重发。'}
    else msg=d.error||'发送失败，请重试';
   }catch{msg='网络不太顺，稍后再试'}
   finally{tsToken='';if(!success)widget?.reset();busy=false}
@@ -63,7 +63,7 @@
 <div class="relative" bind:this={root}>
  <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={open} on:click={togglePanel}>{user?user.nickname:'游客 · 登录'}</button>
  {#if open}
- <div class="panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
+ <div class="panel auth-panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
   {#if user&&!resetForUser}
    <div class="flex items-center gap-3">
     <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
@@ -115,6 +115,7 @@
  .auth-modes button{padding:.45rem .2rem;border:1px solid transparent;border-radius:.5rem;line-height:1.5}
  .auth-modes button.chosen{border-color:var(--primary);color:var(--primary);font-weight:700}
 
+ :global(#navbar) .auth-panel{background:var(--card-bg);max-height:calc(100dvh - 5rem);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line-divider)}
  .panel{border-radius:var(--r-xl);box-shadow:var(--sh-blue);animation:pop .18s ease-out}
  @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
  .avatar{width:2.75rem;height:2.75rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--primary);flex:none}
