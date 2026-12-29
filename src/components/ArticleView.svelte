@@ -66,6 +66,7 @@
  .entry p{font-size:.9rem;opacity:.75;line-height:1.7}
  .entry-meta{display:flex;justify-content:space-between;color:var(--primary);font-size:.75rem;font-weight:600}
  .tag{font-size:.75rem;padding:.2rem .65rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--primary)}
+ @media(min-width:1024px){.journal-controls{margin:.8rem 0 .65rem}.journal-meta{margin-bottom:.5rem}.entry{padding:.95rem 1.15rem;margin-bottom:.55rem}}
  .body p{line-height:2;margin-bottom:1.1rem;white-space:pre-wrap}
  .body h2{font-size:1.5rem;font-weight:800;margin:1.8rem 0 .8rem}
 </style>
