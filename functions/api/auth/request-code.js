@@ -3,7 +3,8 @@ export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
  const{email,turnstile}=await request.json().catch(()=>({}));
  if(!validEmail(email))return json({error:'邮箱格式不对'},400);
- if(env.TURNSTILE_SECRET){const f=new FormData();f.set('secret',env.TURNSTILE_SECRET);f.set('response',turnstile||'');const r=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:f});if(!(await r.json()).success)return json({error:'人机验证失败'},400)}
+ if(!env.TURNSTILE_SECRET)return json({error:'人机验证未配置'},503);
+ {const f=new FormData();f.set('secret',env.TURNSTILE_SECRET);f.set('response',turnstile||'');const ip=request.headers.get('cf-connecting-ip');if(ip)f.set('remoteip',ip);const r=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:f});const v=await r.json().catch(()=>({}));const hosts=['oregairu.top','www.oregairu.top','oregairu-fuwari.pages.dev'];if(!v.success||(v.hostname&&!hosts.includes(v.hostname))||(v.action&&v.action!=='login'))return json({error:'人机验证失败'},400)}
  const now=Math.floor(Date.now()/1000);
  const old=await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
  if(old&&now-old.last_sent<60)return json({error:'发送太频繁，1分钟后再试'},429);

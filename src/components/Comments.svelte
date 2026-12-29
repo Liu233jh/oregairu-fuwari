@@ -1,10 +1,13 @@
 <script>
  export let slug='';
  let user=null,comments=[],likes=0,favorites=0,liked=false,favorited=false;
- let email='',code='',text='',msg='',busy=false,sent=false,loading=true;
+ let email='',code='',text='',msg='',busy=false,sent=false,loading=true,tsToken='',tsId=null;
+ const SITE_KEY='0x4AAAAAAHHgbRNLVc7l64-j';
+ function renderTs(){if(typeof window==='undefined'||user)return;const el=document.getElementById('ts-box-c');if(!el||el.dataset.done)return;const go=()=>{if(window.turnstile&&!el.dataset.done){el.dataset.done='1';tsId=window.turnstile.render(el,{sitekey:SITE_KEY,action:'login',callback:t=>tsToken=t,'expired-callback':()=>tsToken=''})}};if(window.turnstile)go();else{const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.onload=go;document.head.appendChild(sc)}}
+ $:if(!user&&!loading&&typeof window!=='undefined')setTimeout(renderTs,50);
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');const now=new Date();const sameDay=d.toDateString()===now.toDateString();return (sameDay?'':`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} `)+`${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;const d=await(await fetch('/api/comments?slug='+encodeURIComponent(slug))).json();comments=d.comments||[];likes=d.likes||0;favorites=d.favorites||0;liked=!!d.liked;favorited=!!d.favorited}catch{}loading=false}
- async function sendCode(){email=email.trim().toLowerCase();if(busy||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg='先填正确的邮箱';return}busy=true;msg='';try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
+ async function sendCode(){email=email.trim().toLowerCase();if(busy||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg='先填正确的邮箱';return}busy=true;msg='';try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,turnstile:tsToken})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error;tsToken='';if(typeof window!=='undefined'&&window.turnstile&&tsId!==null)window.turnstile.reset(tsId)}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function login(){if(busy||code.trim().length<6){msg='填 6 位验证码';return}busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),code:code.trim()})})).json();msg=d.error||'';if(!d.error){code='';sent=false;user=d.user||user;await load();if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))}}catch{msg='网络不太顺，稍后再试'}busy=false}
  async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load()}catch{msg='发表失败，稍后再试'}busy=false}
  async function react(type){if(busy)return;if(!user){msg='登录后才能点赞收藏';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}busy=true;try{const d=await(await fetch('/api/react',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,type})})).json();if(d.error)msg=d.error;else if(type==='like'){liked=!!d.active;if(typeof d.likes==='number')likes=d.likes;window.dispatchEvent(new CustomEvent('oregairu:react',{detail:{slug,likes,liked}}))}else{favorited=!!d.active;if(typeof d.favorites==='number')favorites=d.favorites}}catch{msg='操作失败，稍后再试'}busy=false}
@@ -37,6 +40,7 @@
    <p class="text-sm opacity-60 mt-1 mb-3">邮箱验证码，新邮箱自动注册</p>
    <div class="formrow">
     <input class="field" type="email" autocomplete="email" bind:value={email} placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
+    <div id="ts-box-c"></div>
     <button class="primary" disabled={busy} on:click={sendCode}>{busy?'发送中…':sent?'重新发送':'发送验证码'}</button>
    </div>
    {#if sent}<div class="formrow mt-2">
