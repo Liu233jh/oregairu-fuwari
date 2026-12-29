@@ -2,22 +2,22 @@
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { url } from "../utils/url-utils";
 import { Image } from "astro:assets";
-import room from "../assets/images/scene-room.webp";
+import room from "../assets/images/exhibition/club.webp";
 import CharacterCast from "../components/CharacterCast.astro";
 ---
 <MainGridLayout title="奉仕部" description="三位角色的档案和 Live2D 互动入口">
  <div class="exhibit-page exhibit-content">
   <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
-  <header class="club-scene mt-4"><Image src={room} alt="奉仕部部室场景" width={1000} loading="eager"/><div><p>03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>三位角色 · 服装、表情、动作与场景互动</p></div></header>
+  <header class="club-scene mt-4"><Image src={room} alt="AI绘制的三位角色在奉仕部部室一起喝茶" width={832} loading="eager"/><div><p>03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>三位角色 · 服装、表情、动作与场景互动</p></div></header>
   <section class="exhibit-section"><h2>选择你想见的角色</h2><CharacterCast variant="club" /></section>
-  <p class="text-sm opacity-70">互动模型在各角色页按需加载；若设备不支持 WebGL，仍可阅读角色资料与语录。</p>
+  <p class="text-sm opacity-70">头像及展馆插画为 AI 绘制同人素材。互动模型在各角色页按需加载；若设备不支持 WebGL，仍可阅读角色资料与语录。</p>
   <a class="exhibit-link" href={url("/posts/character-guide/")}>查看全部人物关系 →</a>
  </div>
 </MainGridLayout>
 <style>
  .club-scene{position:relative;border-radius:1rem;overflow:hidden;min-height:16rem;isolation:isolate;color:#fff;display:flex;align-items:flex-end;padding:clamp(1.2rem,4vw,3rem);background:#27374c}
  .club-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
- .club-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,20,36,.92),rgba(10,20,36,.08));z-index:-1}
+ .club-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,20,36,.88),rgba(10,20,36,.45) 55%,rgba(10,20,36,.05)),linear-gradient(0deg,rgba(10,20,36,.45),transparent 75%);z-index:-1}
  .club-scene h1{font-size:clamp(1.6rem,4vw,2.8rem);font-weight:800;line-height:1.3;margin:.5rem 0}
  .club-scene p{font-size:.85rem;letter-spacing:.08em}
 </style>

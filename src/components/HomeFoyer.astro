@@ -4,14 +4,15 @@ import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
 import CharacterCast from "./CharacterCast.astro";
 import { Icon } from "astro-icon/components";
-import night from "../assets/images/banner.webp";
-import library from "../assets/images/scene-library.webp";
-import room from "../assets/images/scene-room.webp";
+import night from "../assets/images/exhibition/journal.webp";
+import library from "../assets/images/exhibition/works.webp";
+import room from "../assets/images/exhibition/club.webp";
+import quoteArt from "../assets/images/exhibition/quotes.webp";
 const quotes = await getCollection("quotes");
 const posts = await getCollection("posts",({data})=>data.draft!==true);
 const doors = [
   { n:"01", title:"作品档案", en:"THE ARCHIVE", desc:"从观看顺序、三季剧情到人物关系，循着故事的线索阅读。", href:"/works/", note:"开始探索", art:library, icon:"fa6-solid:book-open", mark:"三季 · 导读" },
-  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", icon:"fa6-solid:quote-left", mark:`${quotes.length} 条 · 出处待校对` },
+  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", icon:"fa6-solid:quote-left", art:quoteArt, mark:`${quotes.length} 条 · 出处待校对` },
   { n:"03", title:"奉仕部", en:"THE CLUBROOM", desc:"推开部室的门，见见雪乃、结衣和一色。", href:"/club/", note:"进入奉仕部", art:room, icon:"fa6-solid:door-open", mark:"3 位角色 · Live2D" },
   { n:"04", title:"春学专栏", en:"THE JOURNAL", desc:"从剧情解析到人物研究，在同一处阅读馆藏与在线新文。", href:"/articles/", note:"继续阅读", icon:"fa6-solid:pen-nib", art:night, mark:`${posts.length} 篇馆藏 · 实时新文` },
 ];
@@ -31,9 +32,8 @@ const doors = [
     <header class="foyer-section-label"><div><p class="foyer-eyebrow"><span></span> EXPLORE THE ARCHIVE</p><h2>展馆导览</h2></div><span class="foyer-edition">04 / EXHIBITIONS</span></header>
     <div class="foyer-doors">
       {doors.map(d=><a class:list={["foyer-door", {"foyer-door-scene":!!d.art}, "door-"+d.n]} href={url(d.href)}>
-        {d.art&&<Image class="foyer-door-art" src={d.art} width={900} format="webp" quality={72} alt="" loading="lazy"/>}
+        {d.art&&<Image class="foyer-door-art" src={d.art} width={832} format="webp" quality={83} alt="" loading="lazy"/>}
         <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-icon" aria-hidden="true"><Icon name={d.icon} /></span></div>
-        {!d.art&&<span class="foyer-door-symbol" aria-hidden="true">“</span>}
         <div class="foyer-door-copy"><span class="foyer-door-label">{d.mark}</span><h3>{d.title}</h3><p>{d.desc}</p><span class="foyer-door-link">{d.note} →</span></div>
       </a>)}
     </div>
@@ -46,7 +46,7 @@ const doors = [
       <a href={url("/posts/core-concepts/")}><span class="reading-no">03</span><div><small>深度阅读 · 含剧透</small><strong>核心概念与真物</strong><p>重读作品的思想线索。</p></div><span class="reading-arrow">↗</span></a>
     </div>
   </section>
-  <p class="foyer-foot">非官方粉丝站 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>传统归档</a></p>
+  <p class="foyer-foot">非官方粉丝站 · 展区插画与角色头像为 AI 绘制同人素材 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>传统归档</a></p>
 </div>
 <style>
  .foyer{--paper:var(--card-bg);--accent:#367cb5;--line:color-mix(in oklab,var(--primary) 17%,transparent);padding-top:clamp(2rem,5vw,4.5rem);padding-bottom:2rem}
@@ -78,11 +78,8 @@ const doors = [
  .foyer-door-link{display:inline-block;margin-top:.8rem;font-size:.8rem;color:var(--accent);font-weight:750}
  .foyer-door-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;object-position:center}
  .foyer-door-scene{color:#fff;background:#26343e;border-color:transparent}
- .foyer-door-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(13,25,41,.96),rgba(13,25,41,.78) 45%,rgba(13,25,41,.34) 100%)}
+ .foyer-door-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(13,25,41,.85),rgba(13,25,41,.54) 54%,rgba(13,25,41,.08)),linear-gradient(0deg,rgba(13,25,41,.52),transparent 72%)}
  .foyer-door-scene .foyer-door-top,.foyer-door-scene .foyer-door-label,.foyer-door-scene .foyer-door-link{color:#d5e9ff}
- .door-02{background:linear-gradient(145deg,color-mix(in oklab,#92bdeb 17%,var(--paper)),var(--paper) 75%)}
- .door-04::after{background:linear-gradient(0deg,rgba(26,24,36,.96),rgba(26,24,36,.72) 45%,rgba(26,24,36,.22))}
- .foyer-door-symbol{position:absolute;right:1rem;top:2.3rem;font-size:7.4rem;line-height:1;font-family:serif;color:var(--accent);opacity:.075;z-index:-1}
  .foyer-reading-list{border-top:1px solid var(--line)}
  .foyer-reading-list a{display:flex;gap:1rem;align-items:center;padding:1.15rem .35rem;border-bottom:1px solid var(--line)}
  .reading-no{font-size:1.2rem;color:var(--accent);font-variant-numeric:tabular-nums;font-weight:300;min-width:2.3rem}
