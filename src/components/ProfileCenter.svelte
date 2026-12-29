@@ -1,7 +1,7 @@
 <script>
  let user=null,comments=[],likes=[],favorites=[],loading=true,tab='comments';
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(){loading=true;try{const r=await fetch('/api/me/activity',{cache:'no-store'});const d=await r.json();if(r.ok){user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[]}else user=null}catch{user=null}loading=false}
+ async function load(){loading=true;try{const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();if(r.ok){user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[]}else user=null}catch{user=null}loading=false}
  if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',load);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
  load();
 </script>
