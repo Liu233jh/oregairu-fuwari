@@ -13,6 +13,7 @@ assert.ok(quotes.items.length>0);
 const home=read('index.html');
 assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
 for(const path of ['/works/','/quotes/','/club/','/articles/']) assert.ok(home.includes('href="'+path+'"'),path+' missing home navigation');
+assert.ok(home.includes('雪之下雪乃 · 奉仕部部长') && home.includes('class="foyer-portrait'), 'Homepage guide portrait missing');
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
 for(const path of ['/character/','/yui/','/iroha/']) assert.ok(read('club/index.html').includes('href="'+path+'"'));
@@ -27,9 +28,9 @@ for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
 }
 for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#f0c04a']]){
  const markup=read(path+'/index.html');
- assert.ok(markup.includes('l2d-atmosphere') && markup.includes('l2d-ring-late') && markup.includes('l2d-dots'),path+' atmosphere missing');
+ assert.ok(markup.includes('id="l2d-canvas"'),path+' model canvas missing');
  assert.ok(markup.includes('--c-char:'+color),path+' accent mismatch');
- assert.doesNotMatch(markup,/class="l2d-skeleton"/);
+ assert.doesNotMatch(markup,/class="l2d-(?:skeleton|atmosphere|ring|dots)/);
 }
 assert.ok(!read('robots.txt').includes('Disallow: /_astro/'));
 console.log('Production build verified:',sourcePosts.length,'posts,',quotes.items.length,'quotes, canonical URLs, private pages and search assets.');

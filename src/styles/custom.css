@@ -281,53 +281,9 @@ body {
   background: linear-gradient(180deg, var(--stage-dark-from) 0%, var(--stage-dark-from) 45%, var(--stage-dark-to) 100%);
 }
 
-/* Quiet, character-colored atmosphere. The two rings expand slowly in place.
-   No loading shimmer remains behind the transparent Live2D canvas. */
-.l2d-stage {
-  isolation: isolate;
-  --atmosphere-strength: .65;
-}
-:root.dark .l2d-stage { --atmosphere-strength: .9; }
-.l2d-atmosphere {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: var(--atmosphere-strength);
-}
-.l2d-ring {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: clamp(124px, 36%, 310px);
-  aspect-ratio: 1;
-  border: 1px solid color-mix(in oklab, var(--c-char) 60%, transparent);
-  border-radius: 50%;
-  box-shadow: 0 0 14px color-mix(in oklab, var(--c-char) 18%, transparent),
-    inset 0 0 10px color-mix(in oklab, var(--c-char) 10%, transparent);
-  animation: l2dQuietRipple 12s linear infinite;
-  animation-delay: -2.5s;
-  opacity: 0;
-}
-.l2d-ring-late { animation-delay: -8.5s; }
-@keyframes l2dQuietRipple {
-  0% { transform: translate(-50%, -50%) scale(.7); opacity: 0; }
-  20% { opacity: .43; }
-  60% { opacity: .3; }
-  100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; }
-}
-.l2d-dots {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 15% 24%, color-mix(in oklab, var(--c-char) 65%, transparent) 0 3px, transparent 4px),
-    radial-gradient(circle at 25% 64%, color-mix(in oklab, var(--c-char) 45%, transparent) 0 5px, transparent 7px),
-    radial-gradient(circle at 9% 81%, color-mix(in oklab, var(--c-char) 55%, transparent) 0 2px, transparent 4px),
-    radial-gradient(circle at 81% 18%, color-mix(in oklab, var(--c-char) 45%, transparent) 0 5px, transparent 7px),
-    radial-gradient(circle at 88% 50%, color-mix(in oklab, var(--c-char) 60%, transparent) 0 3px, transparent 5px),
-    radial-gradient(circle at 76% 79%, color-mix(in oklab, var(--c-char) 55%, transparent) 0 4px, transparent 6px);
-}
+/* A calm stage: retain only the character's gentle background gradient.
+   No white sweep, moving rings or particles. */
+.l2d-stage { isolation: isolate; }
 .l2d-stage canvas {
   position: relative;
   z-index: 1;
@@ -337,12 +293,6 @@ body {
 }
 #l2d-loading { z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
-  .l2d-ring {
-    animation: none;
-    transform: translate(-50%, -50%) scale(1.15);
-    opacity: .25;
-  }
-  .l2d-ring-late { transform: translate(-50%, -50%) scale(1.6); opacity: .16; }
   .l2d-stage canvas { transition: none !important; }
 }
 
