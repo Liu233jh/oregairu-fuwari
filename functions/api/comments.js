@@ -3,9 +3,16 @@ async function ensure(env){await env.DB.prepare('CREATE TABLE IF NOT EXISTS like
 export async function onRequestGet({request,env}){
  await ensure(env);
  const slug=new URL(request.url).searchParams.get('slug')||'';
- const{results}=await env.DB.prepare(`SELECT c.id,c.body AS content,c.created_at,u.name AS nickname FROM comments c JOIN users u ON u.id=c.user_id WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC LIMIT 200`).bind(slug).all();
+ const user=await currentUser(env,request).catch(()=>null);
+ const{results}=await env.DB.prepare(`SELECT c.id,c.user_id,c.body AS content,c.created_at,u.name AS nickname FROM comments c JOIN users u ON u.id=c.user_id WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC LIMIT 200`).bind(slug).all();
  const likes=await env.DB.prepare('SELECT COUNT(*) n FROM likes WHERE post_slug=?').bind(slug).first();
- return json({comments:results,likes:likes.n});
+ const favs=await env.DB.prepare("SELECT COUNT(*) n FROM favorites WHERE target_type='post' AND target_id=?").bind(slug).first().catch(()=>({n:0}));
+ let liked=false,favorited=false;
+ if(user){
+  liked=!!await env.DB.prepare('SELECT 1 FROM likes WHERE post_slug=? AND user_id=?').bind(slug,user.id).first();
+  favorited=!!await env.DB.prepare("SELECT 1 FROM favorites WHERE target_type='post' AND target_id=? AND user_id=?").bind(slug,user.id).first().catch(()=>null);
+ }
+ return json({comments:results,likes:likes.n,favorites:favs?.n||0,liked,favorited});
 }
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
@@ -17,8 +24,10 @@ export async function onRequestPost({request,env}){
  return json({id:r.meta.last_row_id});
 }
 export async function onRequestDelete({request,env}){
+ if(!sameOrigin(request))return json({error:'bad origin'},403);
  const user=await currentUser(env,request);if(!user)return json({error:'先登录'},401);
  const{id}=await request.json().catch(()=>({}));
+ if(!id)return json({error:'缺少id'},400);
  await env.DB.prepare("UPDATE comments SET status='deleted' WHERE id=? AND (user_id=? OR ?='admin')").bind(id,user.id,user.role).run();
  return json({ok:true});
 }
