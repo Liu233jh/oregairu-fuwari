@@ -1,6 +1,6 @@
 import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
-import { validPassword, hashPassword } from './_password.js';
+import { validPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
@@ -10,7 +10,10 @@ export async function onRequestPost({ request, env }) {
   const existingOnly = body?.mode === 'login' || reset;
   const newPassword = body?.password;
   const createPassword = reset || (!existingOnly && newPassword !== undefined && newPassword !== '');
-  if (createPassword && !validPassword(newPassword)) return json({error:'密码需要15–128个字符，推荐使用长口令'},400);
+  // The preliminary limit and error are identical for every email. Only a
+  // live, purpose-bound OTP may reach the role-dependent password check.
+  if (createPassword && !validPassword(newPassword)) return json({error:PASSWORD_POLICY_MESSAGE},400);
+  const shortForAdmin = createPassword && !validPassword(newPassword,ADMIN_PASSWORD_MIN);
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
   if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
@@ -27,6 +30,18 @@ export async function onRequestPost({ request, env }) {
     // Only derive a new password after checking the code is live. Every write below
     // still rechecks that code transactionally to prevent concurrent reuse.
     const liveCode = createPassword && await env.DB.prepare(`SELECT 1 AS valid FROM login_codes WHERE ${eligible}`).bind(...args).first();
+    // The environment allowlist is authoritative when configured; otherwise
+    // effectiveUser retains the existing database role. No role lookup runs
+    // for an invalid or consumed OTP, and the error does not contain an email.
+    if (liveCode && shortForAdmin) {
+      const account = typeof env.ADMIN_EMAIL==='string' ? null : await env.DB.prepare(
+        'SELECT role FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1'
+      ).bind(email,email).first();
+      if (adminPasswordRequired(env,email,account?.role)) return json({error:PASSWORD_POLICY_MESSAGE},400);
+    }
+    // In the unconfigured/fallback mode, recheck the role inside the atomic
+    // session/write batch as well, in case a user is promoted while deriving.
+    const guardShortDatabaseRole = shortForAdmin && typeof env.ADMIN_EMAIL!=='string' ? 1 : 0;
     const passwordHash = liveCode ? await hashPassword(newPassword,env.CODE_PEPPER) : '';
     if (createPassword && !liveCode) args[1]='__ineligible__';
     // D1 batch is one transaction. All writes are conditional on the same live
@@ -40,8 +55,9 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
         SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
         AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
+        AND (?=0 OR COALESCE(role,'')<>'admin')
         AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`)
-        .bind(sessionHash,email,email,...args),
+        .bind(sessionHash,email,email,guardShortDatabaseRole,...args),
       ...(reset && liveCode ? [
         env.DB.prepare(`UPDATE users SET password_hash=?,email_verified=1 WHERE lower(email)=?
           AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)
@@ -57,6 +73,14 @@ export async function onRequestPost({ request, env }) {
     ]);
     const user = results.at(-1)?.results?.[0];
     if (!user || results[1]?.meta?.changes !== 1 || results.at(-2)?.meta?.changes !== 1) {
+      // A concurrent database-role promotion may have prevented the session
+      // from being created. Recheck only while the same OTP is still live.
+      if (liveCode && guardShortDatabaseRole) {
+        const promoted = await env.DB.prepare(`SELECT 1 AS valid FROM users WHERE lower(email)=?
+          AND role='admin' AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
+          AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(email,email,...args).first();
+        if (promoted) return json({error:PASSWORD_POLICY_MESSAGE},400);
+      }
       const wrong = await env.DB.prepare(`UPDATE login_codes SET attempts=attempts+1
         WHERE email=? AND expires_at>? AND attempts<? AND code_hash<>?
         RETURNING attempts`).bind(email,now,MAX_CODE_ATTEMPTS,hash).first();

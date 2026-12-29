@@ -49,7 +49,7 @@ const mainActions = [...ACTION_GROUPS.main];
 const transitionActions = [...ACTION_GROUPS.transition];
 ---
 
-<!-- The clubroom loads no Live2D runtime/model until explicit interaction. Existing
+<!-- The clubroom loads no Live2D runtime/model until the stage nears the viewport or a role is selected. Existing
      standalone character pages retain their eager entry behavior. -->
 {!selectable && RUNTIME_SCRIPTS.map((src) => <link rel="preload" as="script" href={src} />)}
 {!selectable && <link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />}
@@ -69,18 +69,18 @@ const transitionActions = [...ACTION_GROUPS.transition];
 	</div>
 	{selectable && <div class="l2d-stage-label"><span>AFTER SCHOOL / LIVE STAGE</span><strong id="l2d-stage-index">0{cast.indexOf(selected)+1} / 03</strong></div>}
 	<canvas id="l2d-canvas" class="l2d-canvas-hidden" aria-label="当前角色 Live2D 互动舞台"></canvas>
-	<div id="l2d-loading" class="l2d-load-card">
+	<div id="l2d-loading" class="l2d-load-card" hidden={selectable}>
 	 <div class="l2d-load-content">
-	  <div id="l2d-loading-title" class="l2d-load-title">{selectable?"今天想见哪位？":`正在唤醒${ch.shortName}…`}</div>
-	  <div id="l2d-hint" class="l2d-load-hint">{selectable?"选定角色后开启互动，走进放学后的奉仕部。":"正在准备…"}</div>
+	  <div id="l2d-loading-title" class="l2d-load-title">{selectable?"正在准备舞台…":`正在唤醒${ch.shortName}…`}</div>
+	  <div id="l2d-hint" class="l2d-load-hint">{selectable?"连接舞台与角色素材":"正在准备…"}</div>
 	  <div class="l2d-progress"><div id="l2d-bar"></div></div>
-	  <button class="l2d-activate" id="l2d-activate" type="button" hidden={!selectable}>开启互动</button>
+	  <button class="l2d-activate" id="l2d-activate" type="button" hidden>重试互动</button>
 	 </div>
 	</div>
 </div>
 {selectable && <div class="l2d-stage-footer"><div><small>THE CLUBROOM · 正在展出</small><div class="l2d-current-name"><strong id="l2d-name">{ch.name}</strong><span id="l2d-role">{selected.role}</span></div></div><nav aria-label="角色资料"><a id="l2d-archive-link" data-yukino={url("/character/")} data-yui={url("/yui/")} data-iroha={url("/iroha/")} href={url("/character/")}>角色档案 ↗</a><a id="l2d-quotes-link" data-base={url("/quotes/")} href={url("/quotes/?char=yukino")}>她的语录 ↗</a></nav></div>}
 <p class="l2d-stage-status text-center text-xs text-50 mb-4" role="status" aria-live="polite">
-	<span id="l2d-status">{selectable?"模型按需加载 · 离开舞台停止渲染":initialStatus}</span>
+	<span id="l2d-status">{selectable?"舞台接近视口时自动加载 · 离开舞台停止渲染":initialStatus}</span>
 </p>
 </div>
 
@@ -92,7 +92,7 @@ const transitionActions = [...ACTION_GROUPS.transition];
   <div><Icon name="fa6-solid:person-running" /><span><strong>动作演出</strong><small>主动作、特效与姿态过渡</small></span></div>
   <div><Icon name="fa6-solid:eye" /><span><strong>实时互动</strong><small>目光跟随与口型演示</small></span></div>
  </div>
- <p class="l2d-guide-note"><Icon name="fa6-solid:circle-info" /> 互动舞台开启后，此处即显示演出控制台。未开启时不加载模型。</p>
+ <p class="l2d-guide-note"><Icon name="fa6-solid:circle-info" /> 角色准备完成后，此处将显示演出控制台。</p>
 </aside>}
 
 <!-- A fieldset makes actions genuinely inert until the requested model is committed. -->

@@ -82,7 +82,7 @@ function boot() {
 // 悬停/触摸角色链接即预热运行时+模型，点进去时已在缓存里
 const warmed = new Set<string>();
 function warmLive2D(href: string) {
-	// The unified stage loads only on an explicit activation/selection.
+	// The unified stage owns its own near-viewport loading and role selection.
 	if (document.querySelector('.l2d-console[data-selectable="true"]')) return;
 	const connection = (navigator as any).connection;
 	if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;

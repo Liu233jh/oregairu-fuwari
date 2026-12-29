@@ -7,7 +7,10 @@
  function togglePanel(){if(busy)return;if(open){closePanel();return}open=true;msg='';}
  function openReset(){if(busy)return;resetForUser=!!user;changeEmail();mode='password-reset';email=user?.email||email;open=true;}
  function cancelReset(){if(busy)return;resetForUser=false;changeEmail();mode='password';password='';confirmation='';}
- const validNewPassword=()=>[...password].length>=15&&[...password].length<=128;
+ // A logged-in user already knows their own role; do not probe or expose
+ // configured admin addresses in a logged-out registration/reset form.
+ $: newPasswordMinimum=resetForUser&&user?.role==='admin'?15:12;
+ const validNewPassword=()=>[...password].length>=newPasswordMinimum&&[...password].length<=128&&new TextEncoder().encode(password).length<=512;
  let root; let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0;
  const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
  async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
@@ -45,7 +48,7 @@
   if(busy||!sent)return;
   code=code.trim();
   if(!/^\d{6}$/.test(code)){msg='请填写6位数字验证码';return}
-  if((mode==='password-reset'||(mode==='register'&&password))&&(!validNewPassword()||password!==confirmation)){msg='请输入一致的15–128字符密码';return}
+  if((mode==='password-reset'||(mode==='register'&&password))&&(!validNewPassword()||password!==confirmation)){msg=`请输入一致的${newPasswordMinimum}–128字符密码（管理员至少15字符）`;return}
   busy=true;msg='';
   try{
    const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code,...((mode==='password-reset'||mode==='register')&&password?{password}:{})})});
@@ -94,7 +97,8 @@
     {#if sent}
      <input class="field code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" aria-label="6位验证码" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&mode==='login'&&login()}>
      {#if mode==='password-reset'||mode==='register'}
-      <input class="field" type="password" bind:value={password} aria-label="新密码" autocomplete="new-password" maxlength="256" placeholder={mode==='register'?'设置密码（可选，至少15字符）':'新密码（至少15字符）'} disabled={busy}>
+      <input class="field" type="password" bind:value={password} aria-label="新密码" autocomplete="new-password" maxlength="256" placeholder={mode==='register'?`设置密码（可选，至少${newPasswordMinimum}字符）`:`新密码（至少${newPasswordMinimum}字符）`} aria-describedby="password-policy-hint" disabled={busy}>
+      <p id="password-policy-hint" class="password-policy-hint">普通用户12–128字符，管理员15–128字符。推荐使用长口令。</p>
       {#if password}<input class="field" type="password" bind:value={confirmation} aria-label="确认新密码" autocomplete="new-password" maxlength="256" placeholder="确认密码" disabled={busy} on:keydown={e=>e.key==='Enter'&&login()}>{/if}
      {/if}
      <button class="primary" disabled={busy} on:click={login}>{busy?'处理中…':mode==='password-reset'?'验证并设置密码':mode==='login'?'登录':'注册'}</button>
@@ -128,6 +132,7 @@
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.98)} .primary:disabled{opacity:.6}
  .retry-actions{display:flex;justify-content:space-between;gap:.65rem;margin-top:.5rem;font-size:.8rem;color:var(--primary)}
  .retry-actions button:disabled{opacity:.5}
+ .password-policy-hint{font-size:.73rem;line-height:1.5;opacity:.7;margin:-.25rem 0 .6rem}
  .reset-link{font-size:.8rem;color:var(--primary);text-align:left;padding:.3rem 0}
  .msg{font-size:.85rem;margin-top:.4rem;color:var(--primary)}
 </style>

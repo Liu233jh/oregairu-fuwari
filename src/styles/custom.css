@@ -1262,8 +1262,8 @@ main#swup-container:has(.wa-band) {
 .l2d-unified .l2d-workbench { display:grid; grid-template-columns:minmax(0,1.27fr) minmax(0,1fr); align-items:start; gap:1rem; }
 .l2d-unified .l2d-display { position:sticky; top:5.8rem; min-width:0; }
 .l2d-unified .l2d-stage { height:clamp(365px,48vw,515px); margin-bottom:0!important; box-shadow:none; border-radius:.85rem; }
-/* Resting stage: framed portrait above, rather than behind, its activation controls. */
-.l2d-unified .l2d-stage .l2d-poster { inset:2.65rem 1rem 9.4rem; overflow:visible; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+/* Resting stage: framed portrait above, rather than behind, the delayed loading notice. */
+.l2d-unified .l2d-stage .l2d-poster { inset:2.65rem 1rem 5.2rem; overflow:visible; grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .l2d-unified .l2d-stage .l2d-poster img {
  width:auto; height:100%; max-width:80%; max-height:min(100%,235px); aspect-ratio:auto;
  object-fit:contain; object-position:center; mask-image:none;
@@ -1271,11 +1271,12 @@ main#swup-container:has(.wa-band) {
  outline:1px solid var(--l2d-border); box-shadow:0 8px 28px -16px #132b4a88;
 }
 .l2d-unified .l2d-poster-veil { display:none; }
+.l2d-unified .l2d-stage[data-error=true] .l2d-poster { bottom:9.4rem; }
 .l2d-unified .l2d-stage[data-poster=true] .l2d-load-card { bottom:1rem; }
 .l2d-unified .l2d-stage[data-poster=true] .l2d-load-content {
  background:transparent; backdrop-filter:none; border:0; box-shadow:none; padding:.3rem .4rem;
 }
-.l2d-unified .l2d-stage[data-poster=true] .l2d-load-title { font-size:1.1rem; letter-spacing:.02em; }
+.l2d-unified .l2d-stage[data-poster=true] .l2d-load-title { font-size:.92rem; letter-spacing:.02em; }
 .l2d-unified .l2d-stage[data-poster=true] .l2d-load-hint { max-width:25rem; margin:.28rem auto 0; }
 .l2d-unified .l2d-exhibit-guide { display:none; }
 .l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-controls { display:none; }
@@ -1344,7 +1345,8 @@ main#swup-container:has(.wa-band) {
  .l2d-cast-tabs strong { font-size:.73rem; line-height:1.3; }
  .l2d-cast-tabs small { font-size:.5rem; }
  .l2d-unified .l2d-stage { height:clamp(310px,88vw,430px); }
- .l2d-unified .l2d-stage .l2d-poster { inset:2.3rem .75rem 9rem; }
+ .l2d-unified .l2d-stage .l2d-poster { inset:2.3rem .75rem 5rem; }
+ .l2d-unified .l2d-stage[data-error=true] .l2d-poster { bottom:9rem; }
  .l2d-unified .l2d-stage .l2d-poster img { max-width:85%; max-height:min(100%,200px); border-width:4px; }
  .l2d-unified .l2d-stage[data-poster=true] .l2d-load-card { bottom:.65rem; }
  .l2d-guide-features { gap:.4rem; }

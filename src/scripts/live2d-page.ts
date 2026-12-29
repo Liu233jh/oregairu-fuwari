@@ -89,6 +89,8 @@ class StageSession {
 	finishEffect: (() => void) | null = null;
 	observer: ResizeObserver | null = null;
 	intersection: IntersectionObserver | null = null;
+	arrivalObserver: IntersectionObserver | null = null;
+	loadingNoticeTimer: number | null = null;
 	resizeFrame = 0;
 	timers = new Set<number>();
 	// Reject pending timeouts; the original from() still has a disposal continuation attached.
@@ -105,7 +107,14 @@ class StageSession {
 		this.applyIdentity(this.desired);
 		if (this.selectable) {
 			this.updateControls();
-			this.showPoster("今天想见哪位？", "选定角色后开启互动，走进放学后的奉仕部。", "开启互动");
+			// Start only when the club stage is within reach. Explicit role selection still
+			// starts immediately, even before the observer fires; no second start is possible.
+			if ("IntersectionObserver" in window) {
+				this.arrivalObserver = new IntersectionObserver(([entry]) => {
+					if (entry?.isIntersecting && this.ok() && this.arrivalObserver) this.request(this.desired);
+				}, {rootMargin:"180px 0px", threshold:0});
+				this.arrivalObserver.observe(this.stage);
+			} else this.request(this.desired);
 		} else {
 			this.request(this.desired);
 		}
@@ -185,6 +194,12 @@ class StageSession {
 		}
 		this.updateControls();
 	}
+	clearLoadingNotice() {
+		if (this.loadingNoticeTimer !== null) {
+			this.clearTimer(this.loadingNoticeTimer);
+			this.loadingNoticeTimer = null;
+		}
+	}
 	showPoster(title: string, hint: string, buttonText: string) {
 		this.stage.dataset.poster = "true";
 		this.canvas.classList.add("l2d-canvas-hidden");
@@ -198,17 +213,27 @@ class StageSession {
 		this.announce(title);
 	}
 	showLoading(selection: Selection) {
+		this.clearLoadingNotice();
 		this.stage.dataset.poster = String(!this.model);
 		this.stage.dataset.error = "false";
-		const loading = this.q("l2d-loading"); if (loading) loading.hidden = false;
+		const loading = this.q("l2d-loading"); if (loading) loading.hidden = this.selectable;
 		const action = this.q("l2d-activate"); if (action) action.hidden = true;
 		const ch = LIVE2D_CHARACTERS[selection.key];
 		this.setText("l2d-loading-title", "正在邀请" + ch.shortName + "入场…");
 		this.setText("l2d-hint", "连接舞台与角色素材");
 		this.progress(12);
-		this.announce("正在加载 · " + ch.name);
+		if (!this.selectable) this.announce("正在加载 · " + ch.name);
+		else this.loadingNoticeTimer = this.timer(() => {
+			this.loadingNoticeTimer = null;
+			if (!this.ok() || this.root.dataset.busy !== "true" || this.failed) return;
+			// Keep the active model unobstructed while switching. The status below the stage
+			// announces a slow switch; the lightweight stage notice only accompanies the poster.
+			if (loading && !this.model) loading.hidden = false;
+			this.announce("正在加载 · " + ch.name);
+		}, 400);
 	}
 	showFailure() {
+		this.clearLoadingNotice();
 		this.failed = true;
 		this.stage.dataset.error = "true";
 		if (!this.model) {
@@ -235,6 +260,8 @@ class StageSession {
 		if (!this.ok() || !validKey(selection.key) || !LIVE2D_CHARACTERS[selection.key].models[selection.outfit]) return;
 		if (this.model && this.committed?.key === selection.key && this.committed.outfit === selection.outfit && !this.running) return;
 		if (this.running && this.desired.key === selection.key && this.desired.outfit === selection.outfit && !this.failed) return;
+		this.arrivalObserver?.disconnect();
+		this.arrivalObserver = null;
 		this.desired = selection;
 		this.failed = false;
 		this.intents.request(selection);
@@ -369,6 +396,7 @@ class StageSession {
 		}
 	}
 	finishLoad() {
+		this.clearLoadingNotice();
 		this.stage.dataset.poster = "false";
 		this.stage.dataset.error = "false";
 		const loading = this.q("l2d-loading"); if (loading) loading.hidden = true;
@@ -623,7 +651,8 @@ class StageSession {
 		this.active = false;
 		this.intents.invalidate();
 		this.cancelLoad?.(); this.cancelLoad = null;
-		this.events.abort(); this.observer?.disconnect(); this.intersection?.disconnect();
+		this.events.abort(); this.observer?.disconnect(); this.intersection?.disconnect(); this.arrivalObserver?.disconnect(); this.arrivalObserver = null;
+		this.clearLoadingNotice();
 		cancelAnimationFrame(this.resizeFrame);
 		for (const timer of this.timers) this.clearTimer(timer);
 		this.disposeRenderer();

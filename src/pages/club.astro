@@ -29,13 +29,13 @@ const activities = [
   <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
   <header class="club-scene mt-4">
    <Image src={room} alt="AI绘制的三位角色在奉仕部部室一起喝茶" width={832} loading="eager"/>
-   <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-stage" data-no-swup class="club-scene-link">选择角色，开启互动 <span aria-hidden="true">↓</span></a> <a href="#club-cast" data-no-swup class="club-scene-link">查看角色档案 ↗</a></div>
+   <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-stage" data-no-swup class="club-scene-link">进入互动舞台 <span aria-hidden="true">↓</span></a> <a href="#club-cast" data-no-swup class="club-scene-link">查看角色档案 ↗</a></div>
    <div class="club-scene-caption"><span>総武高校</span><span>放課後 / AFTER SCHOOL</span></div>
   </header>
   <section class="club-section" id="club-stage" aria-labelledby="club-stage-title">
    <header class="club-section-head"><div><p class="club-label">01 / LIVE CLUBROOM</p><h2 id="club-stage-title">放学后的互动展厅</h2></div><span class="club-counter">三位角色 · 一座舞台</span></header>
    <Live2DConsole character="yukino" selectable />
-   <p class="club-tip">三位角色在同一舞台切换；首次点击「开启互动」后才加载模型，不支持 WebGL 的设备也能继续浏览角色档案。模型来自现有本地素材包，仅用于个人学习研究；头像为 AI 绘制同人素材。</p>
+   <p class="club-tip">三位角色在同一舞台切换；接近舞台时自动加载当前角色，不支持 WebGL 的设备也能继续浏览角色档案。模型来自现有本地素材包，仅用于个人学习研究；头像为 AI 绘制同人素材。</p>
   </section>
   <section class="club-section" id="club-cast" aria-labelledby="cast-title">
    <header class="club-section-head"><div><p class="club-label">02 / MEET THE CHARACTERS</p><h2 id="cast-title">今天想见谁？</h2></div><span class="club-counter">3 位可互动角色</span></header>
