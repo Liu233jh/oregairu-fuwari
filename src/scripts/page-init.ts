@@ -18,29 +18,31 @@ import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
 import { initPageBleed, destroyPageBleed } from "./page-bleed";
 
 let scheduled = false;
+let dispatchVersion = 0;
 
 async function dispatch() {
-	// 先清理上一页遗留的实例（避免 Pixi 内存泄漏 / 定时器空转 / 监听器堆积）
-	live2dMod?.destroyLive2D();
+	const version = ++dispatchVersion;
+	const root = document.querySelector(".l2d-console");
+	// Live2D owns the root; repeated Swup events for identical DOM must not
+	// destroy its canvas. Unmount immediately on navigation away.
+	if (!root) live2dMod?.destroyLive2D();
+	else if (live2dMod) live2dMod.initLive2D();
+	else {
+		import("./live2d-page").then(m=>{
+			live2dMod = m;
+			if (document.querySelector(".l2d-console") === root) m.initLive2D();
+		}).catch(err=>console.error("[page-init] live2d",err));
+	}
 	destroyHeroTyping();
 	destroyHeroScroll();
 	destroyPageBleed();
-
-	// 再按当前 DOM 判断该初始化什么
-	// （这些都是幂等的：不在对应页面时直接 return）
-	try {
-		await initQuotes();
-	} catch (err) {
-		console.error("[page-init] quotes", err);
-	}
-
+	try { await initQuotes(); }
+	catch (err) { console.error("[page-init] quotes",err); }
+	// An older async dispatch must never re-bind a replaced page.
+	if (version !== dispatchVersion) return;
 	initHeroTyping();
 	initHeroScroll();
 	initPageBleed();
-	if (document.querySelector(".l2d-stage")) {
-		// Live2D 是角色页主内容：立即加载，不等空闲（旧版 idle 最多白等 1.5s）
-		import("./live2d-page").then(m=>{live2dMod=m;return m.initLive2D();}).catch((err)=>console.error("[page-init] live2d",err));
-	}
 }
 
 /**
@@ -80,6 +82,10 @@ function boot() {
 // 悬停/触摸角色链接即预热运行时+模型，点进去时已在缓存里
 const warmed = new Set<string>();
 function warmLive2D(href: string) {
+	// The unified stage loads only on an explicit activation/selection.
+	if (document.querySelector('.l2d-console[data-selectable="true"]')) return;
+	const connection = (navigator as any).connection;
+	if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
 	const map: Record<string,string> = { "/character/":"yukino", "/yui/":"yui", "/iroha/":"iroha" };
 	const key = Object.keys(map).find(k => href.endsWith(k));
 	if (!key || warmed.has(key)) return;

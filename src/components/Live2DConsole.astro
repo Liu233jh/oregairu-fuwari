@@ -19,63 +19,75 @@ import {
 	type Live2DCharacterKey,
 } from "../scripts/live2d-model-info";
 
+import { Image } from "astro:assets";
+import { url } from "../utils/url-utils";
+import yukino from "../assets/images/exhibition/portrait-yukino.webp";
+import yui from "../assets/images/exhibition/portrait-yui.webp";
+import iroha from "../assets/images/exhibition/portrait-iroha.webp";
 interface Props {
 	character: Live2DCharacterKey;
 	initialStatus?: string;
+	selectable?: boolean;
 }
-
-const { character: key, initialStatus = "把指针移到她身边，看看她的反应" } = Astro.props;
+const { character: key, initialStatus = "把指针移到她身边，看看她的反应", selectable = false } = Astro.props;
 const ch = LIVE2D_CHARACTERS[key];
-
-// 把角色印象色注入 CSS 变量（雪乃蓝 / 结衣粉 / 一色黄）
+const cast = [
+ {key:"yukino", image:yukino, en:"YUKINO", role:"奉仕部部长"},
+ {key:"yui", image:yui, en:"YUI", role:"奉仕部成员"},
+ {key:"iroha", image:iroha, en:"IROHA", role:"学生会长"},
+] as const;
+const selected = cast.find(c=>c.key===key)!;
 const themeVars = [
-	`--c-char:${ch.theme.accent}`,
-	`--c-char-dark:${ch.theme.accentDark}`,
-	`--c-char-soft:${ch.theme.accentSoft}`,
-	`--stage-from:${ch.theme.stageFrom}`,
-	`--stage-mid:${ch.theme.stageMid}`,
-	`--stage-to:${ch.theme.stageTo}`,
-	`--stage-dark-from:${ch.theme.stageDarkFrom}`,
-	`--stage-dark-to:${ch.theme.stageDarkTo}`,
-	`--stage-glow:${ch.theme.glow}`,
+	`--c-char:${ch.theme.accent}`, `--c-char-dark:${ch.theme.accentDark}`,
+	`--c-char-soft:${ch.theme.accentSoft}`, `--stage-from:${ch.theme.stageFrom}`,
+	`--stage-mid:${ch.theme.stageMid}`, `--stage-to:${ch.theme.stageTo}`,
+	`--stage-dark-from:${ch.theme.stageDarkFrom}`, `--stage-dark-to:${ch.theme.stageDarkTo}`,
 ].join(";");
-
 const poseActions = [...ACTION_GROUPS.pose];
 const effectActions = [...ACTION_GROUPS.effect];
 const mainActions = [...ACTION_GROUPS.main];
 const transitionActions = [...ACTION_GROUPS.transition];
 ---
 
-<!--
-	提前开始下载 Live2D 运行时（214 KB / 线上实测 12.1 秒）。
-	不写这段的话，它们要等 JS 跑起来才发起请求 —— 国内访问 GitHub Pages
-	本来就只有 ~10 KB/s，白白多等一次往返。
-	用 as="script" 是和 <script src> 同类的请求，不会造成重复下载。
-	（模型本身（model3.json / moc3 / 贴图）是库自己去 fetch 的，
-	 依赖关系串在一起，预加载容易变双重下载，所以这里只预加载运行时。）
--->
-{RUNTIME_SCRIPTS.map((src) => <link rel="preload" as="script" href={src} />)}
-<link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />
-<div class="l2d-console" style={themeVars}>
-
-<!-- ══ Live2D 舞台 ══ -->
-<!-- 舞台比画布矮、画布顶部对齐：这样卡片能露出来一截，但人物大小不变 -->
-<div class="l2d-stage mb-3" id="l2d-stage" data-character={key}>
-	<canvas id="l2d-canvas" class="l2d-canvas-hidden"></canvas>
-	<div id="l2d-loading" class="absolute inset-0 flex items-center justify-center text-sm" style="color:var(--c-char-dark)">
-		<div class="text-center px-6">
-			<div class="mb-2">正在唤醒{ch.shortName}…</div>
-			<div id="l2d-hint" class="text-xs opacity-75">正在准备…</div>
-			<div class="l2d-progress"><div id="l2d-bar"></div></div>
-		</div>
+<!-- The clubroom loads no Live2D runtime/model until explicit interaction. Existing
+     standalone character pages retain their eager entry behavior. -->
+{!selectable && RUNTIME_SCRIPTS.map((src) => <link rel="preload" as="script" href={src} />)}
+{!selectable && <link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />}
+<div class:list={["l2d-console", {"l2d-unified":selectable}]} style={themeVars} data-selectable={String(selectable)} data-busy="false">
+{selectable && <div id="character-tabs" class="l2d-cast-tabs" aria-label="选择舞台角色">
+  {cast.map(c=><button type="button" data-character={c.key} aria-pressed={String(c.key===key)} style={`--tab-color:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>
+   <Image src={c.image} width={96} alt="" loading="eager"/>
+   <span><small>{c.en}</small><strong>{LIVE2D_CHARACTERS[c.key].name}</strong><em>{c.role}</em></span><i aria-hidden="true">●</i>
+  </button>)}
+</div>}
+<div class="l2d-workbench">
+<div class="l2d-display">
+<div class="l2d-stage mb-3" id="l2d-stage" data-character={key} data-poster="true" data-error="false" aria-busy="false">
+	<div class="l2d-poster" id="l2d-poster" aria-hidden="true">
+	 {cast.map(c=><Image src={c.image} width={400} alt="" data-portrait={c.key} hidden={c.key!==key} loading={c.key===key?"eager":"lazy"}/>)}
+	 <div class="l2d-poster-veil"></div>
+	</div>
+	{selectable && <div class="l2d-stage-label"><span>AFTER SCHOOL / LIVE STAGE</span><strong id="l2d-stage-index">0{cast.indexOf(selected)+1} / 03</strong></div>}
+	<canvas id="l2d-canvas" class="l2d-canvas-hidden" aria-label="当前角色 Live2D 互动舞台"></canvas>
+	<div id="l2d-loading" class="l2d-load-card">
+	 <div class="l2d-load-content">
+	  <div id="l2d-loading-title" class="l2d-load-title">{selectable?"准备就绪":`正在唤醒${ch.shortName}…`}</div>
+	  <div id="l2d-hint" class="l2d-load-hint">{selectable?"选择角色或开启舞台，即可开始互动。":"正在准备…"}</div>
+	  <div class="l2d-progress"><div id="l2d-bar"></div></div>
+	  <button class="l2d-activate" id="l2d-activate" type="button" hidden={!selectable}>开启互动</button>
+	 </div>
 	</div>
 </div>
-<p class="text-center text-xs text-50 mb-4">
-	<span id="l2d-status">{initialStatus}</span>
+{selectable && <div class="l2d-stage-footer"><div><small>THE CLUBROOM · 正在展出</small><div class="l2d-current-name"><strong id="l2d-name">{ch.name}</strong><span id="l2d-role">{selected.role}</span></div></div><nav aria-label="角色资料"><a id="l2d-archive-link" data-yukino={url("/character/")} data-yui={url("/yui/")} data-iroha={url("/iroha/")} href={url("/character/")}>角色档案 ↗</a><a id="l2d-quotes-link" data-base={url("/quotes/")} href={url("/quotes/?char=yukino")}>她的语录 ↗</a></nav></div>}
+<p class="l2d-stage-status text-center text-xs text-50 mb-4" role="status" aria-live="polite">
+	<span id="l2d-status">{selectable?"模型按需加载 · 离开舞台停止渲染":initialStatus}</span>
 </p>
+</div>
 
-<!-- ══ 演出控制 ══ -->
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+<!-- A fieldset makes actions genuinely inert until the requested model is committed. -->
+<fieldset id="l2d-controls" class="l2d-controls" disabled>
+<legend class="sr-only">角色互动控制</legend>
+<div class="l2d-control-grid grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
 	<div class="l2d-panel">
 		<h3><Icon name="fa6-solid:shirt" class="mr-1" />服装</h3>
 		<div class="chip-row" id="outfit-row">
@@ -125,28 +137,30 @@ const transitionActions = [...ACTION_GROUPS.transition];
 </div>
 
 <!-- ══ 主动作 ══ -->
-<div class="l2d-panel mb-4">
-	<h3>
+<details class="l2d-panel l2d-extra mb-4" open={!selectable}>
+	<summary><span>
 		<Icon name="fa6-solid:person-running" class="mr-1" />主动作
-		<span class="text-xs opacity-70 font-normal">（12 个，数字=动作编号，字母=所属姿态）</span>
-	</h3>
+		<span class="text-xs opacity-70 font-normal">（12 个演出动作）</span>
+	</span></summary>
 	<div class="chip-row" id="motion-row">
 		{mainActions.map((i) => (
 			<button class="pill-btn" data-actionidx={i} title={`Action[${i}]`}>{ACTION_NAMES[i]}</button>
 		))}
 	</div>
-</div>
+</details>
 
 <!-- ══ 姿态过渡 ══ -->
-<div class="l2d-panel mb-8">
-	<h3>
+<details class="l2d-panel l2d-extra mb-8" open={!selectable}>
+	<summary><span>
 		<Icon name="fa6-solid:right-left" class="mr-1" />姿态过渡
-		<span class="text-xs opacity-70 font-normal">（需要先处于起始姿态，否则按钮不可点）</span>
-	</h3>
+		<span class="text-xs opacity-70 font-normal">（与当前姿态对应）</span>
+	</span></summary>
 	<div class="chip-row" id="transition-row">
 		{transitionActions.map((i) => (
 			<button class="pill-btn" data-actionidx={i}>{ACTION_NAMES[i]}</button>
 		))}
 	</div>
+</details>
+</fieldset>
 </div>
 </div>

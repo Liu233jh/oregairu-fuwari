@@ -32,7 +32,10 @@ assert.ok(home.includes('MusicPlayer'),'global player not mounted');
 const club=read('club/index.html');
 for(const path of ['/character/','/yui/','/iroha/','/quotes/?char=yukino','/quotes/?char=yui','/quotes/?char=iroha','/posts/character-guide/','#club-cast']) assert.ok(club.includes('href="'+path+'"'),path+' missing club navigation');
 for(const label of ['今天想见谁？','部室互动指南','从部室走进故事','2 套服装','14 个表情','27 项动作']) assert.ok(club.includes(label),label+' missing club content');
-assert.doesNotMatch(club,/id="l2d-canvas"/,'Club directory must not preload multiple Live2D canvases');
+assert.equal((club.match(/id="l2d-canvas"/g)||[]).length,1,'Unified club must mount exactly one Live2D canvas');
+assert.ok(club.includes('data-selectable="true"') && club.includes('id="l2d-activate"'),'Club must retain explicit activation');
+assert.doesNotMatch(club,/<link[^>]+rel="preload"[^>]+href="[^"]*live2d\//,'Club must not preload any Live2D resources before activation');
+for(const character of ['yukino','yui','iroha']) assert.ok(club.includes('data-character="'+character+'"'),'Club stage missing '+character+' selector');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
 for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);
