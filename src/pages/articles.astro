@@ -1,0 +1,5 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import ArticleView from "../components/ArticleView.svelte";
+---
+<MainGridLayout title="站长新文章"><ArticleView client:only="svelte" /></MainGridLayout>

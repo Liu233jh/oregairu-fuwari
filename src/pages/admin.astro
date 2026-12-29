@@ -1,0 +1,5 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import AdminEditor from "../components/AdminEditor.svelte";
+---
+<MainGridLayout title="在线编辑器"><AdminEditor client:only="svelte" /></MainGridLayout>
