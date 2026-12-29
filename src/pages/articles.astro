@@ -3,13 +3,15 @@ import MainGridLayout from "@layouts/MainGridLayout.astro";
 import ArticleView from "../components/ArticleView.svelte";
 import { getSortedPostsList } from "../utils/content-utils";
 import { getPostUrlBySlug } from "../utils/url-utils";
+import journal from "../assets/images/exhibition/journal.webp";
+import notebook from "../assets/images/exhibition/quotes.webp";
 const staticPosts=(await getSortedPostsList()).map(p=>({
  slug:p.slug,title:p.data.title,description:p.data.description,
  category:p.data.category,tags:p.data.tags,created_at:p.data.published.toISOString(),href:getPostUrlBySlug(p.slug)
 }));
 ---
-<MainGridLayout title="春学专栏">
+<MainGridLayout title="春学专栏" description="春学志：作品解析、人物研究与站长新文">
  <div class="exhibit-page exhibit-content">
-  <ArticleView staticPosts={staticPosts} client:load />
+  <ArticleView staticPosts={staticPosts} journalImage={journal.src} featureImage={notebook.src} client:load />
  </div>
 </MainGridLayout>
