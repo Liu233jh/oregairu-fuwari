@@ -4,7 +4,7 @@ import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import Live2DConsole from "../components/Live2DConsole.astro";
-import { pickTopQuotes, countQuotes, countStrongQuotes } from "../scripts/quote-pick";
+import { pickTopQuotes, countQuotes, quoteAudit } from "../scripts/quote-pick";
 import { LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
 
 // 角色印象色（雪乃蓝 / 结衣粉 / 一色黄）注入成 CSS 变量，供头部标签使用
@@ -16,11 +16,8 @@ const charThemeVars = [
 ].join(";");
 
 const quotes = await getCollection("quotes");
-// 「她说」只放依据最硬的几句（人工核对 > 网络名言集+原著定位 > 萌娘语录段）
 const yukinoQuotes = pickTopQuotes(quotes, "yukino", 6);
 const yukinoTotal = countQuotes(quotes, "yukino");
-// 「她说」只显示达到金句门槛的（人工精选 / 网络核实 / 萌娘语录段）
-const yukinoStrong = countStrongQuotes(quotes, "yukino");
 
 const PROFILE = [
 	["姓名", "雪之下雪乃（雪ノ下 雪乃）"],
@@ -72,20 +69,20 @@ const PROFILE = [
 				<Icon name="fa6-solid:heart" class="text-[var(--c-pink)]" /> 性格分析
 			</h2>
 			<div class="space-y-3 text-sm leading-relaxed text-90">
-				<p><strong class="text-[var(--c-blue-deep)]">冷静理性</strong> —— 任何事先分析逻辑，不靠感情用事。判断事物看事实和论据，不跟风。</p>
-				<p><strong class="text-[var(--c-blue-deep)]">毒舌但正直</strong> —— 对愚蠢和懒惰毫不留情，但说的每句话都是事实，从不说谎。</p>
-				<p><strong class="text-[var(--c-pink-dark)]">隐性温柔</strong> —— 表面冷漠，实际比谁都心软。「我只是觉得这么做是正确的，跟你是谁没有关系。」</p>
-				<p><strong class="text-[var(--c-pink-dark)]">傲娇</strong> —— 被戳穿善意时嘴硬。「别误会了，我可不是为了你才这么做的。」</p>
-				<p><strong class="text-[var(--c-blue-deep)]">对自己严苛</strong> —— 完美主义，追求「正确的」而非「容易的」。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">冷静理性</strong> —— 习惯先厘清问题和责任，但严谨并不等于没有情感。她有时也会因关系而犹豫。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">毒舌但正直</strong> —— 她不轻易迎合别人，犀利的判断也可能让对方觉得难以接近。</p>
+				<p><strong class="text-[var(--c-pink-dark)]">隐性温柔</strong> —— 在协助结衣和参与奉仕部活动时，她常以行动而非直白表态表达关心。</p>
+				<p><strong class="text-[var(--c-pink-dark)]">傲娇</strong> —— 面对亲近与感谢时，她往往维持克制的说话方式，这使一些温柔不易被察觉。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">对自己严苛</strong> —— 对能力和责任要求很高，后期舞会故事也让这种自我要求受到挑战。</p>
 			</div>
 		</div>
 	</div>
 
-	<!-- ══ 雪乃语录 ══ -->
+	<!-- ══ 雪乃语录候选 ══ -->
 	<div class="mb-8">
 		<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-			<Icon name="fa6-solid:quote-left" class="text-[var(--c-pink)]" /> 她说
-			<span class="text-xs font-normal text-50">（{ yukinoQuotes.length > 0 ? `${yukinoQuotes.length} 句金句` : "暂无" } · 库里共 {yukinoTotal} 条）</span>
+			<Icon name="fa6-solid:quote-left" class="text-[var(--c-pink)]" /> 角色语录候选
+			<span class="text-xs font-normal text-50">（{ yukinoQuotes.length > 0 ? `${yukinoQuotes.length} 条展示` : "暂无" } · 库里共 {yukinoTotal} 条）</span>
 			<a href={url("/quotes/?char=yukino")} class="text-xs font-normal link-underline text-50 ml-auto">查看全部 →</a>
 		</h2>
 		<div class="quote-grid">
@@ -93,7 +90,8 @@ const PROFILE = [
 				<blockquote class="quote-card" data-char="yukino">
 					<p>「{q.data.text}」</p>
 					<footer>
-						<span class="q-char">—— 雪之下雪乃</span>
+						<span class="q-char">{quoteAudit(q).status === "verified" ? "原文出处已核" : "旧录入归属：雪之下雪乃 · 待核"}</span>
+						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(q.id))}>出处详情 ↗</a>
 					</footer>
 				</blockquote>
 			))}

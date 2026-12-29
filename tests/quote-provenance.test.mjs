@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+const dir = new URL("../src/content/quotes/", import.meta.url);
+const records = JSON.parse(readFileSync(new URL("../src/data/quote-provenance.json", import.meta.url), "utf8"));
+const files = readdirSync(dir).filter(x=>x.endsWith(".md"));
+const ids = files.map(x=>x.slice(0,-3));
+const validStatuses = new Set(["verified","pending","paraphrase","duplicate"]);
+const entries = Object.entries(records);
+test("all current quote collection IDs have one explicit audit record",()=>{
+  assert.deepEqual(Object.keys(records).sort(),ids.sort());
+  for(const [id,p] of entries) {
+    assert(validStatuses.has(p.status),id);
+    assert.equal(typeof p.reason,"string",id);
+    assert(p.reason.trim().length>=5,id);
+  }
+});
+test("verified records require direct evidence, clear location and HTTPS citation",()=>{
+  for (const [id,p] of entries) {
+    if (p.status==="verified") {
+      assert(p.location && p.sourceLabel && p.sourceUrl,id);
+      assert.equal(new URL(p.sourceUrl).protocol,"https:",id);
+    }
+    if(p.sourceUrl) assert.equal(new URL(p.sourceUrl).protocol,"https:",id);
+  }
+  assert.equal(records.f0000.status,"verified");
+  assert.match(records.f0000.sourceUrl,/^https:\/\/www\.tbs\.co\.jp\//);
+});
+test("duplicates retain stable IDs and target an existing nonduplicate canonical entry",()=>{
+  for(const [id,p] of entries) {
+    if(p.status!=="duplicate") continue;
+    assert(p.duplicateOf && p.duplicateOf!==id,id);
+    assert(records[p.duplicateOf] && records[p.duplicateOf].status!=="duplicate",id);
+  }
+  assert.equal(records.q0018.duplicateOf,"f0011");
+});
+test("exact duplicate strings and external-work / commentary risks remain flagged",()=>{
+  const seen=new Map();
+  for(const id of ids) {
+    const md=readFileSync(new URL(id+".md",dir),"utf8");
+    const raw=md.match(/^text:\s*(.+)$/m)?.[1];
+    assert(raw,id);
+    if(seen.has(raw)) {
+      const prev=seen.get(raw);
+      assert([records[id].status,records[prev].status].includes("duplicate"),id+" / "+prev);
+    } else seen.set(raw,id);
+  }
+  assert.equal(records.q0432.status,"paraphrase");
+  assert.equal(records.q0416.status,"paraphrase");
+  assert.equal(records.f0009.status,"paraphrase");
+});

@@ -1,4 +1,5 @@
 import {json,currentUser} from './_lib.js';
+import {quoteFavorites} from './quote-favorites.js';
 export async function onRequestGet({request,env}) {
   const user=await currentUser(env,request).catch(()=>null);
   if(!user)return json({error:'游客模式：登录后查看个人中心',guest:true},401);
@@ -15,5 +16,5 @@ export async function onRequestGet({request,env}) {
     const available=!online||article_status==='published';
     return {...r,available,href:!available?null:online?'/articles/?slug='+encodeURIComponent(r.slug.slice(8)):'/posts/'+encodeURIComponent(r.slug)+'/'};
   };
-  return json({user,comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link)});
+  return json({user,comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link),quoteFavorites:await quoteFavorites(env,user.id)});
 }

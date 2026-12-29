@@ -54,7 +54,7 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 		</h1>
 		<p class="text-90 text-sm">
 			共 <strong class="text-[var(--c-blue-deep)]">{quotes.length}</strong> 条
-			· 其中精选 <strong class="text-[var(--c-pink-dark)]">{featuredCount}</strong> 条
+			· 其中历史精选 <strong class="text-[var(--c-pink-dark)]">{featuredCount}</strong> 条
 		</p>
 	</div>
 
@@ -64,12 +64,27 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">范围</div>
 			<div class="chip-row" id="scope-filter">
 				<button class="chip active" data-scope="all">全部 <span class="opacity-75">{quotes.length}</span></button>
-				<button class="chip" data-scope="featured">⭐ 精选 <span class="opacity-75">{featuredCount}</span></button>
+				<button class="chip" data-scope="featured">⭐ 历史精选 <span class="opacity-75">{featuredCount}</span></button>
+				<button class="chip" data-scope="favorites">☆ 我的收藏 <span id="q-fav-count" class="opacity-75"></span></button>
 			</div>
 		</div>
 
+		<div class="q-source-filter">
+			<div class="q-source-summary">
+				<label for="q-source-filter" class="text-xs font-semibold tracking-wider">出处校对</label>
+				<p id="q-source-counts" class="text-xs text-50" aria-live="polite">正在读取校对统计…</p>
+				<small>历史精选不等于已核实。原典出处已核实，也不代表已核实某个中文译本。</small>
+			</div>
+			<select id="q-source-filter" aria-label="筛选出处校对状态" class="q-source-select">
+				<option value="all">全部出处状态</option>
+				<option value="verified">出处已核</option>
+				<option value="pending">出处待核</option>
+				<option value="paraphrase">疑似意译 / 整理</option>
+				<option value="duplicate">重复条目</option>
+			</select>
+		</div>
 		<div>
-			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按角色</div>
+			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按角色 <span class="font-normal opacity-75">· 旧录入线索</span></div>
 			<div class="chip-row" id="char-filter">
 				<button class="chip active" data-char="all">全部</button>
 				{chars.map(([c, n]) => (
@@ -102,6 +117,7 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 			<button id="q-clear" class="chip hidden" title="清除搜索">✕</button>
 		</div>
 
+		<p id="q-fav-status" class="text-xs text-50" aria-live="polite">登录后，收藏将同步至个人中心。</p>
 		<div id="q-status" class="flex items-center gap-2 flex-wrap text-xs text-50 pt-1">
 			<span id="q-count">—</span>
 			<button id="q-reset" class="chip hidden">重置全部筛选</button>
@@ -113,14 +129,14 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 
 	<div id="q-empty" class="hidden text-center py-20 text-50">
 		<Icon name="fa6-solid:face-meh" class="text-4xl mb-3" />
-		<p class="mb-3">没有符合条件的语录</p>
+		<p class="mb-3" id="q-empty-text">没有符合条件的语录</p>
 		<button id="q-empty-reset" class="chip">清除筛选条件</button>
 	</div>
 
 	<nav id="q-pager" class="flex items-center justify-center gap-2 mt-8 mb-4 flex-wrap"></nav>
 
 	<div class="mt-6 text-center text-xs text-50 leading-relaxed pb-4">
-		<p>语录由脚本从原著全文中自动提取，角色归属经启发式识别，可能存在误差。</p>
+		<p>语录的出处与人物归属正在校对。未经核实的卷号、角色和录入备注仅供参考。</p>
 		<p class="mt-1">点击卡片上的角色名可筛选该角色的语录 · 筛选条件会同步到网址。</p>
 	</div>
 </MainGridLayout>
@@ -191,4 +207,19 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 		border-color: color-mix(in oklab, var(--c-blue-soft) 70%, transparent);
 		color: rgba(0, 0, 0, 0.62);
 	}
+	:global(.q-card-actions){display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.65rem 0 0;padding-top:.6rem;border-top:1px solid var(--line-divider)}
+	:global(.q-fav-btn){margin-left:auto;min-height:2.25rem;padding:.3rem .65rem;border:1px solid var(--line-divider);border-radius:.65rem;font-size:.75rem;font-weight:700;color:var(--primary)}
+	:global(.q-fav-btn[aria-pressed="true"]){background:var(--btn-regular-bg);border-color:var(--primary)}
+	:global(.q-fav-btn:disabled){opacity:.6;cursor:wait}
+	:global(.q-source){font-size:.68rem;line-height:1.55;flex:1;min-width:0}
+	:global(.q-source-badge){display:inline-block;font-size:.67rem;font-weight:700;border:1px solid var(--line-divider);padding:.1rem .4rem;border-radius:.5rem;margin-bottom:.18rem}
+	:global(.q-source-badge[data-status="verified"]){color:#3b916e}
+	:global(.q-source-detail){display:block;overflow-wrap:anywhere;opacity:.75}
+	:global(.q-source-detail a){text-decoration:underline;text-underline-offset:2px;color:var(--primary)}
+	.q-source-filter{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.65rem .8rem;border:1px solid var(--line-divider);border-radius:.7rem;background:var(--btn-regular-bg)}
+	.q-source-summary{min-width:0}
+	.q-source-summary p{margin:.25rem 0}
+	.q-source-summary small{display:block;font-size:.68rem;line-height:1.4;opacity:.65}
+	.q-source-select{background:var(--card-bg);border:1px solid var(--line-divider);border-radius:.5rem;padding:.5rem .6rem;font-size:.78rem;max-width:100%;color:inherit}
+	@media(max-width:600px){.q-source-filter{align-items:stretch;flex-direction:column;gap:.45rem}.q-source-select{width:100%}}
 </style>

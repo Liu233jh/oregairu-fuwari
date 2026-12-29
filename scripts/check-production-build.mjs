@@ -11,6 +11,15 @@ const quotes=JSON.parse(read('quotes-data.json'));
 assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const home=read('index.html');
+const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
+if(previewBuild){
+ assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');
+ assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
+}else{
+ assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
+ assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
+}
+assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/\*\s+X-Robots-Tag: noindex, nofollow/,'Preview custom domain header missing');
 const next=home.indexOf('id="home-next"');
 const welcome=home.indexOf('class="foyer-welcome"');
 const gallery=home.indexOf('aria-label="展馆导览"');

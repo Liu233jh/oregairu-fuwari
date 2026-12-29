@@ -1,12 +1,40 @@
 <script>
- let user=null,comments=[],likes=[],favorites=[],loading=true,tab='comments';
+ import {onMount} from "svelte";
+ import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
+ import {url} from "../utils/url-utils";
+ let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(){loading=true;try{const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();if(r.ok){user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[]}else user=null}catch{user=null}loading=false}
- if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',load);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
- load();
+ async function load(){
+  const epoch=++loadEpoch;
+  loading=true;loadError=false;user=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;
+  try{
+   const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();
+   if(epoch!==loadEpoch)return;
+   if(r.ok){
+    user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
+    const ids=Array.isArray(d.quoteFavorites)?d.quoteFavorites:[];
+    if(ids.length){
+     try{
+      const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
+      const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
+      if(epoch!==loadEpoch)return;
+      const items=new Map(qd.items.map(q=>[q.id,q]));
+      quoteFavorites=ids.map(id=>({id,item:items.get(id)||null}));
+     }catch{if(epoch!==loadEpoch)return;quotesError=true;}
+    }
+   }else if(r.status!==401)loadError=true;
+  }catch{if(epoch===loadEpoch)loadError=true;}
+  if(epoch===loadEpoch)loading=false;
+ }
+ onMount(()=>{
+  const visible=()=>{if(!document.hidden)void load()};
+  window.addEventListener('oregairu:auth',load);document.addEventListener('visibilitychange',visible);void load();
+  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',load);document.removeEventListener('visibilitychange',visible)};
+ });
 </script>
 <section class="card-base p-5 md:p-7" style="border-radius:var(--radius-large)">
  {#if loading}<p class="opacity-60">加载中…</p>
+ {:else if loadError}<p class="empty">个人中心暂时无法读取。</p><button class="primary" on:click={load}>重试</button>
  {:else if !user}
   <h1 class="text-2xl font-bold">游客模式</h1>
   <p class="opacity-60 mt-2">不登录也能浏览全站文章、语录与角色页；登录后才能评论、点赞、收藏，并在个人中心回看。</p>
@@ -20,7 +48,8 @@
   <div class="stats">
    <button class:active={tab==='comments'} on:click={()=>tab='comments'}><b>{comments.length}</b><span>我的评论</span></button>
    <button class:active={tab==='likes'} on:click={()=>tab='likes'}><b>{likes.length}</b><span>♥ 点赞</span></button>
-   <button class:active={tab==='favorites'} on:click={()=>tab='favorites'}><b>{favorites.length}</b><span>★ 收藏</span></button>
+   <button class:active={tab==='favorites'} on:click={()=>tab='favorites'}><b>{favorites.length}</b><span>★ 文章收藏</span></button>
+   <button class:active={tab==='quotes'} on:click={()=>tab='quotes'}><b>{quoteFavorites.length}</b><span>☆ 语录收藏</span></button>
   </div>
   {#if tab==='comments'}
    {#if !comments.length}<p class="empty">还没有评论，去文章底部说点什么吧。</p>{/if}
@@ -28,9 +57,24 @@
   {:else if tab==='likes'}
    {#if !likes.length}<p class="empty">还没有点赞的文章。</p>{/if}
    {#each likes as a}{#if a.href}<a class="item" href={a.href}><p>♥ {a.title||a.slug}</p></a>{:else}<div class="item">♥ {a.title||a.slug} · 原文章已下架</div>{/if}{/each}
-  {:else}
+  {:else if tab==='favorites'}
    {#if !favorites.length}<p class="empty">还没有收藏的文章。</p>{/if}
    {#each favorites as a}{#if a.href}<a class="item" href={a.href}><p>★ {a.title||a.slug}</p></a>{:else}<div class="item">★ {a.title||a.slug} · 原文章已下架</div>{/if}{/each}
+  {:else}
+   <div class="quote-head"><strong>我的语录收藏</strong><a href={url('/quotes/?scope=favorites')}>打开收藏语录档案 →</a></div>
+   {#if quotesError}<p class="empty">收藏内容暂时无法读取，请稍后重试。</p><button class="primary" on:click={load}>重试</button>
+   {:else if !quoteFavorites.length}<p class="empty">还没有收藏语录，去语录档案收藏喜欢的一句吧。</p>
+   {:else}
+    {#each quoteFavorites as q (q.id)}
+     {#if q.item}
+      <a class="item quote-item" href={url('/quotes/?scope=favorites&quote='+encodeURIComponent(q.id))}>
+       <p>「{q.item.text}」</p>
+       <small>{q.item.charName} · {provenanceLabel(q.item.provenance)}{q.item.provenance?.status!=='verified'?' · 人物归属待核':''}</small>
+       {#if sourceDetails(q.item.provenance)}<small class="quote-source">{sourceDetails(q.item.provenance)}</small>{/if}
+      </a>
+     {:else}<div class="item"><p>收藏条目暂时无法显示</p><small>语录 ID：{q.id}</small></div>{/if}
+    {/each}
+   {/if}
   {/if}
  {/if}
 </section>
@@ -39,12 +83,16 @@
  .badge{font-size:.75rem;padding:.15rem .5rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--primary);vertical-align:middle}
  .primary{margin-top:1rem;padding:.7rem 1.4rem;border-radius:var(--r-sm);background:var(--primary);color:#fff;font-weight:800}
  .account-security{margin-top:.8rem;font-size:.85rem;color:var(--primary);font-weight:700}
- .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1.2rem 0}
+ .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:1.2rem 0}
  .stats button{padding:.8rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);display:flex;flex-direction:column;gap:.15rem;transition:.15s}
  .stats button b{font-size:1.3rem}.stats button span{font-size:.8rem;opacity:.6}
  .stats button.active{outline:2px solid var(--primary)}
  .item{display:block;padding:.8rem 1rem;margin-top:.6rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);transition:.15s;overflow-wrap:anywhere}
  .item:hover{transform:translateY(-1px);box-shadow:var(--sh-blue)}
  .item small{opacity:.55}
+ .quote-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.9rem}
+ .quote-head a{font-size:.75rem;color:var(--primary)}
+ .quote-source{display:block;margin-top:.2rem}
+ @media(max-width:400px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
  .empty{opacity:.55;padding:1rem 0}
 </style>
