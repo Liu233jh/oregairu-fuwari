@@ -11,6 +11,12 @@ const quotes=JSON.parse(read('quotes-data.json'));
 assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const home=read('index.html');
+const next=home.indexOf('id="home-next"');
+const welcome=home.indexOf('class="foyer-welcome"');
+const gallery=home.indexOf('aria-label="展馆导览"');
+assert.ok(next>=0 && next<welcome && welcome<gallery,'Home chapter order regressed');
+assert.ok(home.includes('aria-controls="home-next"'),'Hero scroll target missing');
+assert.equal((home.match(/id="home-next"/g)||[]).length,1,'Duplicate arrival targets');
 assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
 for(const path of ['/works/','/quotes/','/club/','/articles/']) assert.ok(home.includes('href="'+path+'"'),path+' missing home navigation');
 for(const name of ['雪之下雪乃','由比滨结衣','一色彩羽']){assert.ok(home.includes(name+'角色档案'),name+' homepage guide missing');assert.ok(read('club/index.html').includes(name+'角色档案'),name+' club guide missing');}

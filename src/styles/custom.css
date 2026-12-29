@@ -939,6 +939,16 @@ main#swup-container:has(.wa-band) {
 
 /* 通栏：和开屏同一套负 margin + --bleed-* 实测变量。
    同样依赖上面 `main:has(.wa-band){overflow:visible}` 那条。 */
+/* Landing chapter: the group illustration and welcome card occupy at least one
+   viewport together. Natural flow stays intact on small screens and at zoom. */
+.home-arrival {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: clamp(.65rem, 1.8vh, 1.25rem);
+}
+.home-arrival > .wa-band { flex: none; }
 .wa-band {
   margin-left: calc(-1 * var(--bleed-left, 0px));
   margin-right: calc(-1 * var(--bleed-right, 0px));
