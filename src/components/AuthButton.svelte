@@ -3,7 +3,7 @@
  import {onMount} from 'svelte';
  let mode='login';
  function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';}
- let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0;
+ let root; let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0;
  const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
  async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
  function changeEmail(){if(busy)return;sent=false;resending=false;sentAt=0;code='';tsToken='';msg='';}
@@ -37,11 +37,11 @@
   }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
  }
  async function logout(){try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试';return}user=null;open=false;notify()}catch{msg='退出失败，请重试'}}
- onMount(()=>{const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);document.addEventListener('visibilitychange',onVisible);load();return()=>{window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);document.removeEventListener('visibilitychange',onVisible)}});
+ onMount(()=>{const closeOutside=e=>{if(open&&!root?.contains(e.target))open=false};const closeEscape=e=>{if(e.key==='Escape')open=false};document.addEventListener('pointerdown',closeOutside);document.addEventListener('keydown',closeEscape);const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);document.addEventListener('visibilitychange',onVisible);load();return()=>{document.removeEventListener('pointerdown',closeOutside);document.removeEventListener('keydown',closeEscape);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
-<div class="relative">
- <button class="btn-plain scale-animation rounded-lg h-11 px-3 font-bold active:scale-95" on:click={()=>open=!open}>{user?user.nickname:'游客 · 登录'}</button>
+<div class="relative" bind:this={root}>
+ <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={open} on:click={()=>open=!open}>{user?user.nickname:'游客 · 登录'}</button>
  {#if open}
  <div class="panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
   {#if user}
@@ -49,8 +49,8 @@
     <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
     <div class="min-w-0"><p class="font-bold truncate">{user.nickname}</p><p class="text-sm opacity-60 truncate">{user.email}</p></div>
    </div>
-   {#if user.role==='admin'}<a class="menu" href="/admin/panel/">❄ 站长后台</a><a class="menu" href="/admin/">✎ 在线编辑器</a>{/if}
-   <a class="menu" href="/me/">个人中心</a><a class="menu" href="/articles/">站长新文章</a>
+   {#if user.role==='admin'}<a class="menu" on:click={()=>open=false} href="/admin/panel/">❄ 站长后台</a><a class="menu" on:click={()=>open=false} href="/admin/">✎ 在线编辑器</a>{/if}
+   <a class="menu" on:click={()=>open=false} href="/me/">个人中心</a><a class="menu" on:click={()=>open=false} href="/articles/">春学专栏</a>
    <button class="menu text-left w-full" on:click={logout}>退出登录</button>
   {:else}
    <p class="font-bold text-lg">欢迎回来</p>

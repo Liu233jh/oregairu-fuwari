@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 const root='dist/client';
 const read=p=>readFileSync(join(root,p),'utf8');
-const required=['index.html','2/index.html','archive/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
+const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
 for(const path of required)assert.ok(existsSync(join(root,path)),path+' missing');
 const sourcePosts=readdirSync('src/content/posts').filter(p=>p.endsWith('.md'));
 for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),'index.html')),p+' missing');
@@ -12,6 +12,13 @@ assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const home=read('index.html');
 assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
+for(const path of ['/works/','/quotes/','/club/','/articles/']) assert.ok(home.includes('href="'+path+'"'),path+' missing home navigation');
+for(const name of ['雪之下雪乃','由比滨结衣','一色彩羽']){assert.ok(home.includes(name+'角色档案'),name+' homepage guide missing');assert.ok(read('club/index.html').includes(name+'角色档案'),name+' club guide missing');}
+assert.ok(home.includes('cast-grid') && home.includes('foyer-icon'), 'Homepage cast and matching icons missing');
+for(const name of ['portrait-yukino','portrait-yui','portrait-iroha','works','quotes','club','journal'])assert.ok(home.includes(name+'.'),name+' generated asset missing');
+for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
+for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
+for(const path of ['/character/','/yui/','/iroha/']) assert.ok(read('club/index.html').includes('href="'+path+'"'));
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
 for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);
@@ -20,6 +27,12 @@ for(const p of ['robots.txt','sitemap-index.xml','rss.xml'])assert.ok(read(p).in
 for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
  const text=read(z);
  assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/panel)?|me)\/?<\/loc>/);
+}
+for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#f0c04a']]){
+ const markup=read(path+'/index.html');
+ assert.ok(markup.includes('id="l2d-canvas"'),path+' model canvas missing');
+ assert.ok(markup.includes('--c-char:'+color),path+' accent mismatch');
+ assert.doesNotMatch(markup,/class="l2d-(?:skeleton|atmosphere|ring|dots)/);
 }
 assert.ok(!read('robots.txt').includes('Disallow: /_astro/'));
 console.log('Production build verified:',sourcePosts.length,'posts,',quotes.items.length,'quotes, canonical URLs, private pages and search assets.');

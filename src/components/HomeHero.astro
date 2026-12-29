@@ -1,5 +1,4 @@
 ---
-import { url } from "../utils/url-utils";
 /**
  * 首页：全屏开屏 + 通栏群像 + 角色入口
  *
@@ -26,7 +25,6 @@ import { url } from "../utils/url-utils";
  * 「角色」卡片由 CHARACTER_CARDS 驱动：page 非空就渲染成可点链接。
  */
 import { Icon } from "astro-icon/components";
-import { CHARACTER_CARDS, LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
 
 import heroFull from "../assets/images/hero-full.webp";
 import { getImage } from "astro:assets";
@@ -40,7 +38,6 @@ const SUBTITLE = "青春是一场谎言、一种罪恶。";
 /** 打字机行：站点招呼语，不是作品台词，所以不署名 */
 const TYPING_LINES = ["ようこそ、春物語録へ。", "どうぞ、ごゆっくりと。"];
 
-const LIVE_COUNT = CHARACTER_CARDS.filter((c) => c.page).length;
 
 /**
  * 日语轮播（写法参考 Halfcity 的 #banner-subtitle[data-subtitles]）。
@@ -163,49 +160,5 @@ const PETALS = Array.from({ length: 26 }, () => {
 				<Icon name="fa6-solid:xmark" />
 			</button>
 		</div>
-	</div>
-</section>
-
-<!-- ══════════ 角色入口 ══════════ -->
-<!--
-	用「紧凑行」而不是大卡片（原来是 emoji + 名字 + 副标题各占一行的大卡）。
-	参考的是站内已有的行范式：侧栏「分类」那条 ButtonLink（h-10 = 40px，
-	名字在左、徽标在右、hover 微移），Halfcity 的侧边菜单也是同样的紧凑行。
-	换成行之后整块从 ~232px 降到 ~96px，且和侧栏的列表看起来是一套东西。
-	三张已接入的用各自印象色，未接入的虚线 + 降透明度。
--->
-<section class="mb-6">
-	<h2 class="text-lg font-bold mb-3 flex items-center gap-2">
-		<Icon name="fa6-solid:users" class="text-[var(--c-blue)]" /> 角色
-		<span class="text-xs font-normal text-50">（{LIVE_COUNT} 个角色已接入 Live2D）</span>
-	</h2>
-	<div class="char-roster">
-		{
-			CHARACTER_CARDS.map((c) => {
-				// 印象色给两个：亮色版给暗色模式，深色版给浅色模式 ——
-				// 亮色 accent 直接压在白底上只有 ~2.2:1，10.6px 的徽标读不清。
-				const theme = c.key ? LIVE2D_CHARACTERS[c.key].theme : null;
-				const styleVar = theme
-					? `--cr-accent:${theme.accent};--cr-accent-dark:${theme.accentDark}`
-					: undefined;
-				const inner = (
-					<>
-						<span class="char-emoji">{c.emoji}</span>
-						<span class="char-name">{c.name}</span>
-						<span class="char-org">{c.org}</span>
-						<span class="char-badge">{c.page ? "Live2D" : "敬请期待"}</span>
-					</>
-				);
-				return c.page ? (
-					<a href={url(c.page)} class="char-row is-live" style={styleVar} title={`${c.name} · ${c.org} · Live2D`}>
-						{inner}
-					</a>
-				) : (
-					<div class="char-row is-soon" style={styleVar} title={`${c.name} · ${c.org} · 敬请期待`}>
-						{inner}
-					</div>
-				);
-			})
-		}
 	</div>
 </section>

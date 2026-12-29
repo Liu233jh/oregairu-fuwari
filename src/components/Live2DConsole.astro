@@ -61,11 +61,10 @@ const transitionActions = [...ACTION_GROUPS.transition];
 <!-- ══ Live2D 舞台 ══ -->
 <!-- 舞台比画布矮、画布顶部对齐：这样卡片能露出来一截，但人物大小不变 -->
 <div class="l2d-stage mb-3" id="l2d-stage" data-character={key}>
-	<div class="l2d-skeleton" aria-hidden="true"></div>
 	<canvas id="l2d-canvas" class="l2d-canvas-hidden"></canvas>
 	<div id="l2d-loading" class="absolute inset-0 flex items-center justify-center text-sm" style="color:var(--c-char-dark)">
 		<div class="text-center px-6">
-			<div class="animate-pulse mb-2">正在唤醒{ch.shortName}…</div>
+			<div class="mb-2">正在唤醒{ch.shortName}…</div>
 			<div id="l2d-hint" class="text-xs opacity-75">正在准备…</div>
 			<div class="l2d-progress"><div id="l2d-bar"></div></div>
 		</div>

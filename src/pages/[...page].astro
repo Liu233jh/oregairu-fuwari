@@ -2,6 +2,7 @@
 import type { GetStaticPaths } from "astro";
 import Pagination from "../components/control/Pagination.astro";
 import PostPage from "../components/PostPage.astro";
+import HomeFoyer from "../components/HomeFoyer.astro";
 import HomeHero from "../components/HomeHero.astro";
 import { PAGE_SIZE } from "../constants/constants";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
@@ -21,7 +22,8 @@ const isFirstPage = page.currentPage === 1;
 ---
 
 <MainGridLayout>
-    {isFirstPage && <HomeHero />}
-    <PostPage page={page}></PostPage>
-    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+    {isFirstPage ? <div class="exhibit-page"><HomeHero /><HomeFoyer /></div> : <>
+      <PostPage page={page}></PostPage>
+      <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+    </>}
 </MainGridLayout>
