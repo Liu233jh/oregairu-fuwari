@@ -23,13 +23,13 @@
   </div>
   {#if tab==='comments'}
    {#if !comments.length}<p class="empty">还没有评论，去文章底部说点什么吧。</p>{/if}
-   {#each comments as c}<a class="item" href={c.href}><p>{c.content}</p><small>{c.title||c.slug} · {fmt(c.created_at)}</small></a>{/each}
+   {#each comments as c}{#if c.href}<a class="item" href={c.href}><p>{c.content}</p><small>{c.title||c.slug} · {fmt(c.created_at)}</small></a>{:else}<div class="item"><p>{c.content}</p><small>原文章已下架</small></div>{/if}{/each}
   {:else if tab==='likes'}
    {#if !likes.length}<p class="empty">还没有点赞的文章。</p>{/if}
-   {#each likes as a}<a class="item" href={a.href}><p>♥ {a.title||a.slug}</p></a>{/each}
+   {#each likes as a}{#if a.href}<a class="item" href={a.href}><p>♥ {a.title||a.slug}</p></a>{:else}<div class="item">♥ {a.title||a.slug} · 原文章已下架</div>{/if}{/each}
   {:else}
    {#if !favorites.length}<p class="empty">还没有收藏的文章。</p>{/if}
-   {#each favorites as a}<a class="item" href={a.href}><p>★ {a.title||a.slug}</p></a>{/each}
+   {#each favorites as a}{#if a.href}<a class="item" href={a.href}><p>★ {a.title||a.slug}</p></a>{:else}<div class="item">★ {a.title||a.slug} · 原文章已下架</div>{/if}{/each}
   {/if}
  {/if}
 </section>

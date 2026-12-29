@@ -32,16 +32,17 @@ import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-cop
 import { rehypeBaseLinks } from "./src/plugins/rehype-base-links.mjs";
 
 // 部署版的 base —— site 与 base 必须成对出现，改仓库名时两处一起改。
-const BASE = "/oregairu-fuwari/";
+
 // Cloudflare Pages 生产构建不需要 Keystatic/React/Markdoc（本地写作才用），去掉可少加载约50KB CSS及React运行时
-const IS_CF_PAGES = !!process.env.CF_PAGES;
+const IS_CF_PAGES = process.env.CF_PAGES === "1";
+const BASE = IS_CF_PAGES ? "/" : "/oregairu-fuwari/";
 
 // https://astro.build/config
 export default defineConfig({
 	// ── 部署版：GitHub Pages 项目页 ──
 	// site 必须和 base 一起改，否则 RSS / sitemap / robots 里的绝对 URL 是错的。
 	// 仓库改名的话这两行要同步改（BASE 常量定义在文件顶部，rehype 插件也在用）。
-	site: "https://liu233jh.github.io/oregairu-fuwari/",
+	site: IS_CF_PAGES ? "https://oregairu.top/" : "https://liu233jh.github.io/oregairu-fuwari/",
 	base: BASE,
 	// fuwari 原本是 "always"，但那会让 Keystatic 的 API 路由
 	// /api/keystatic/[...params] 只匹配带结尾斜杠的形式，
@@ -131,7 +132,7 @@ export default defineConfig({
 			}
 		}),
         svelte(),
-		sitemap(),
+		sitemap({ filter: page => !/\/(?:admin(?:\/panel)?|me)\/?$/.test(new URL(page).pathname) }),
 		// Keystatic 本地写作界面：http://localhost:4321/keystatic
 		...(IS_CF_PAGES ? [] : [react(), markdoc(), keystatic()]),
 	],

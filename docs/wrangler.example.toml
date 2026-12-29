@@ -1,0 +1,11 @@
+# Example only. Do not rename or deploy with placeholder values.
+# Production stays managed in the Pages dashboard until the owner authorizes a move.
+name = "oregairu-fuwari"
+pages_build_output_dir = "./dist/client"
+compatibility_date = "2026-12-29"
+[[d1_databases]]
+binding = "DB"
+database_name = "oregairu-db"
+database_id = "REPLACE_WITH_VERIFIED_PRODUCTION_DB_ID"
+preview_database_id = "REPLACE_WITH_DIFFERENT_VERIFIED_STAGING_DB_ID"
+# Secrets stay in Cloudflare or ignored .dev.vars files, never in Git.

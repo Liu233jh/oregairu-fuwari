@@ -1,10 +1,10 @@
 <script>
- let user=null,title='',slug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
+ let user=null,title='',slug='',originalSlug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
  async function load(){try{user=(await(await fetch('/api/me')).json()).user;const d=await(await fetch('/api/admin/posts')).json();articles=d.articles||[];if(d.error&&user)msg=d.error}catch{}}
- async function save(status){if(!title.trim()||!content.trim()){msg='标题和正文都要填';return}busy=true;try{const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status})})).json();msg=d.error||(status==='draft'?'草稿已保存':'已发布：'+d.url);await load()}catch{msg='保存失败'}busy=false}
- function edit(a){({slug,title,description,tags,content}=a);window.scrollTo({top:0,behavior:'smooth'})}
- function clear(){title=slug=description=tags=content='';msg=''}
- async function del(s){if(!confirm('确定删除这篇？'))return;await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});await load()}
+ async function save(status){if(!title.trim()||!content.trim()){msg='标题和正文都要填';return}busy=true;try{const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status,originalSlug})})).json();msg=d.error||(status==='draft'?'草稿已保存':'已发布：'+d.url);if(!d.error&&d.slug){slug=d.slug;originalSlug=d.slug;}await load()}catch{msg='保存失败'}busy=false}
+ function edit(a){({slug,title,description,tags,content}=a);originalSlug=a.slug;window.scrollTo({top:0,behavior:'smooth'})}
+ function clear(){title=slug=originalSlug=description=tags=content='';msg=''}
+ async function del(s){if(!confirm('确定删除这篇？删除后公开链接失效，请确认已备份正文。'))return;try{const r=await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});const d=await r.json();if(!r.ok){msg=d.error||'删除失败';return}if(originalSlug===s)clear();msg='已删除';await load()}catch{msg='删除失败'}}
  if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;if(user?.role==='admin')load();else articles=[]});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
  load();
 </script>
@@ -25,7 +25,7 @@
  <div class="grid gap-3">
   <input class="field big" bind:value={title} placeholder="文章标题 *">
   <div class="grid md:grid-cols-2 gap-3">
-   <input class="field" bind:value={slug} placeholder="slug（可选，英文/拼音）">
+   <input class="field" bind:value={slug} readonly={!!originalSlug} placeholder="slug（可选，英文/拼音）">
    <input class="field" bind:value={tags} placeholder="标签，逗号分隔">
   </div>
   <input class="field" bind:value={description} placeholder="简介（一句话概括）">
