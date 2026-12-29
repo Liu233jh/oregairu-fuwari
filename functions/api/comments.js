@@ -1,7 +1,7 @@
 import{json,currentUser,sameOrigin}from'./_lib.js';
 export async function onRequestGet({request,env}){
  const slug=new URL(request.url).searchParams.get('slug')||'';
- const{results}=await env.DB.prepare(`SELECT c.id,c.parent_id,c.content,c.created_at,u.nickname FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_slug=? AND c.status='visible' ORDER BY c.created_at ASC LIMIT 200`).bind(slug).all();
+ const{results}=await env.DB.prepare(`SELECT c.id,c.parent_id,c.content,c.created_at,u.name AS nickname FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_slug=? AND c.status='visible' ORDER BY c.created_at ASC LIMIT 200`).bind(slug).all();
  const likes=await env.DB.prepare('SELECT COUNT(*) n FROM likes WHERE post_slug=?').bind(slug).first();
  return json({comments:results,likes:likes.n});
 }
