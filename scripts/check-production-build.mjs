@@ -25,7 +25,8 @@ for(const name of ['portrait-yukino','portrait-yui','portrait-iroha','works','qu
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
 const works=read('works/index.html');
-for(const label of ['从初见，直到真物。','动画编年','原著书架','我的追番进度','第一季 OVA','第二季 OVA','第三季 OVA'])assert.ok(works.includes(label),label+' missing timeline');
+assert.equal(works.match(/<h1 id="timeline-title"[^>]*>(.*?)<\/h1>/s)?.[1]?.replace(/<[^>]*>/g,''),'从初见，直到真物。','Timeline primary heading missing');
+for(const label of ['动画编年','原著书架','我的追番进度','第一季 OVA','第二季 OVA','第三季 OVA'])assert.ok(works.includes(label),label+' missing timeline');
 for(const track of ['three-together','yui-decision','yukitoki','harumodoki'])assert.ok(existsSync(join(root,'music',track+'.mp3')),track+' missing approved playback asset');
 assert.ok(home.includes('MusicPlayer'),'global player not mounted');
 
