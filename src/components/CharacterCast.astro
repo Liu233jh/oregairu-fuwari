@@ -1,0 +1,50 @@
+---
+import wideArt from "../assets/images/wide-art.webp";
+import { url } from "../utils/url-utils";
+interface Props { variant?: "foyer" | "club" }
+const {variant="foyer"}=Astro.props;
+const cast=[
+ {key:"yukino",name:"雪之下雪乃",jp:"YUKINO",role:"奉仕部部长",href:"/character/",crop:"147 132 112 155",color:"#62b6ff",ink:"#276ca6"},
+ {key:"yui",name:"由比滨结衣",jp:"YUI",role:"奉仕部成员",href:"/yui/",crop:"56 135 112 155",color:"#f77fa8",ink:"#b74f79"},
+ {key:"iroha",name:"一色彩羽",jp:"IROHA",role:"学生会长",href:"/iroha/",crop:"829 159 112 155",color:"#f0c04a",ink:"#966b0f"},
+];
+---
+<div class:list={["cast-panel","cast-"+variant]}>
+  {variant==="foyer"&&<div class="cast-heading"><span>CHARACTER FILES</span><a href={url("/club/")}>奉仕部全员 ↗</a></div>}
+  <div class="cast-grid">
+    {cast.map(c=><a class="cast-card" href={url(c.href)} style={`--cast-accent:${c.color};--cast-ink:${c.ink}`} aria-label={c.name+"角色档案"}>
+      <div class="cast-picture">
+        <!-- Same existing group illustration, cropped only in the SVG viewport.
+             No new image downloads or duplicated binary portraits. -->
+        <svg viewBox={c.crop} aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href={wideArt.src} width={wideArt.width} height={wideArt.height}/></svg>
+        <span class="cast-initial">{c.jp}</span>
+      </div>
+      <div class="cast-caption"><strong>{c.name}</strong><span>{c.role}</span></div>
+    </a>)}
+  </div>
+  {variant==="foyer"&&<p class="cast-note">三位角色，三扇通往春物世界的门。</p>}
+</div>
+<style>
+ .cast-panel{min-width:0}
+ .cast-foyer{padding:clamp(.9rem,2vw,1.6rem);background:linear-gradient(150deg,color-mix(in oklab,#a4c9ea 25%,var(--card-bg)),var(--card-bg) 90%);display:flex;flex-direction:column;justify-content:center}
+ .cast-heading{display:flex;justify-content:space-between;gap:.6rem;align-items:center;font-size:.68rem;letter-spacing:.12em;color:#367cb5;font-weight:800;margin-bottom:1rem}
+ .cast-heading a{letter-spacing:0;white-space:nowrap;font-size:.75rem}
+ :global(.dark) .cast-heading{color:#9dcdf4}
+ .cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.25rem,1vw,.75rem);align-items:center}
+ .cast-card{min-width:0;display:block;position:relative;background:var(--card-bg);border:1px solid color-mix(in srgb,var(--cast-accent) 55%,transparent);border-radius:.65rem;padding:.28rem;box-shadow:0 6px 20px -10px color-mix(in srgb,var(--cast-accent) 55%,transparent);transition:transform .2s,border-color .2s}
+ .cast-card:hover,.cast-card:focus-visible{transform:translateY(-5px);border-color:var(--cast-ink);outline-offset:3px;z-index:2}
+ .cast-picture{position:relative;border-radius:.45rem .45rem .1rem .1rem;isolation:isolate;overflow:hidden;aspect-ratio:112/155;background:var(--cast-accent)}
+ .cast-picture svg{display:block;width:100%;height:100%}
+ .cast-initial{position:absolute;left:0;right:0;bottom:0;padding:.5rem .35rem .3rem;background:linear-gradient(0deg,rgba(13,27,43,.85),rgba(13,27,43,0));font-size:.65rem;letter-spacing:.07em;font-weight:800;color:white}
+ .cast-caption{display:flex;flex-direction:column;gap:.18rem;padding:.5rem .2rem .4rem;min-width:0}
+ .cast-caption strong{font-size:clamp(.74rem,1.25vw,1rem);font-weight:800;line-height:1.3;white-space:nowrap}
+ .cast-caption>span{font-size:.65rem;color:var(--cast-ink);line-height:1.3}
+ :global(.dark) .cast-caption>span{color:var(--cast-accent)}
+ .cast-note{font-size:.72rem;opacity:.65;line-height:1.5;margin-top:1.15rem}
+ .cast-club .cast-grid{max-width:770px;gap:clamp(.45rem,2vw,1.3rem);margin-inline:auto}
+ .cast-club .cast-picture{aspect-ratio:112/130}
+ .cast-club .cast-caption{padding:.8rem .4rem}
+ .cast-club .cast-caption strong{font-size:clamp(.78rem,2vw,1.2rem)}
+ @media(max-width:640px){.cast-foyer{border-top:1px solid var(--line-divider);padding:1rem .75rem}.cast-heading{font-size:.6rem}.cast-grid{gap:.3rem}.cast-caption strong{font-size:.75rem}.cast-caption>span{font-size:.6rem}.cast-initial{font-size:.55rem}.cast-note{margin:.7rem 0 0}.cast-club .cast-caption{padding:.55rem .15rem}}
+ @media(prefers-reduced-motion:reduce){.cast-card{transition:none}.cast-card:hover{transform:none}}
+</style>

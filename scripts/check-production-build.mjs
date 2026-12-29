@@ -13,7 +13,8 @@ assert.ok(quotes.items.length>0);
 const home=read('index.html');
 assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
 for(const path of ['/works/','/quotes/','/club/','/articles/']) assert.ok(home.includes('href="'+path+'"'),path+' missing home navigation');
-assert.ok(home.includes('雪之下雪乃 · 奉仕部部长') && home.includes('class="foyer-portrait'), 'Homepage guide portrait missing');
+for(const name of ['雪之下雪乃','由比滨结衣','一色彩羽']){assert.ok(home.includes(name+'角色档案'),name+' homepage guide missing');assert.ok(read('club/index.html').includes(name+'角色档案'),name+' club guide missing');}
+assert.ok(home.includes('cast-grid') && home.includes('foyer-icon'), 'Homepage cast and matching icons missing');
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
 for(const path of ['/character/','/yui/','/iroha/']) assert.ok(read('club/index.html').includes('href="'+path+'"'));

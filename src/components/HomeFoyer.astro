@@ -2,16 +2,18 @@
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
-import avatar from "../assets/images/avatar.webp";
+import CharacterCast from "./CharacterCast.astro";
+import { Icon } from "astro-icon/components";
+import night from "../assets/images/banner.webp";
 import library from "../assets/images/scene-library.webp";
 import room from "../assets/images/scene-room.webp";
 const quotes = await getCollection("quotes");
 const posts = await getCollection("posts",({data})=>data.draft!==true);
 const doors = [
-  { n:"01", title:"作品档案", en:"THE ARCHIVE", desc:"从观看顺序、三季剧情到人物关系，循着故事的线索阅读。", href:"/works/", note:"开始探索", art:library, mark:"三季 · 导读" },
-  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", mark:`${quotes.length} 条 · 出处待校对` },
-  { n:"03", title:"奉仕部", en:"THE CLUBROOM", desc:"推开部室的门，见见雪乃、结衣和一色。", href:"/club/", note:"进入奉仕部", art:room, mark:"3 位角色 · Live2D" },
-  { n:"04", title:"春学专栏", en:"THE JOURNAL", desc:"从剧情解析到人物研究，在同一处阅读馆藏与在线新文。", href:"/articles/", note:"继续阅读", mark:`${posts.length} 篇馆藏 · 实时新文` },
+  { n:"01", title:"作品档案", en:"THE ARCHIVE", desc:"从观看顺序、三季剧情到人物关系，循着故事的线索阅读。", href:"/works/", note:"开始探索", art:library, icon:"fa6-solid:book-open", mark:"三季 · 导读" },
+  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", icon:"fa6-solid:quote-left", mark:`${quotes.length} 条 · 出处待校对` },
+  { n:"03", title:"奉仕部", en:"THE CLUBROOM", desc:"推开部室的门，见见雪乃、结衣和一色。", href:"/club/", note:"进入奉仕部", art:room, icon:"fa6-solid:door-open", mark:"3 位角色 · Live2D" },
+  { n:"04", title:"春学专栏", en:"THE JOURNAL", desc:"从剧情解析到人物研究，在同一处阅读馆藏与在线新文。", href:"/articles/", note:"继续阅读", icon:"fa6-solid:pen-nib", art:night, mark:`${posts.length} 篇馆藏 · 实时新文` },
 ];
 ---
 <div class="exhibit-content foyer">
@@ -23,19 +25,15 @@ const doors = [
       <p class="foyer-lead">关于《春物》的回忆、阅读与探索。这里不是一列博客文章，而是一座属于这部作品的非官方档案馆。</p>
       <a class="foyer-cta" href={url("/works/")}>从作品档案开始 <span aria-hidden="true">↗</span></a>
     </div>
-    <a class="foyer-portrait" href={url("/character/")} aria-label="雪之下雪乃角色档案">
-      <span class="foyer-badge"><span></span> 馆内导览 / 01</span>
-      <Image src={avatar} alt="雪之下雪乃" width={560} format="webp" quality={80} loading="lazy" />
-      <div class="foyer-portrait-caption"><small>YUKINOSHITA YUKINO</small><strong>雪之下雪乃 · 奉仕部部长</strong><span>进入角色档案 ↗</span></div>
-    </a>
+    <CharacterCast variant="foyer" />
   </section>
   <section class="foyer-gallery" aria-label="展馆导览">
     <header class="foyer-section-label"><div><p class="foyer-eyebrow"><span></span> EXPLORE THE ARCHIVE</p><h2>展馆导览</h2></div><span class="foyer-edition">04 / EXHIBITIONS</span></header>
     <div class="foyer-doors">
       {doors.map(d=><a class:list={["foyer-door", {"foyer-door-scene":!!d.art}, "door-"+d.n]} href={url(d.href)}>
         {d.art&&<Image class="foyer-door-art" src={d.art} width={900} format="webp" quality={72} alt="" loading="lazy"/>}
-        <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-arrow" aria-hidden="true">↗</span></div>
-        {!d.art&&<span class="foyer-door-symbol" aria-hidden="true">{d.n==="02"?"“":"筆"}</span>}
+        <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-icon" aria-hidden="true"><Icon name={d.icon} /></span></div>
+        {!d.art&&<span class="foyer-door-symbol" aria-hidden="true">“</span>}
         <div class="foyer-door-copy"><span class="foyer-door-label">{d.mark}</span><h3>{d.title}</h3><p>{d.desc}</p><span class="foyer-door-link">{d.note} →</span></div>
       </a>)}
     </div>
@@ -53,25 +51,16 @@ const doors = [
 <style>
  .foyer{--paper:var(--card-bg);--accent:#367cb5;--line:color-mix(in oklab,var(--primary) 17%,transparent);padding-top:clamp(2rem,5vw,4.5rem);padding-bottom:2rem}
  :global(.dark) .foyer{--accent:#89bff0}
- .foyer-welcome{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);min-height:340px;border-radius:1.25rem;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
+ .foyer-welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:340px;border-radius:1.25rem;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
  .foyer-copy{padding:clamp(1.5rem,5vw,3.4rem);position:relative;display:flex;flex-direction:column;justify-content:center}
  .foyer-eyebrow{font-size:.68rem;letter-spacing:.19em;font-weight:800;color:var(--accent);display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
  .foyer-eyebrow>span{width:18px;height:1px;background:currentColor;flex:none}
  .foyer-jp{font-size:.95rem;letter-spacing:.11em;opacity:.7;margin-top:1.2rem}
- .foyer-copy h2{font-weight:850;font-size:clamp(2.35rem,5.5vw,4.3rem);line-height:1.1;letter-spacing:-.07em;margin:.55rem 0 1.15rem}
+ .foyer-copy h2{font-weight:850;font-size:clamp(2.35rem,4.5vw,3.65rem);line-height:1.1;letter-spacing:-.07em;margin:.55rem 0 1.15rem}
  .foyer-period{color:var(--accent)}
  .foyer-lead{max-width:29rem;font-size:.95rem;line-height:1.85;opacity:.78}
  .foyer-cta{align-self:flex-start;display:inline-flex;gap:1.2rem;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:.5rem;padding:.7rem .95rem;color:var(--accent);font-weight:750;margin-top:1.35rem;font-size:.84rem}
  .foyer-cta:hover{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 8%,var(--paper))}
- .foyer-portrait{position:relative;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate;min-height:20rem;color:#fff;overflow:hidden;background:#93abc5}
- .foyer-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 34%;z-index:-2}
- .foyer-portrait::after{position:absolute;inset:0;content:"";background:linear-gradient(0deg,rgba(13,32,54,.95),rgba(13,32,54,.38) 35%,transparent 65%);z-index:-1}
- .foyer-badge{position:absolute;top:1rem;right:1rem;background:rgba(15,35,55,.75);padding:.45rem .65rem;border-radius:.25rem;font-size:.67rem;letter-spacing:.05em;display:flex;align-items:center;gap:.4rem}
- .foyer-badge>span{width:5px;height:5px;border-radius:50%;background:#a9d9ff}
- .foyer-portrait-caption{padding:1.3rem 1.4rem;display:flex;flex-direction:column;gap:.35rem}
- .foyer-portrait-caption small{font-size:.64rem;letter-spacing:.12em;opacity:.8}
- .foyer-portrait-caption strong{font-size:clamp(.95rem,1.5vw,1.18rem);line-height:1.4}
- .foyer-portrait-caption>span{font-size:.82rem;opacity:.86}
  .foyer-section-label{display:flex;align-items:end;justify-content:space-between;gap:.8rem;margin:0 0 1rem}
  .foyer-section-label h2{font-size:clamp(1.45rem,3vw,2rem);font-weight:800}
  .foyer-section-label .foyer-eyebrow{margin-bottom:.25rem}
@@ -81,7 +70,7 @@ const doors = [
  .foyer-door{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;overflow:hidden;min-height:224px;background:var(--paper);border:1px solid var(--line);border-radius:.9rem;padding:1.15rem 1.4rem;transition:transform .2s,border-color .2s}
  .foyer-door:hover,.foyer-door:focus-visible{transform:translateY(-3px);border-color:var(--accent)}
  .foyer-door-top{display:flex;align-items:center;justify-content:space-between;font-size:.7rem;letter-spacing:.12em;font-weight:800;color:var(--accent);gap:.5rem}
- .foyer-arrow{font-size:1.15rem;line-height:1}
+ .foyer-icon{width:2rem;height:2rem;display:grid;place-items:center;border:1px solid currentColor;border-radius:.5rem;font-size:.9rem;line-height:1;opacity:.85}
  .foyer-door-copy{position:relative;margin-top:1.4rem}
  .foyer-door-label{display:inline-block;font-size:.68rem;letter-spacing:.04em;font-weight:750;color:var(--accent)}
  .foyer-door h3{font-size:clamp(1.55rem,2.5vw,2rem);font-weight:800;margin:.25rem 0;letter-spacing:-.04em}
@@ -92,7 +81,7 @@ const doors = [
  .foyer-door-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(13,25,41,.96),rgba(13,25,41,.78) 45%,rgba(13,25,41,.34) 100%)}
  .foyer-door-scene .foyer-door-top,.foyer-door-scene .foyer-door-label,.foyer-door-scene .foyer-door-link{color:#d5e9ff}
  .door-02{background:linear-gradient(145deg,color-mix(in oklab,#92bdeb 17%,var(--paper)),var(--paper) 75%)}
- .door-04{background:linear-gradient(145deg,color-mix(in oklab,#e6adba 16%,var(--paper)),var(--paper) 75%)}
+ .door-04::after{background:linear-gradient(0deg,rgba(26,24,36,.96),rgba(26,24,36,.72) 45%,rgba(26,24,36,.22))}
  .foyer-door-symbol{position:absolute;right:1rem;top:2.3rem;font-size:7.4rem;line-height:1;font-family:serif;color:var(--accent);opacity:.075;z-index:-1}
  .foyer-reading-list{border-top:1px solid var(--line)}
  .foyer-reading-list a{display:flex;gap:1rem;align-items:center;padding:1.15rem .35rem;border-bottom:1px solid var(--line)}
@@ -108,8 +97,6 @@ const doors = [
   .foyer-welcome{grid-template-columns:1fr;min-height:0}
   .foyer-copy{padding:1.6rem 1.2rem}
   .foyer-copy h2{font-size:2.65rem}
-  .foyer-portrait{min-height:0;aspect-ratio:1.45}
-  .foyer-portrait img{object-position:center 26%}
   .foyer-doors{grid-template-columns:minmax(0,1fr);gap:.85rem}
   .foyer-door{min-height:205px;padding:1rem 1.2rem}
   .foyer-edition{font-size:.6rem;letter-spacing:0}
