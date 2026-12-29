@@ -1,9 +1,9 @@
 # 春物站（oregairu-fuwari）详细总结
 
 > 更新日期：2026-12-29
-> 线上地址：https://oregairu-fuwari.pages.dev/
+> 线上地址：https://oregairu.top/
 > 仓库：https://github.com/Liu233jh/oregairu-fuwari
-> 发信域名：oregairu.top（阿里云注册，DNS 在阿里云云解析）
+> 正式域名：https://oregairu.top/（www 与 pages.dev 亦可访问，DNS 已托管 Cloudflare）
 
 ## 1. 这是什么
 
@@ -15,12 +15,12 @@
 
 | 入口 | 地址 | 说明 |
 |---|---|---|
-| 首页 | https://oregairu-fuwari.pages.dev/ | 壁纸开屏、语录、群像、文章 |
-| 文章列表 | https://oregairu-fuwari.pages.dev/articles/ | 管理员在线发布的新文章 |
-| 角色页 | https://oregairu-fuwari.pages.dev/character/ | Live2D 角色舞台（雪乃等） |
-| 个人中心 | https://oregairu-fuwari.pages.dev/me/ | 我的评论 / 点赞 / 收藏 |
-| 管理员编辑器 | https://oregairu-fuwari.pages.dev/admin/ | 仅管理员：写 / 改 / 删文章、草稿、预览 |
-| 管理员面板 | https://oregairu-fuwari.pages.dev/admin/panel/ | 仅管理员：用户、文章、评论、点赞排行等数据 |
+| 首页 | https://oregairu.top/ | 壁纸开屏、语录、群像、文章 |
+| 文章列表 | https://oregairu.top/articles/ | 管理员在线发布的新文章 |
+| 角色页 | https://oregairu.top/character/ | Live2D 角色舞台（雪乃等） |
+| 个人中心 | https://oregairu.top/me/ | 我的评论 / 点赞 / 收藏 |
+| 管理员编辑器 | https://oregairu.top/admin/ | 仅管理员：写 / 改 / 删文章、草稿、预览 |
+| 管理员面板 | https://oregairu.top/admin/panel/ | 仅管理员：用户、文章、评论、点赞排行等数据 |
 
 旧 GitHub Pages 地址（liu233jh.github.io/oregairu-fuwari）为历史部署，
 现生产环境为 Cloudflare Pages，根路径访问、无子路径问题、无需 ICP 备案。
@@ -79,8 +79,8 @@
 | 后端 | Cloudflare Pages Functions（/api/*） |
 | 数据库 | Cloudflare D1（oregairu-db，APAC；Production / Preview 均绑定 DB） |
 | 邮件 | Resend API，发信地址「春物站 <noreply@oregairu.top>」 |
-| 域名 / DNS | oregairu.top，阿里云注册 + 阿里云云解析 DNS（NS 未切 Cloudflare） |
-| 人机验证 | Turnstile 已预留（配置密钥后启用） |
+| 域名 / DNS | oregairu.top，阿里云注册，DNS 已转 Cloudflare（NS jacob/simone.ns.cloudflare.com），根域名与 www 均绑 Pages 且 SSL 启用 |
+| 人机验证 | Turnstile 已启用（登录发验证码前无感验证，防机器人注册） |
 
 主要 API：
 - `POST /api/auth/request-code` 发送验证码
@@ -143,9 +143,9 @@ FreeDNS 共享子域名又不允许添加下划线 / SPF 记录，
 
 ## 8. 已知事项 / 后续可选
 
-- 绑定自定义域名到站点本身（如 www.oregairu.top → Pages）尚未做，
-  需要时在阿里云 DNS 加 CNAME 并在 Pages 里绑定即可，不必切 NS。
-- Turnstile 人机验证已预留，流量上来后可启用防刷验证码。
+- 自定义域名已绑定：oregairu.top 与 www.oregairu.top 均指向 Pages，
+  DNS 托管已转 Cloudflare，pages.dev 地址保留可用。
+- Turnstile 人机验证已启用，登录发验证码前无感验证防机器人注册。
 - DMARC 策略后续可逐步收紧。
 - Mailjet / eu.org 为备选通道，暂不启用。
 
@@ -158,6 +158,9 @@ FreeDNS 共享子域名又不允许添加下划线 / SPF 记录，
 - 19:20 MAIL_FROM 切换并部署成功。
 - 19:21 163 邮箱收到验证码并注册成功（普通用户）。
 - 19:25 163 账号在 season-1 评论 + 点赞成功，计数同步正确。
+- 19:47 Turnstile 启用并部署，未过验证的发码请求被拦截。
+- 19:54 DNS 转 Cloudflare 激活，根域名与 www 绑 Pages 成功，
+  https://oregairu.top/ 实测 200，Resend 发信不受影响。
 
 结论：游客浏览 → 注册登录 → 评论 / 点赞 / 收藏 → 个人中心 →
 管理员发布与数据面板，全链路闭环，网站正式可用。
