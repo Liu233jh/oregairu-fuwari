@@ -31,11 +31,11 @@
 </div>
 <style>
  .wrap{display:flex;flex-direction:column;align-items:center;gap:.4rem;margin:1.2rem 0 .2rem}
- .like{display:inline-flex;align-items:center;gap:.55rem;padding:.8rem 2rem;border-radius:9999px;font-weight:800;font-size:1.05rem;line-height:1;background:rgb(0 0 0/.05);transition:.18s}
- :global(.dark) .like{background:rgb(255 255 255/.08)}
- .like:hover{color:#e11d48;transform:translateY(-2px);box-shadow:0 10px 26px rgb(225 29 72/.18)}
+ .like{display:inline-flex;align-items:center;gap:.55rem;padding:.8rem 2rem;border-radius:9999px;font-weight:800;font-size:1.05rem;line-height:1;background:var(--btn-regular-bg);transition:.18s}
+ 
+ .like:hover{color:var(--c-pink-dark);transform:translateY(-2px);box-shadow:var(--sh-pink)}
  .like:active{transform:scale(.95)} .like:disabled{opacity:.7}
- .like.active{background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;box-shadow:0 10px 26px rgb(225 29 72/.35)}
+ .like.active{background:linear-gradient(135deg,var(--c-pink),var(--c-pink-dark));color:#fff;box-shadow:var(--sh-pink)}
  .heart{font-size:1.35rem;line-height:1}
  .like.pop .heart{animation:pop .35s ease}
  @keyframes pop{40%{transform:scale(1.55) rotate(-8deg)}}

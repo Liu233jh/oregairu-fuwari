@@ -8,9 +8,9 @@
  load();
 </script>
 {#if loading}
- <section class="card-base p-10 text-center opacity-60" style="border-radius:1.25rem">加载中… ❄</section>
+ <section class="card-base p-10 text-center opacity-60" style="border-radius:var(--radius-large)">加载中… ❄</section>
 {:else if article}
- <article class="card-base p-6 md:p-10" style="border-radius:1.25rem">
+ <article class="card-base p-6 md:p-10" style="border-radius:var(--radius-large)">
   <a class="back" href="/articles/">← 返回列表</a>
   <h1 class="text-3xl md:text-4xl font-bold mt-3 mb-3 leading-snug">{article.title}</h1>
   {#if article.description}<p class="opacity-60 mb-2">{article.description}</p>{/if}
@@ -22,7 +22,7 @@
  <LikeButton slug={'article:'+article.slug} />
  <Comments slug={'article:'+article.slug} />
 {:else}
- <section class="card-base p-5 md:p-8" style="border-radius:1.25rem">
+ <section class="card-base p-5 md:p-8" style="border-radius:var(--radius-large)">
   <h1 class="text-2xl md:text-3xl font-bold mb-1">站长新文章</h1>
   <p class="opacity-60 mb-5">在线编辑器发布的文章会出现在这里</p>
   {#each articles as a}
@@ -37,11 +37,11 @@
 {/if}
 <style>
  .back{font-weight:700;color:var(--primary)}
- .tag{font-size:.75rem;font-weight:700;padding:.2rem .65rem;border-radius:9999px;background:rgb(0 0 0/.05);color:var(--primary)}
- :global(.dark) .tag{background:rgb(255 255 255/.09)}
+ .tag{font-size:.75rem;font-weight:700;padding:.2rem .65rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--primary)}
+ 
  .body p{line-height:2;margin-bottom:1.1rem;white-space:pre-wrap}
  .body h2{font-size:1.5rem;font-weight:800;margin:1.8rem 0 .8rem}
- .card{display:block;padding:1.1rem 1.2rem;border-radius:1rem;margin-bottom:.8rem;background:rgb(0 0 0/.03);transition:.18s}
- :global(.dark) .card{background:rgb(255 255 255/.05)}
- .card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgb(0 0 0/.10)}
+ .card{display:block;padding:1.1rem 1.2rem;border-radius:var(--r-lg);margin-bottom:.8rem;background:var(--btn-regular-bg);transition:.18s}
+ 
+ .card:hover{transform:translateY(-2px);box-shadow:var(--sh-blue)}
 </style>

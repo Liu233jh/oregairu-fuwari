@@ -9,14 +9,14 @@
  load();
 </script>
 {#if !user||user.role!=='admin'}
-<section class="card-base p-10 text-center" style="border-radius:1.25rem">
+<section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
  <p class="text-4xl mb-3">❄</p>
  <h1 class="text-xl font-bold">这里什么都没有</h1>
  <p class="opacity-60 mt-2">{user?'这个页面只有站长能看':'请先用站长邮箱登录'}</p>
  <a href="/" style="display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)">← 回首页</a>
 </section>
 {:else}
-<section class="card-base p-5 md:p-8" style="border-radius:1.25rem">
+<section class="card-base p-5 md:p-8" style="border-radius:var(--radius-large)">
  <div class="flex items-center justify-between flex-wrap gap-3">
   <h1 class="text-2xl md:text-3xl font-bold">✎ 在线编辑器</h1>
   <a class="ghost" href="/admin/panel/">❄ 站长后台</a>
@@ -55,21 +55,21 @@
 </section>
 {/if}
 <style>
- .field{padding:.75rem .95rem;border-radius:.9rem;background:rgb(0 0 0/.05);outline:2px solid transparent;transition:.15s;width:100%}
- :global(.dark) .field{background:rgb(255 255 255/.08)} .field:focus{outline-color:var(--primary)}
+ .field{padding:.75rem .95rem;border-radius:var(--r-sm);background:var(--btn-regular-bg);outline:2px solid transparent;transition:.15s;width:100%}
+ .field:focus{outline-color:var(--primary)}
  .field.big{font-size:1.15rem;font-weight:800}
  .field.mono{min-height:46vh;font-family:ui-monospace,monospace;line-height:1.8;resize:vertical}
- .primary{padding:.65rem 1.4rem;border-radius:.9rem;background:var(--primary);color:#fff;font-weight:800;transition:.15s}
+ .primary{padding:.65rem 1.4rem;border-radius:var(--r-sm);background:var(--primary);color:#fff;font-weight:800;transition:.15s}
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)} .primary:disabled{opacity:.6}
- .ghost{padding:.65rem 1.1rem;border-radius:.9rem;font-weight:700;background:rgb(0 0 0/.05);transition:.15s}
- :global(.dark) .ghost{background:rgb(255 255 255/.08)} .ghost:hover{color:var(--primary)}
- .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:#e11d48}
+ .ghost{padding:.65rem 1.1rem;border-radius:var(--r-sm);font-weight:700;background:var(--btn-regular-bg);transition:.15s}
+ .ghost:hover{color:var(--primary)}
+ .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:var(--c-pink-dark)}
  .msg{color:var(--primary);font-size:.9rem}
- .preview{padding:1.4rem;border-radius:1rem;border:1px dashed rgb(0 0 0/.15);line-height:1.9}
- :global(.dark) .preview{border-color:rgb(255 255 255/.2)}
+ .preview{padding:1.4rem;border-radius:var(--r-lg);border:1px dashed var(--line-divider);line-height:1.9}
+ 
  .preview h2{font-size:1.6rem;font-weight:800;margin-bottom:.5rem} .preview h3{font-size:1.25rem;font-weight:800;margin:1rem 0 .4rem} .preview p{margin-bottom:.8rem;white-space:pre-wrap}
- .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem .4rem;border-bottom:1px solid rgb(0 0 0/.07)}
- :global(.dark) .row{border-color:rgb(255 255 255/.09)}
+ .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem .4rem;border-bottom:1px solid var(--line-divider)}
+ 
  .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:#fff;background:var(--primary)}
  .badge.draft{background:#94a3b8}
 </style>
