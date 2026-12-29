@@ -5,6 +5,7 @@ export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
   const body = await readJson(request);
   const email = canonicalEmail(body?.email);
+  const existingOnly = body?.mode === 'login';
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
   if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
@@ -13,7 +14,7 @@ export async function onRequestPost({ request, env }) {
     const ip = request.headers.get('cf-connecting-ip') || '';
     if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now))
       return json({ error: '请求过于频繁，请稍后再试' }, 429);
-    const hash = await sha256(email + code + env.CODE_PEPPER);
+    const hash = await sha256(existingOnly ? JSON.stringify(['existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
     const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
     const token = rand(32), sessionHash = await sha256(token);
     const eligible = 'email=? AND code_hash=? AND expires_at>? AND attempts<?';
@@ -23,9 +24,9 @@ export async function onRequestPost({ request, env }) {
     // A failure in any statement rolls back the new account, session and code.
     const results = await env.DB.batch([
       env.DB.prepare(`INSERT OR IGNORE INTO users(email,password_hash,name,email_verified)
-        SELECT ?,'',?,1 WHERE EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
+        SELECT ?,'',?,1 WHERE ?=0 AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
         AND NOT EXISTS(SELECT 1 FROM users WHERE lower(email)=?)`)
-        .bind(email,nickname||email.split('@')[0],...args,email),
+        .bind(email,nickname||email.split('@')[0],existingOnly?1:0,...args,email),
       env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
         SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
         AND (SELECT count(*) FROM users WHERE lower(email)=?)=1

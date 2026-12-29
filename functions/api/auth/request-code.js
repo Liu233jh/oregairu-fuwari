@@ -5,42 +5,53 @@ export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
   const body = await readJson(request);
   const email = canonicalEmail(body?.email), token = body?.turnstile;
+  // Existing accounts use a separate email-only authentication flow; new accounts
+  // always require a valid challenge. The default preserves legacy clients.
+  const existingOnly = body?.mode === 'login';
   if (!validEmail(email)) return json({ error: '邮箱格式不对' }, 400);
-  if (!env.TURNSTILE_SECRET || !env.CODE_PEPPER || !env.RESEND_API_KEY || !env.MAIL_FROM)
+  if ((!existingOnly && !env.TURNSTILE_SECRET) || !env.CODE_PEPPER || !env.RESEND_API_KEY || !env.MAIL_FROM)
     return json({ error: '登录服务暂不可用' }, 503);
-  if (typeof token !== 'string' || !token || token.length > 2048)
+  if (!existingOnly && (typeof token !== 'string' || !token || token.length > 2048))
     return json({ error: '请完成人机验证' }, 400);
   const ip = request.headers.get('cf-connecting-ip') || '';
   try {
-    const form = new FormData();
-    form.set('secret', env.TURNSTILE_SECRET);
-    form.set('response', token);
-    if (ip) form.set('remoteip', ip);
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      { method: 'POST', body: form, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return json({ error: '人机验证服务暂不可用' }, 503);
-    const check = await response.json().catch(() => ({}));
-    // Do not silently accept a missing hostname or action.
-    const hostname = new URL(request.url).hostname;
-    const allowedHosts = new Set(typeof env.TURNSTILE_HOSTS === 'string' ? env.TURNSTILE_HOSTS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : defaultHosts);
-    if (!check.success || !allowedHosts.has(hostname) || check.hostname !== hostname || check.action !== 'login') {
-      return json({ error: '人机验证失败，请重试' }, 400);
+    if (!existingOnly) {
+      const form = new FormData();
+      form.set('secret', env.TURNSTILE_SECRET);
+      form.set('response', token);
+      if (ip) form.set('remoteip', ip);
+      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        { method: 'POST', body: form, signal: AbortSignal.timeout(8000) });
+      if (!response.ok) return json({ error: '人机验证服务暂不可用' }, 503);
+      const check = await response.json().catch(() => ({}));
+      // Do not silently accept a missing hostname or action.
+      const hostname = new URL(request.url).hostname;
+      const allowedHosts = new Set(typeof env.TURNSTILE_HOSTS === 'string' ? env.TURNSTILE_HOSTS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : defaultHosts);
+      if (!check.success || !allowedHosts.has(hostname) || check.hostname !== hostname || check.action !== 'login') {
+        return json({ error: '人机验证失败，请重试' }, 400);
+      }
     }
     const now = Math.floor(Date.now() / 1000);
-    const previous = await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
-    if (previous && now - previous.last_sent < 60) return json({ error: '发送太频繁，1分钟后再试' }, 429);
-    // Caps apply only after a successful human challenge, to avoid locking
-    // unrelated accounts merely by submitting unverified requests.
+    // Apply identical per-IP/email caps to all requests, including unknown
+    // addresses in the existing-account flow.
     if (!await rateLimit(env, 'send-ip', ip, 25, 3600, now) ||
         !await rateLimit(env, 'send-email', email, 5, 3600, now)) {
       return json({ error: '请求过于频繁，请稍后再试' }, 429);
     }
     await pruneAuthRecords(env, now);
+    if (existingOnly) {
+      const account = await env.DB.prepare('SELECT count(*) AS n FROM users WHERE lower(email)=?').bind(email).first();
+      // Do not reveal whether the account exists or send to unregistered mailboxes.
+      if (account?.n !== 1) return json({ok:true});
+    }
+    const previous = await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
+    if (previous && now - previous.last_sent < 60)
+      return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
     // Rejection sampling produces six uniformly distributed digits.
     let n;
     do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4294000000);
     const code = String(n % 1000000).padStart(6, '0');
-    const hash = await sha256(email + code + env.CODE_PEPPER);
+    const hash = await sha256(existingOnly ? JSON.stringify(['existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
     // The conditional upsert closes the race in the 60-second send cooldown.
     const reserved = await env.DB.prepare(`
       INSERT INTO login_codes(email,code_hash,expires_at,created_at,attempts,last_sent) VALUES(?,?,?,?,0,?)
@@ -48,7 +59,7 @@ export async function onRequestPost({ request, env }) {
         created_at=excluded.created_at,attempts=0,last_sent=excluded.last_sent
       WHERE login_codes.last_sent <= ?
     `).bind(email, hash, now + 600, now, now, now - 60).run();
-    if (reserved.meta?.changes !== 1) return json({ error: '发送太频繁，1分钟后再试' }, 429);
+    if (reserved.meta?.changes !== 1) return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
     const sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject:'春物站登录验证码',

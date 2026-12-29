@@ -205,3 +205,42 @@ test('ordinary user cannot delete another comment; owner can delete it',async t=
  await call(comments.onRequestDelete,env,'/api/comments','DELETE',{id:d.id},a.cookie);
  assert.equal(db.prepare('SELECT status FROM comments WHERE id=?').get(d.id).status,'deleted');
 });
+
+test('existing-account login is email-only, cannot register an unknown address, and does not expose existence',async t=>{
+ const {db,env}=fixture(); t.after(()=>db.close()); networkMock(t);
+ const email='owner@example.invalid';
+ db.prepare("INSERT INTO users(email,password_hash,name,role,email_verified) VALUES (?,?,?,?,1)").run(email,'','Existing','admin');
+ const path='/api/auth/request-code';
+ const {d:unknown}=await call(send,env,path,'POST',{email:'unknown@example.invalid',mode:'login'});
+ assert.deepEqual(unknown,{ok:true});assert.equal(sends,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+ const {d:known}=await call(send,{...env,TURNSTILE_SECRET:undefined},path,'POST',{email,mode:'login'});
+ assert.deepEqual(known,unknown);assert.equal(sends,1);
+ const value=code;
+ assert.deepEqual(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,0);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:value,mode:'register'},null,400);
+ const {d:r}=await call(verify,env,'/api/auth/verify','POST',{email,code:value,mode:'login'});
+ assert.equal(r.user.email,email);assert.equal(r.user.role,'admin');
+ assert.equal(db.prepare('SELECT role FROM users WHERE email=?').get(email).role,'admin');
+ assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1);
+ await call(send,env,path,'POST',{email:'new@example.invalid',mode:'register'},null,400);
+ assert.equal(sends,1);
+});
+test('a login-only OTP cannot create a user if the original account disappears',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='gone@example.invalid';
+ db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'','Gone');
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ const value=code;db.prepare('DELETE FROM users WHERE email=?').run(email);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:value,mode:'login'},null,409);
+ await call(verify,env,'/api/auth/verify','POST',{email,code:value,mode:'register'},null,400);
+ assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
+});
+test('existing-account email requests enforce cooldown and hourly rate limits',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='limited@example.invalid';db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'','Limited');
+ for(let i=0;i<5;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ assert.equal(sends,1);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
+ assert.equal(sends,1);
+});
