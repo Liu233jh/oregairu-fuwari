@@ -10,6 +10,15 @@ for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),
 const quotes=JSON.parse(read('quotes-data.json'));
 assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
+const audit=JSON.parse(readFileSync('src/data/quote-provenance.json','utf8'));
+assert.deepEqual(quotes.items.map(q=>q.id).sort(),Object.keys(audit).sort(),'Built quote IDs must match audit and favorites whitelist');
+const provenanceCount={verified:0,pending:0,paraphrase:0,duplicate:0};
+for(const q of quotes.items){
+ assert.deepEqual(q.provenance,audit[q.id],q.id+' provenance not joined');
+ provenanceCount[q.provenance.status]++;
+}
+assert.deepEqual(quotes.provenanceCount,provenanceCount);
+for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.html').matchAll(/href="\/quotes\/\?quote=([^"]+)"/g)) assert.ok(audit[decodeURIComponent(m[1])],role+' invalid quote link');
 const home=read('index.html');
 const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
 if(previewBuild){

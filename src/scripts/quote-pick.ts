@@ -1,6 +1,7 @@
 /** Role pages are a reading guide, not an authority on unverified quotations. */
 import provenance from "../data/quote-provenance.json";
-import type { Provenance } from "./quote-provenance";
+import { quoteId, type Provenance } from "./quote-provenance";
+export { quoteId };
 const audit = provenance as Record<string, Provenance>;
 
 export interface QuoteLike {
@@ -8,7 +9,7 @@ export interface QuoteLike {
  data: { character: string; featured?: boolean; score?: number; order: number; text?: string };
 }
 export function quoteAudit(q: QuoteLike): Provenance {
- return (q.id && audit[q.id]) || {status:"pending",reason:"出处尚未核对。"};
+ return (q.id && audit[quoteId(q.id)]) || {status:"pending",reason:"出处尚未核对。"};
 }
 function eligible(q: QuoteLike) {
  const status=quoteAudit(q).status;

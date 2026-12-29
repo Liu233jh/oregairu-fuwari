@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import quoteProvenance from "../data/quote-provenance.json";
-import type { Provenance } from "../scripts/quote-provenance";
+import { quoteId, type Provenance } from "../scripts/quote-provenance";
 
 const provenanceById: Record<string, Provenance> = quoteProvenance as Record<string, Provenance>;
 const pendingProvenance: Provenance = { status: "pending", reason: "新录入尚无原典核对记录，既有角色、卷次和译文均待确认。" };
@@ -39,7 +39,7 @@ export const GET: APIRoute = async () => {
 	const items = quotes
 		.sort((a, b) => a.data.order - b.data.order)
 		.map((q, i) => ({
-			id: q.id, // Stable collection ID; do not use sort position for favorites.
+			id: quoteId(q.id), // Stable collection ID; do not use sort position for favorites.
 			i: i + 1,
 			text: q.data.text,
 			char: q.data.character || "unknown",
@@ -48,7 +48,7 @@ export const GET: APIRoute = async () => {
 			featured: q.data.featured === true,
 			note: q.data.note || "",
 			volume: q.data.volume || 0,
-			provenance: provenanceById[q.id] ?? pendingProvenance,
+			provenance: provenanceById[quoteId(q.id)] ?? pendingProvenance,
 		}));
 
 	// 统计

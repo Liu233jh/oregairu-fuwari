@@ -4,7 +4,7 @@ import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import Live2DConsole from "../components/Live2DConsole.astro";
-import { pickTopQuotes, countQuotes, quoteAudit } from "../scripts/quote-pick";
+import { pickTopQuotes, countQuotes, quoteAudit, quoteId } from "../scripts/quote-pick";
 import { LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
 
 // 角色印象色（雪乃蓝 / 结衣粉 / 一色黄）注入成 CSS 变量，供头部标签使用
@@ -92,7 +92,7 @@ const PROFILE = [
 						<p>「{q.data.text}」</p>
 						<footer>
 							<span class="q-char">{quoteAudit(q).status === "verified" ? "原文出处已核" : "旧录入归属：由比滨结衣 · 待核"}</span>
-						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(q.id))}>出处详情 ↗</a>
+						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
 						</footer>
 					</blockquote>
 				))}

@@ -1,3 +1,4 @@
+export function quoteId(id: string): string { return id.replace(/\.md$/i, ""); }
 export type Provenance = {
  status: "verified" | "pending" | "paraphrase" | "duplicate";
  reason: string;
