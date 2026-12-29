@@ -1,9 +1,11 @@
 <script>
  let user=null,open=false,email='',code='',msg='',sent=false,busy=false;
- async function load(){try{user=(await(await fetch('/api/me')).json()).user}catch{}}
+ const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
+ async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
  async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
- async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;await load()}}catch{msg='网络不太顺，稍后再试'}busy=false}
- async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false}
+ async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;user=d.user||user;await load();notify()}}catch{msg='网络不太顺，稍后再试'}busy=false}
+ async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false;notify()}
+ if(typeof window!=='undefined')window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null});
  load();
 </script>
 <div class="relative">
