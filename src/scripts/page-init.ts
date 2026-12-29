@@ -37,7 +37,10 @@ async function dispatch() {
 	initHeroTyping();
 	initHeroScroll();
 	initPageBleed();
-	if(document.querySelector(".l2d-stage")){ const load=()=>import("./live2d-page").then(m=>{live2dMod=m;return m.initLive2D();}).catch((err)=>console.error("[page-init] live2d",err)); if("requestIdleCallback" in window) requestIdleCallback(()=>load(),{timeout:1500}); else setTimeout(load,300); }
+	if (document.querySelector(".l2d-stage")) {
+		// Live2D 是角色页主内容：立即加载，不等空闲（旧版 idle 最多白等 1.5s）
+		import("./live2d-page").then(m=>{live2dMod=m;return m.initLive2D();}).catch((err)=>console.error("[page-init] live2d",err));
+	}
 }
 
 /**
@@ -73,5 +76,27 @@ function boot() {
 	// 浏览器前进/后退
 	window.addEventListener("popstate", schedule);
 }
+
+// 悬停/触摸角色链接即预热运行时+模型，点进去时已在缓存里
+const warmed = new Set<string>();
+function warmLive2D(href: string) {
+	const map: Record<string,string> = { "/character/":"yukino", "/yui/":"yui", "/iroha/":"iroha" };
+	const key = Object.keys(map).find(k => href.endsWith(k));
+	if (!key || warmed.has(key)) return;
+	warmed.add(key);
+	const base = href.slice(0, -key.length);
+	const name = map[key];
+	for (const src of ["pixi.min.js","live2dcubismcore.min.js","cubism4.min.js"]) {
+		const l=document.createElement("link"); l.rel="preload"; l.as="script"; l.href=`${base}/live2d/runtime/${src}`; document.head.appendChild(l);
+	}
+	const model=`${base}/live2d/models/${name}/${name}_seihuku.model3.json`;
+	fetch(model).then(r=>r.json()).then(j=>{
+		const dir=model.slice(0, model.lastIndexOf("/")+1);
+		const files=[j?.FileReferences?.Moc, ...(j?.FileReferences?.Textures||[])].filter(Boolean);
+		for (const f of files) fetch(dir+f).catch(()=>{});
+	}).catch(()=>{});
+}
+document.addEventListener("pointerover", (e)=>{ const a=(e.target as HTMLElement).closest?.("a"); if(a) warmLive2D(a.href); }, {passive:true});
+document.addEventListener("touchstart", (e)=>{ const a=(e.target as HTMLElement).closest?.("a"); if(a) warmLive2D(a.href); }, {passive:true});
 
 boot();

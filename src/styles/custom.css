@@ -1125,3 +1125,11 @@ main#swup-container:has(.wa-band) {
   .wa-hint { opacity: .9; }
   .wa-cap { font-size: .68rem; }
 }
+
+/* Live2D 骨架占位 + 进度 + 淡入 */
+.l2d-skeleton{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:200% 100%;animation:l2dShimmer 1.4s infinite}
+@keyframes l2dShimmer{from{background-position:180% 0}to{background-position:-20% 0}}
+.l2d-stage canvas{transition:opacity .45s ease}
+.l2d-canvas-hidden{opacity:0}
+.l2d-progress{width:180px;height:4px;margin:10px auto 0;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
+#l2d-bar{height:100%;width:5%;border-radius:999px;background:var(--c-char,#62b6ff);transition:width .4s ease}

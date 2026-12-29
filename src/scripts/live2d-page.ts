@@ -80,6 +80,10 @@ function setStatus(text: string) {
 	if (el) el.textContent = text;
 }
 
+function setProgress(pct: number) {
+	const bar = document.getElementById("l2d-bar");
+	if (bar) bar.style.width = pct + "%";
+}
 function setHint(text: string) {
 	const el = document.getElementById("l2d-hint");
 	if (el) el.textContent = text;
@@ -620,7 +624,9 @@ async function loadModel(key: string) {
 			} catch (_) {}
 		}
 
+		setProgress(100);
 		loading.classList.add("hidden");
+		document.getElementById("l2d-canvas")?.classList.remove("l2d-canvas-hidden");
 		setHint("");
 		setStatus(`当前姿态 · ${ACTION_NAMES[ACTION_GROUPS.pose[poseIndex]]}`);
 	} catch (err) {
@@ -768,14 +774,17 @@ export async function initLive2D() {
 
 	const loading = document.getElementById("l2d-loading");
 
+	setProgress(15);
 	setHint((window as any).PIXI ? "脚本已启动，检查运行时…" : "正在加载 Live2D 运行时…");
+	// 运行时与模型清单并行预热，不串行等待
+	fetch(character.models[character.outfits[0].key]).catch(()=>{});
 
 	try {
 		await ensureRuntime();
 		if (!canvas.isConnected) return; // 加载期间页面已被替换
 
 		loading?.classList.remove("hidden");
-		setHint("正在初始化舞台…");
+		setProgress(45); setHint("正在初始化舞台…");
 
 		const PIXI = (window as any).PIXI;
 		app = new PIXI.Application({
@@ -784,7 +793,7 @@ export async function initLive2D() {
 			resizeTo: canvas.parentElement,
 			antialias: true,
 			autoDensity: true,
-			resolution: Math.min(window.devicePixelRatio || 1, 2),
+			resolution: Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2),
 		});
 
 		// 窗口级监听只挂一次
