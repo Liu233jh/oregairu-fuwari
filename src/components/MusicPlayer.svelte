@@ -28,6 +28,7 @@
 	let visibleTracks: Track[] = tracks;
 	let audio: HTMLAudioElement;
 	let launcher: HTMLButtonElement;
+	let capsule: HTMLElement;
 	let panel: HTMLElement;
 	let safeArea: HTMLElement;
 	let readingMode = false;
@@ -293,7 +294,7 @@
 			bottom: Math.min(safe?.bottom ?? innerHeight - 8, top + (vv?.height ?? innerHeight) - 8),
 		};
 	}
-	function ballSize() { return launcher?.offsetWidth || 48; }
+	function ballSize() { const rect = capsule?.getBoundingClientRect(); return {width: rect?.width || 208, height: rect?.height || 56}; }
 	function updateBall() {
 		if (!mounted) return;
 		const bounds = viewportBounds(), size = ballSize();
@@ -303,7 +304,7 @@
 	function startDrag(event: PointerEvent) {
 		if (!event.isPrimary || event.button !== 0) return;
 		suppressClick = false;
-		const rect = launcher.getBoundingClientRect();
+		const rect = capsule.getBoundingClientRect();
 		drag = {pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},initial:{x:rect.left,y:rect.top},moved:false};
 		launcher.setPointerCapture(event.pointerId);
 	}
@@ -489,6 +490,8 @@
 		window.addEventListener("keydown", handleKey);
 		window.addEventListener("pagehide", handleHide);
 		window.addEventListener("resize", updateBall);
+		const resizeObserver = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateBall);
+		if (capsule) resizeObserver?.observe(capsule);
 		window.visualViewport?.addEventListener("resize",updateBall);
 		window.visualViewport?.addEventListener("scroll",updateBall);
 		document.addEventListener("swup:page:view",schedulePageCheck);
@@ -502,6 +505,7 @@
 			window.removeEventListener("keydown", handleKey);
 			window.removeEventListener("pagehide", handleHide);
 			window.removeEventListener("resize",updateBall);
+			resizeObserver?.disconnect();
 			window.visualViewport?.removeEventListener("resize",updateBall);
 			window.visualViewport?.removeEventListener("scroll",updateBall);
 			document.removeEventListener("swup:page:view",schedulePageCheck);
@@ -564,7 +568,7 @@
 				<button type="button" class="icon-button" title="收起播放器" aria-label="收起播放器" on:click={() => setOpen(false, true)}>{@render glyph("down")}</button>
 			</header>
 			<div class="reading-mode">
-				<div><strong>阅读模式 · 自动纯音乐</strong><small>{readingMode ? readingPage ? readingSuppressed || autoplayBlocked ? "已暂停自动播放，点下面继续" : "只在文章中随机播放两首纯音乐" : "已开启，进入文章后播放" : "默认关闭，自主选择开启"}</small></div>
+				<div><strong>阅读模式 · 自动纯音乐</strong><small>{readingMode ? readingPage ? readingSuppressed || autoplayBlocked ? "自动播放已暂停，点下方继续" : "只在文章中随机播放两首纯音乐" : "已开启，进入文章后播放" : "开启后进入文章自动播放，默认关闭"}</small></div>
 				<button type="button" class="mode-switch" role="switch" aria-checked={readingMode} aria-label="阅读模式自动播放纯音乐" on:click={toggleReadingMode}><span></span></button>
 			</div>
 			{#if readingMode && readingPage && (readingSuppressed || autoplayBlocked)}<button type="button" class="resume-reading" on:click={resumeReading}>开始阅读音乐</button>{/if}
@@ -630,13 +634,21 @@
 			<p class="privacy-note">本地导入仅保存在此浏览器。手动播放站内不中断，阅读模式仅在文章中自动播放。</p>
 		</section>
 	{/if}
-	<button type="button" class="launcher" class:dragging class:active={playing || loading} bind:this={launcher}
-		aria-expanded={open} aria-controls={open ? "spring-music-panel" : undefined} aria-label={open ? "收起部室唱片机" : "打开部室唱片机（可拖动）"}
-		title={selected?.title ? `${selected.title} · ${playing ? "播放中" : "可拖动"}` : "部室唱片机 · 可拖动"}
-		on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={finishDrag} on:pointercancel={finishDrag} on:lostpointercapture={finishDrag} on:click={ballClick}>
-		<span class="ball-record" class:spinning={playing && !loading}>{@render glyph("note")}</span>
-		{#if playing || loading}<span class="playing-dot" aria-hidden="true"></span>{/if}
-	</button>
+	<div class="capsule" class:dragging class:active={playing || loading} bind:this={capsule}>
+		<button type="button" class="launcher" bind:this={launcher}
+			aria-expanded={open} aria-controls={open ? "spring-music-panel" : undefined} aria-label={`${open ? "收起" : "打开"}部室唱片机 · ${selected?.title || "没有音乐"}（可拖动）`}
+			title={`${selected?.title || "部室唱片机"} · 点击展开，长按拖动`}
+			on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={finishDrag} on:pointercancel={finishDrag} on:lostpointercapture={finishDrag} on:click={ballClick}>
+			<span class="ball-record" class:spinning={playing && !loading}>{@render glyph("note")}</span>
+			<span class="capsule-copy">
+				<strong>{selected?.title || "部室唱片机"}</strong>
+				<small><i class:live={playing && !loading}></i>{loading ? "加载中" : playing ? "播放中" : "待播放"} · {open ? "点击收起" : "点击展开"}</small>
+			</span>
+		</button>
+		<button type="button" class="quick-play" disabled={!selected} aria-label={playing || loading ? "快捷暂停" : "快捷播放"} title={playing || loading ? "暂停" : "播放"} on:click={togglePlayback}>
+			{#if loading}<span class="loader" aria-hidden="true"></span>{:else}{@render glyph(playing ? "pause" : "play")}{/if}
+		</button>
+	</div>
 </div>
 
 <style>
@@ -646,14 +658,24 @@
 	.spring-music button:focus-visible,.import-button:focus-within{outline:2px solid var(--primary);outline-offset:2px}
 	.spring-music button:disabled{opacity:.35;cursor:not-allowed}
 	.viewport-safety{position:fixed;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));visibility:hidden;pointer-events:none}
-	.launcher,.music-panel{background:var(--card-bg);border:1px solid var(--music-border);box-shadow:0 6px 28px var(--music-glow),0 3px 12px #122d4520}
-	.launcher{position:relative;display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;touch-action:none;user-select:none;cursor:grab;transition:box-shadow .18s ease}
-	.launcher.dragging{cursor:grabbing;box-shadow:0 0 0 3px var(--music-glow),0 8px 32px #122d4533}
-	.launcher.active{border-color:var(--music-accent)}
-	.ball-record{height:2.5rem;width:2.5rem;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#83b5da,#c2d9e7 48%,#eabed1);color:#244b66}
+	.capsule,.music-panel{background:var(--card-bg);border:1px solid var(--music-border);box-shadow:0 6px 28px var(--music-glow),0 3px 12px #122d4520}
+	.capsule{position:relative;display:flex;align-items:center;gap:.35rem;width:min(13.5rem,calc(100vw - 2rem));height:3.5rem;padding:.23rem;border-radius:2rem;box-sizing:border-box;transition:box-shadow .18s ease}
+	.capsule.dragging{box-shadow:0 0 0 3px var(--music-glow),0 8px 32px #122d4533}
+	.capsule.active{border-color:var(--music-accent)}
+	.launcher{display:flex;flex:1;min-width:0;align-items:center;gap:.46rem;align-self:stretch;touch-action:none;user-select:none;cursor:grab;text-align:left;border-radius:2rem}
+	.capsule.dragging .launcher{cursor:grabbing}
+	.ball-record{height:2.6rem;width:2.6rem;flex:none;display:grid;place-items:center;border-radius:50%;background:repeating-radial-gradient(circle,#bfdbe9 0 1px,transparent 2px 5px),conic-gradient(#83b5da,#eabed1,#c2d9e7,#83b5da);color:#244b66}
 	.ball-record svg{width:1.25rem;height:1.25rem}
 	.ball-record.spinning{animation:record-turn 12s linear infinite}
-	.playing-dot{position:absolute;right:.02rem;bottom:.09rem;border-radius:50%;width:.6rem;height:.6rem;background:#67baa2;border:2px solid var(--card-bg)}
+	.capsule-copy{display:grid;gap:.16rem;min-width:0;line-height:1.2}
+	.capsule-copy strong{font-size:.76rem;font-weight:800;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+	.capsule-copy small{display:flex;align-items:center;gap:.23rem;font-size:.61rem;opacity:.75;white-space:nowrap}
+	.capsule-copy i{height:.38rem;width:.38rem;background:var(--music-accent);opacity:.55;border-radius:50%;flex:none}
+	.capsule-copy i.live{opacity:1;background:#67baa2}
+	.quick-play{width:2.6rem;height:2.6rem;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--music-accent);color:#fff}
+	:global(.dark) .quick-play{color:#23384c}
+	.quick-play:hover:not(:disabled){filter:brightness(1.08)}
+	.quick-play svg{width:1.35rem;height:1.35rem}
 	.music-panel{position:fixed;left:.75rem;bottom:4.4rem;width:min(21.25rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 5rem);overflow:auto;overscroll-behavior:contain;border-radius:1.25rem;padding:.9rem;animation:music-in .18s ease-out;scrollbar-width:thin}
 	@keyframes music-in{from{opacity:0}}
 	.reading-mode{display:flex;align-items:center;justify-content:space-between;gap:.55rem;margin-bottom:.6rem;padding:.55rem .6rem;background:color-mix(in srgb,var(--music-accent) 8%,var(--card-bg));border-radius:.65rem}
@@ -728,6 +750,6 @@
 	.empty small,.privacy-note,.status{font-size:.68rem;line-height:1.55}
 	.privacy-note{opacity:.6;margin:.65rem 0 0}
 	.status{color:var(--music-accent);background:var(--btn-regular-bg);border-radius:.5rem;padding:.45rem .6rem;margin:.55rem 0 0}
-	@media(max-width:700px){.music-panel{padding:.8rem}.launcher{width:3rem;height:3rem}}
+	@media(max-width:700px){.music-panel{padding:.8rem}.capsule{width:min(12.75rem,calc(100vw - 2rem));height:3.35rem}.ball-record,.quick-play{width:2.55rem;height:2.55rem}}
 	@media(prefers-reduced-motion:reduce){.music-panel,.spinning .record,.ball-record.spinning{animation:none}}
 </style>
