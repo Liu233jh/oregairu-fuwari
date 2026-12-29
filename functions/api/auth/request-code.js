@@ -7,7 +7,8 @@ export async function onRequestPost({ request, env }) {
   const email = canonicalEmail(body?.email), token = body?.turnstile;
   // Existing accounts use a separate email-only authentication flow; new accounts
   // always require a valid challenge. The default preserves legacy clients.
-  const existingOnly = body?.mode === 'login';
+  const reset = body?.mode === 'password-reset';
+  const existingOnly = body?.mode === 'login' || reset;
   if (!validEmail(email)) return json({ error: '邮箱格式不对' }, 400);
   if ((!existingOnly && !env.TURNSTILE_SECRET) || !env.CODE_PEPPER || !env.RESEND_API_KEY || !env.MAIL_FROM)
     return json({ error: '登录服务暂不可用' }, 503);
@@ -51,7 +52,7 @@ export async function onRequestPost({ request, env }) {
     let n;
     do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4294000000);
     const code = String(n % 1000000).padStart(6, '0');
-    const hash = await sha256(existingOnly ? JSON.stringify(['existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
+    const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
     // The conditional upsert closes the race in the 60-second send cooldown.
     const reserved = await env.DB.prepare(`
       INSERT INTO login_codes(email,code_hash,expires_at,created_at,attempts,last_sent) VALUES(?,?,?,?,0,?)
@@ -62,7 +63,7 @@ export async function onRequestPost({ request, env }) {
     if (reserved.meta?.changes !== 1) return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
     const sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject:'春物站登录验证码',
+      body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject:reset?'春物站设置密码验证码':'春物站登录验证码',
         text: `验证码 ${code}，10分钟内有效。不是本人操作请忽略。` }),
       signal: AbortSignal.timeout(8000),
     });

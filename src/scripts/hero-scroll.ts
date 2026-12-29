@@ -28,7 +28,7 @@ export function initHeroScroll() {
 
 	btn = el;
 	onClick = () => {
-		// 开屏正好一屏高，所以「下一屏」= 群像带的顶部。
+		// 开屏正好一屏高，所以「下一屏」= 群像 + 欢迎区的顶部。
 		// 拿元素实测位置而不是硬写 window.innerHeight，免得以后改高度就错位。
 		const target = document.getElementById("home-next");
 		const top = target

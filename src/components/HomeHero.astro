@@ -119,14 +119,15 @@ const PETALS = Array.from({ length: 26 }, () => {
 	<!-- 下箭头：点一下平滑滚到下一屏（群像带）。
 	     用 button 而不是 <a href="#..."> —— Swup 会接管站内链接，
 	     hash 链接的行为在不同版本下不一致，直接给按钮更可控。 -->
-	<button type="button" class="hero-full-scroll" data-hero-scroll aria-label="向下滚动">
+	<button type="button" class="hero-full-scroll" data-hero-scroll aria-label="向下滚动" aria-controls="home-next">
 		<Icon name="fa6-solid:chevron-down" />
 	</button>
 	<div class="hero-full-fade" aria-hidden="true"></div>
 </section>
 
 <!-- ══════════ 全员群像（通栏，整幅不裁） ══════════ -->
-<section class="wa-band fade-up" id="home-next">
+<div class="home-arrival" id="home-next">
+<section class="wa-band fade-up">
 	<div class="wa-wrap">
 		<!--
 			放大用 Popover API（不用 checkbox + position:fixed 灯箱）：
@@ -162,3 +163,5 @@ const PETALS = Array.from({ length: 26 }, () => {
 		</div>
 	</div>
 </section>
+<slot />
+</div>

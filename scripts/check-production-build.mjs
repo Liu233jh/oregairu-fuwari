@@ -11,6 +11,12 @@ const quotes=JSON.parse(read('quotes-data.json'));
 assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const home=read('index.html');
+const next=home.indexOf('id="home-next"');
+const welcome=home.indexOf('class="foyer-welcome"');
+const gallery=home.indexOf('aria-label="展馆导览"');
+assert.ok(next>=0 && next<welcome && welcome<gallery,'Home chapter order regressed');
+assert.ok(home.includes('aria-controls="home-next"'),'Hero scroll target missing');
+assert.equal((home.match(/id="home-next"/g)||[]).length,1,'Duplicate arrival targets');
 assert.match(home,/rel="canonical" href="https:\/\/oregairu\.top\//);
 for(const path of ['/works/','/quotes/','/club/','/articles/']) assert.ok(home.includes('href="'+path+'"'),path+' missing home navigation');
 for(const name of ['雪之下雪乃','由比滨结衣','一色彩羽']){assert.ok(home.includes(name+'角色档案'),name+' homepage guide missing');assert.ok(read('club/index.html').includes(name+'角色档案'),name+' club guide missing');}
@@ -18,7 +24,10 @@ assert.ok(home.includes('cast-grid') && home.includes('foyer-icon'), 'Homepage c
 for(const name of ['portrait-yukino','portrait-yui','portrait-iroha','works','quotes','club','journal'])assert.ok(home.includes(name+'.'),name+' generated asset missing');
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
-for(const path of ['/character/','/yui/','/iroha/']) assert.ok(read('club/index.html').includes('href="'+path+'"'));
+const club=read('club/index.html');
+for(const path of ['/character/','/yui/','/iroha/','/quotes/?char=yukino','/quotes/?char=yui','/quotes/?char=iroha','/posts/character-guide/','#club-cast']) assert.ok(club.includes('href="'+path+'"'),path+' missing club navigation');
+for(const label of ['今天想见谁？','部室互动指南','从部室走进故事','2 套服装','14 个表情','27 项动作']) assert.ok(club.includes(label),label+' missing club content');
+assert.doesNotMatch(club,/id="l2d-canvas"/,'Club directory must not preload multiple Live2D canvases');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
 for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);

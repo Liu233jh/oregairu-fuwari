@@ -939,6 +939,16 @@ main#swup-container:has(.wa-band) {
 
 /* 通栏：和开屏同一套负 margin + --bleed-* 实测变量。
    同样依赖上面 `main:has(.wa-band){overflow:visible}` 那条。 */
+/* Landing chapter: the group illustration and welcome card occupy at least one
+   viewport together. Natural flow stays intact on small screens and at zoom. */
+.home-arrival {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: clamp(.65rem, 1.8vh, 1.25rem);
+}
+.home-arrival > .wa-band { flex: none; }
 .wa-band {
   margin-left: calc(-1 * var(--bleed-left, 0px));
   margin-right: calc(-1 * var(--bleed-right, 0px));
@@ -1150,6 +1160,20 @@ main#swup-container:has(.wa-band) {
 .exhibit-reading strong {display:block;margin:.4rem 0;font-size:1.05rem}
 .exhibit-reading p {font-size:.85rem;opacity:.7;}
 .exhibit-link { color:var(--primary);font-weight:700; font-size:.9rem; }
+/* Desktop exhibit pages: sit immediately below the navigation instead of
+   adding a second large top margin inside the existing main-panel offset. */
+@media(min-width:1024px){
+ .exhibit-page.exhibit-content{width:min(100%,1240px);padding-block:.35rem 1.25rem}
+ .exhibit-page.exhibit-content>a.exhibit-link:first-child+header{margin-top:.6rem}
+ .exhibit-intro{padding:1.35rem 1.7rem}
+ .exhibit-title{font-size:2.25rem;margin-bottom:.45rem}
+ .exhibit-kicker{margin-bottom:.35rem}
+ .exhibit-section{margin-block:1.15rem}
+ .exhibit-section h2{margin-bottom:.65rem;font-size:1.3rem}
+ .exhibit-reading{gap:.65rem}
+ .exhibit-reading a{padding:.85rem 1rem}
+ .exhibit-page:has(.hero-full) .wa-band{margin-bottom:.3rem}
+}
 @media(max-width:640px){
  .exhibit-index,.exhibit-reading {grid-template-columns:minmax(0,1fr)}
  .exhibit-door {min-height:8rem}

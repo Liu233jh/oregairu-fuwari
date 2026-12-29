@@ -244,3 +244,94 @@ test('existing-account email requests enforce cooldown and hourly rate limits',a
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
  assert.equal(sends,1);
 });
+
+test('password registration stores unique peppered hashes, password login and OTP both work',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const password='fixture-correct horse battery staple', email='pw@example.invalid';
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password:'short'},null,400);
+ const {d}=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
+ const hash=db.prepare('SELECT password_hash FROM users WHERE id=?').get(d.user.id).password_hash;
+ assert.match(hash,/^pbkdf2-sha256-peppered-v1\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+ assert.ok(!hash.includes(password));
+ const {r,d:logged}=await call(passwordLogin,env,'/api/auth/password','POST',{email:' PW@EXAMPLE.INVALID ',password});
+ assert.deepEqual(logged.user,d.user);assert.ok(!('password_hash' in logged.user));
+ const session=r.headers.get('set-cookie').split(';')[0];
+ assert.equal((await call(me,env,'/api/me','GET',undefined,session)).d.user.id,d.user.id);
+ const {d:bad}=await call(passwordLogin,env,'/api/auth/password','POST',{email,password:'wrong password long enough'},null,401);
+ const {d:unknown}=await call(passwordLogin,env,'/api/auth/password','POST',{email:'missing@example.invalid',password},null,401);
+ assert.deepEqual(bad,unknown);
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,403,{origin:'https://evil.invalid'});
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code});
+ assert.equal(db.prepare('SELECT password_hash FROM users WHERE id=?').get(d.user.id).password_hash,hash);
+ const {hashPassword}=await import('../functions/api/auth/_password.js');
+ assert.notEqual(await hashPassword(password,env.CODE_PEPPER),hash);
+});
+
+test('old account sets and resets password through purpose-bound OTP, preserving role and revoking older sessions',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='owner@example.invalid',password='first password is long enough',next='second password is long enough';
+ const old=await login(env,email);
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ const resetCode=code;
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code:resetCode},null,400);
+ const {r,d}=await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code:resetCode,password});
+ assert.equal(d.user.id,old.user.id);assert.equal(d.user.role,'admin');
+ assert.equal((await call(me,env,'/api/me','GET',undefined,old.cookie)).d.user,null);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code:resetCode,password:next},null,400);
+ const logged=await call(passwordLogin,env,'/api/auth/password','POST',{email,password});
+ const session=logged.r.headers.get('set-cookie').split(';')[0];
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:next});
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:next});
+ assert.equal((await call(me,env,'/api/me','GET',undefined,session)).d.user,null);
+ assert.equal((await call(me,env,'/api/me','GET',undefined,r.headers.get('set-cookie').split(';')[0])).d.user,null);
+});
+
+test('reset cannot create users, cannot change password with login or registration code, and never accepts a reused code',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='victim@example.invalid',password='never set unauthorized password';
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ assert.equal(sends,0);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code:'123456',password},null,400);
+ const old=await login(env,email);db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code,password});
+ assert.equal(db.prepare('SELECT password_hash FROM users WHERE id=?').get(old.user.id).password_hash,'');
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
+ assert.equal(db.prepare('SELECT password_hash FROM users WHERE id=?').get(old.user.id).password_hash,'');
+});
+
+test('parallel password reset admits only one new session and one password',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='parallelreset@example.invalid';await login(env,email);
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ const rs=await Promise.all(['candidate password one','candidate password two'].map(password=>verify({env,request:request('/api/auth/verify','POST',{email,mode:'password-reset',code,password})})));
+ assert.deepEqual(rs.map(r=>r.status).sort(),[200,400]);
+ assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,1);
+});
+
+test('password-login cap is independent of OTP and fails closed for wrong or missing credentials',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='rate-pw@example.invalid',password='wrong password long enough';
+ await login(env,email);
+ for(let i=0;i<20;i++)await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,429);
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code});
+ await call(passwordLogin,{...env,CODE_PEPPER:undefined},'/api/auth/password','POST',{email,password},null,503);
+});

@@ -1,0 +1,25 @@
+import {json,rand,sha256,canonicalEmail,validEmail,sameOrigin,readJson,effectiveUser} from '../_lib.js';
+import {rateLimit,pruneAuthRecords} from '../_rate.js';
+import {validPassword,verifyPassword} from './_password.js';
+const failed=()=>json({error:'邮箱或密码不正确，首次使用密码或忘记密码请通过邮箱验证码设置。'},401);
+export async function onRequestPost({request,env}){
+ if(!sameOrigin(request))return json({error:'bad origin'},403);
+ const body=await readJson(request),email=canonicalEmail(body?.email),password=body?.password;
+ if(!validEmail(email)||!validPassword(password))return failed();
+ if(!env.CODE_PEPPER)return json({error:'登录服务暂不可用'},503);
+ try{
+  const ip=request.headers.get('cf-connecting-ip')||'';
+  if(!await rateLimit(env,'password-ip',ip,60,600)||!await rateLimit(env,'password-email',email,20,900))
+   return json({error:'尝试次数过多，请稍后再试或使用邮箱验证码登录。'},429);
+  await pruneAuthRecords(env);
+  const account=await env.DB.prepare('SELECT id,email,name AS nickname,role,password_hash,email_verified FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1').bind(email,email).first();
+  const valid=await verifyPassword(password,account?.password_hash,env.CODE_PEPPER);
+  if(!valid||!account||account.email_verified!==1)return failed();
+  const token=rand(32),sid=await sha256(token);
+  // A concurrent password reset cannot let an old hash create a fresh session.
+  const inserted=await env.DB.prepare("INSERT INTO sessions(id,user_id,expires_at) SELECT ?,id,datetime('now','+30 days') FROM users WHERE id=? AND password_hash=? AND email_verified=1").bind(sid,account.id,account.password_hash).run();
+  if(inserted.meta?.changes!==1)return failed();
+  const {id,email:address,nickname,role}=account;
+  return json({user:effectiveUser(env,{id,email:address,nickname,role})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+ }catch{return json({error:'登录服务暂不可用，请使用邮箱验证码登录或稍后再试。'},503);}
+}
