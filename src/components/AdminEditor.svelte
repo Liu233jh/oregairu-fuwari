@@ -1,26 +1,62 @@
 <script>
- let user=null,title='',slug='',description='',tags='',content='',msg='',articles=[],preview=false;
- async function load(){user=(await(await fetch('/api/me')).json()).user;const d=await(await fetch('/api/admin/posts')).json();articles=d.articles||[];if(d.error)msg=d.error}
- async function save(status){const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status})})).json();msg=d.error||('已保存：'+d.url);load()}
- function edit(a){({slug,title,description,tags,content}=a)}
- async function del(s){await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});load()}
+ let user=null,title='',slug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
+ async function load(){try{user=(await(await fetch('/api/me')).json()).user;const d=await(await fetch('/api/admin/posts')).json();articles=d.articles||[];if(d.error&&user)msg=d.error}catch{}}
+ async function save(status){if(!title.trim()||!content.trim()){msg='标题和正文都要填';return}busy=true;try{const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status})})).json();msg=d.error||(status==='draft'?'草稿已保存':'已发布：'+d.url);await load()}catch{msg='保存失败'}busy=false}
+ function edit(a){({slug,title,description,tags,content}=a);window.scrollTo({top:0,behavior:'smooth'})}
+ function clear(){title=slug=description=tags=content='';msg=''}
+ async function del(s){if(!confirm('确定删除这篇？'))return;await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});await load()}
  load();
 </script>
-<section class="card-base p-6">
- <h1 class="text-2xl font-bold mb-2">在线编辑器</h1>
- {#if !user}<p>请先点右上角用站长邮箱登录。</p>{:else}<p class="opacity-70 mb-4">当前：{user.email}（仅管理员可发布）</p>{/if}
+<section class="card-base p-5 md:p-8" style="border-radius:1.25rem">
+ <h1 class="text-2xl md:text-3xl font-bold">✎ 在线编辑器</h1>
+ <p class="opacity-60 mt-1 mb-6">{user?('当前：'+user.email+(user.role==='admin'?' · 管理员':' · 非管理员')):'请先点右上角用站长邮箱登录'}</p>
  <div class="grid gap-3">
-  <input class="p-3 rounded bg-black/5 dark:bg-white/10" bind:value={title} placeholder="文章标题 *">
-  <input class="p-3 rounded bg-black/5 dark:bg-white/10" bind:value={slug} placeholder="slug（可选，英文/拼音）">
-  <input class="p-3 rounded bg-black/5 dark:bg-white/10" bind:value={description} placeholder="简介">
-  <input class="p-3 rounded bg-black/5 dark:bg-white/10" bind:value={tags} placeholder="标签，逗号分隔">
-  <textarea class="p-3 rounded bg-black/5 dark:bg-white/10 min-h-[50vh] font-mono" bind:value={content} placeholder="正文（支持 Markdown 标题/段落，纯文本安全渲染）"></textarea>
-  <div class="flex gap-3"><button class="px-5 py-2 rounded bg-[var(--primary)] text-white font-bold" on:click={()=>save('published')}>发布文章</button>
-  <button class="px-5 py-2 rounded bg-black/10 dark:bg-white/10" on:click={()=>save('draft')}>存草稿</button>
-  <button class="px-5 py-2 rounded bg-black/10 dark:bg-white/10" on:click={()=>preview=!preview}>预览</button></div>
-  {#if msg}<p>{msg}</p>{/if}
-  {#if preview}<article class="prose dark:prose-invert"><h2>{title}</h2>{#each content.split(/\n\n+/) as p}<p>{p}</p>{/each}</article>{/if}
+  <input class="field big" bind:value={title} placeholder="文章标题 *">
+  <div class="grid md:grid-cols-2 gap-3">
+   <input class="field" bind:value={slug} placeholder="slug（可选，英文/拼音）">
+   <input class="field" bind:value={tags} placeholder="标签，逗号分隔">
+  </div>
+  <input class="field" bind:value={description} placeholder="简介（一句话概括）">
+  <textarea class="field mono" bind:value={content} placeholder={"正文…\n\n## 小标题\n段落之间空一行"}></textarea>
+  <div class="flex flex-wrap gap-2 items-center">
+   <button class="primary" disabled={busy} on:click={()=>save('published')}>{busy?'处理中…':'发布文章'}</button>
+   <button class="ghost" disabled={busy} on:click={()=>save('draft')}>存草稿</button>
+   <button class="ghost" on:click={()=>preview=!preview}>{preview?'收起预览':'预览'}</button>
+   <button class="ghost" on:click={clear}>新建一篇</button>
+   <span class="text-xs opacity-50 ml-auto">{content.length} 字</span>
+  </div>
+  {#if msg}<p class="msg">{msg}</p>{/if}
+  {#if preview}<article class="preview"><h2>{title||'（无标题）'}</h2>{#if description}<p class="opacity-60">{description}</p>{/if}{#each content.split(/\n\n+/) as p}{#if p.startsWith('## ')}<h3>{p.slice(3)}</h3>{:else}<p>{p}</p>{/if}{/each}</article>{/if}
  </div>
- <h2 class="font-bold mt-8 mb-3">已发布/草稿</h2>
- {#each articles as a}<div class="flex justify-between py-2 border-b border-black/10"><span>{a.title} <small>({a.status})</small></span><span><button on:click={()=>edit(a)}>编辑</button> <button on:click={()=>del(a.slug)}>删除</button></span></div>{/each}
+ <h2 class="font-bold text-lg mt-10 mb-3">已发布 / 草稿 <span class="text-sm font-normal opacity-50">{articles.length} 篇</span></h2>
+ {#each articles as a}
+  <div class="row">
+   <span class="min-w-0"><b class="truncate block">{a.title}</b><small class="opacity-50">{a.slug}</small></span>
+   <span class="flex items-center gap-2 flex-none">
+    <span class="badge" class:draft={a.status!=='published'}>{a.status==='published'?'已发布':'草稿'}</span>
+    <button class="ghost small" on:click={()=>edit(a)}>编辑</button>
+    <button class="ghost small danger" on:click={()=>del(a.slug)}>删除</button>
+   </span>
+  </div>
+ {/each}
+ {#if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
 </section>
+<style>
+ .field{padding:.75rem .95rem;border-radius:.9rem;background:rgb(0 0 0/.05);outline:2px solid transparent;transition:.15s;width:100%}
+ :global(.dark) .field{background:rgb(255 255 255/.08)} .field:focus{outline-color:var(--primary)}
+ .field.big{font-size:1.15rem;font-weight:800}
+ .field.mono{min-height:46vh;font-family:ui-monospace,monospace;line-height:1.8;resize:vertical}
+ .primary{padding:.65rem 1.4rem;border-radius:.9rem;background:var(--primary);color:#fff;font-weight:800;transition:.15s}
+ .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)} .primary:disabled{opacity:.6}
+ .ghost{padding:.65rem 1.1rem;border-radius:.9rem;font-weight:700;background:rgb(0 0 0/.05);transition:.15s}
+ :global(.dark) .ghost{background:rgb(255 255 255/.08)} .ghost:hover{color:var(--primary)}
+ .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:#e11d48}
+ .msg{color:var(--primary);font-size:.9rem}
+ .preview{padding:1.4rem;border-radius:1rem;border:1px dashed rgb(0 0 0/.15);line-height:1.9}
+ :global(.dark) .preview{border-color:rgb(255 255 255/.2)}
+ .preview h2{font-size:1.6rem;font-weight:800;margin-bottom:.5rem} .preview h3{font-size:1.25rem;font-weight:800;margin:1rem 0 .4rem} .preview p{margin-bottom:.8rem;white-space:pre-wrap}
+ .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem .4rem;border-bottom:1px solid rgb(0 0 0/.07)}
+ :global(.dark) .row{border-color:rgb(255 255 255/.09)}
+ .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:#fff;background:var(--primary)}
+ .badge.draft{background:#94a3b8}
+</style>

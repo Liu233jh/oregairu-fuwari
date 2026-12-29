@@ -1,27 +1,48 @@
 <script>
- let user=null,open=false,email='',code='',msg='',sent=false;
+ let user=null,open=false,email='',code='',msg='',sent=false,busy=false;
  async function load(){try{user=(await(await fetch('/api/me')).json()).user}catch{}}
- async function sendCode(){const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送到邮箱';sent=!d.error}
- async function login(){const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;load()}}
- async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null}
+ async function sendCode(){if(busy||!email.includes('@')){msg='先填正确的邮箱';return}busy=true;try{const d=await(await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})})).json();msg=d.error||'验证码已发送，去邮箱看看';sent=!d.error}catch{msg='网络不太顺，稍后再试'}busy=false}
+ async function login(){if(busy)return;busy=true;try{const d=await(await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code})})).json();msg=d.error||'';if(!d.error){open=false;await load()}}catch{msg='网络不太顺，稍后再试'}busy=false}
+ async function logout(){await fetch('/api/auth/logout',{method:'POST'});user=null;open=false}
  load();
 </script>
 <div class="relative">
  <button class="btn-plain scale-animation rounded-lg h-11 px-3 font-bold active:scale-95" on:click={()=>open=!open}>{user?user.nickname:'登录'}</button>
  {#if open}
- <div class="absolute right-0 top-12 w-72 card-base p-4 z-50 shadow-xl">
+ <div class="panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
   {#if user}
-   <p class="font-bold">{user.nickname}</p><p class="text-sm opacity-70">{user.email}</p>
-   <a class="block mt-3 font-bold" href="/admin/">在线编辑器（管理员）</a>
-   <button class="mt-3" on:click={logout}>退出登录</button>
+   <div class="flex items-center gap-3">
+    <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
+    <div class="min-w-0"><p class="font-bold truncate">{user.nickname}</p><p class="text-sm opacity-60 truncate">{user.email}</p></div>
+   </div>
+   {#if user.role==='admin'}<a class="menu" href="/admin/">✎ 在线编辑器</a>{/if}
+   <a class="menu" href="/articles/">站长新文章</a>
+   <button class="menu text-left w-full" on:click={logout}>退出登录</button>
   {:else}
-   <p class="font-bold mb-2">邮箱验证码登录</p>
-   <input class="w-full p-2 rounded bg-black/5 dark:bg-white/10 mb-2" bind:value={email} placeholder="邮箱">
-   <button class="w-full p-2 rounded bg-[var(--primary)] text-white mb-2" on:click={sendCode}>发送验证码</button>
-   {#if sent}<input class="w-full p-2 rounded bg-black/5 dark:bg-white/10 mb-2" bind:value={code} placeholder="6位验证码">
-   <button class="w-full p-2 rounded bg-[var(--primary)] text-white" on:click={login}>登录 / 注册</button>{/if}
+   <p class="font-bold text-lg">欢迎回来</p>
+   <p class="text-sm opacity-60 mb-4">邮箱验证码登录，新邮箱自动注册</p>
+   <input class="field" bind:value={email} type="email" placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
+   <button class="primary" disabled={busy} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
+   {#if sent}
+    <input class="field code" bind:value={code} inputmode="numeric" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&login()}>
+    <button class="primary" disabled={busy} on:click={login}>{busy?'登录中…':'登录 / 注册'}</button>
+   {/if}
   {/if}
-  {#if msg}<p class="text-sm mt-2">{msg}</p>{/if}
+  {#if msg}<p class="msg">{msg}</p>{/if}
  </div>
  {/if}
 </div>
+<style>
+ .panel{border-radius:1.25rem;box-shadow:0 20px 50px rgb(0 0 0/.18);animation:pop .18s ease-out}
+ @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+ .avatar{width:2.75rem;height:2.75rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--primary);flex:none}
+ .menu{display:block;margin-top:.6rem;padding:.65rem .8rem;border-radius:.8rem;font-weight:700;transition:.15s}
+ .menu:hover{background:rgb(0 0 0/.05)} :global(.dark) .menu:hover{background:rgb(255 255 255/.08)}
+ .field{width:100%;padding:.7rem .9rem;border-radius:.85rem;margin-bottom:.6rem;background:rgb(0 0 0/.05);outline:2px solid transparent;transition:.15s}
+ :global(.dark) .field{background:rgb(255 255 255/.08)}
+ .field:focus{outline-color:var(--primary)}
+ .code{letter-spacing:.35em;text-align:center;font-weight:700}
+ .primary{width:100%;padding:.7rem;border-radius:.85rem;margin-bottom:.6rem;background:var(--primary);color:#fff;font-weight:800;transition:.15s}
+ .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.98)} .primary:disabled{opacity:.6}
+ .msg{font-size:.85rem;margin-top:.4rem;color:var(--primary)}
+</style>
