@@ -1,0 +1,5 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import ProfileCenter from "../components/ProfileCenter.svelte";
+---
+<MainGridLayout title="个人中心"><ProfileCenter client:only="svelte" /></MainGridLayout>

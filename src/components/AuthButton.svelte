@@ -9,7 +9,7 @@
  load();
 </script>
 <div class="relative">
- <button class="btn-plain scale-animation rounded-lg h-11 px-3 font-bold active:scale-95" on:click={()=>open=!open}>{user?user.nickname:'登录'}</button>
+ <button class="btn-plain scale-animation rounded-lg h-11 px-3 font-bold active:scale-95" on:click={()=>open=!open}>{user?user.nickname:'游客 · 登录'}</button>
  {#if open}
  <div class="panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
   {#if user}
@@ -18,11 +18,11 @@
     <div class="min-w-0"><p class="font-bold truncate">{user.nickname}</p><p class="text-sm opacity-60 truncate">{user.email}</p></div>
    </div>
    {#if user.role==='admin'}<a class="menu" href="/admin/panel/">❄ 站长后台</a><a class="menu" href="/admin/">✎ 在线编辑器</a>{/if}
-   <a class="menu" href="/articles/">站长新文章</a>
+   <a class="menu" href="/me/">个人中心</a><a class="menu" href="/articles/">站长新文章</a>
    <button class="menu text-left w-full" on:click={logout}>退出登录</button>
   {:else}
    <p class="font-bold text-lg">欢迎回来</p>
-   <p class="text-sm opacity-60 mb-4">邮箱验证码登录，新邮箱自动注册</p>
+   <p class="text-sm opacity-60 mb-4">游客可浏览全站；登录后评论、点赞、收藏。邮箱验证码登录，新邮箱自动注册</p>
    <input class="field" bind:value={email} type="email" placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
    <button class="primary" disabled={busy} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
    {#if sent}
