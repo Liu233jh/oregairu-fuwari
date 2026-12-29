@@ -18,7 +18,10 @@ assert.ok(home.includes('cast-grid') && home.includes('foyer-icon'), 'Homepage c
 for(const name of ['portrait-yukino','portrait-yui','portrait-iroha','works','quotes','club','journal'])assert.ok(home.includes(name+'.'),name+' generated asset missing');
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
-for(const path of ['/character/','/yui/','/iroha/']) assert.ok(read('club/index.html').includes('href="'+path+'"'));
+const club=read('club/index.html');
+for(const path of ['/character/','/yui/','/iroha/','/quotes/?char=yukino','/quotes/?char=yui','/quotes/?char=iroha','/posts/character-guide/','#club-cast']) assert.ok(club.includes('href="'+path+'"'),path+' missing club navigation');
+for(const label of ['今天想见谁？','部室互动指南','从部室走进故事','2 套服装','14 个表情','27 项动作']) assert.ok(club.includes(label),label+' missing club content');
+assert.doesNotMatch(club,/id="l2d-canvas"/,'Club directory must not preload multiple Live2D canvases');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
 for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);
