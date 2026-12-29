@@ -33,6 +33,8 @@ import { rehypeBaseLinks } from "./src/plugins/rehype-base-links.mjs";
 
 // 部署版的 base —— site 与 base 必须成对出现，改仓库名时两处一起改。
 const BASE = "/oregairu-fuwari/";
+// Cloudflare Pages 生产构建不需要 Keystatic/React/Markdoc（本地写作才用），去掉可少加载约50KB CSS及React运行时
+const IS_CF_PAGES = !!process.env.CF_PAGES;
 
 // https://astro.build/config
 export default defineConfig({
@@ -131,9 +133,7 @@ export default defineConfig({
         svelte(),
 		sitemap(),
 		// Keystatic 本地写作界面：http://localhost:4321/keystatic
-		react(),
-		markdoc(),
-		keystatic(),
+		...(IS_CF_PAGES ? [] : [react(), markdoc(), keystatic()]),
 	],
 	markdown: {
 		remarkPlugins: [
@@ -211,6 +211,10 @@ export default defineConfig({
 			],
 		},
 		build: {
+			minify: "esbuild",
+			cssMinify: "esbuild",
+			target: "es2020",
+			sourcemap: false,
 			rollupOptions: {
 				onwarn(warning, warn) {
 					// temporarily suppress this warning
