@@ -16,6 +16,12 @@ function feedback(visit: any) {
  activeVisit=visit.id;
  pendingLink=visit.trigger?.el;
  pendingLink?.setAttribute('data-nav-active','');
+ // The fixed navbar survives soft navigation. Close its mobile flyout when
+ // a destination is accepted so the next tap opens, rather than closes, it.
+ if(pendingLink?.closest('#nav-menu-panel')){
+  document.getElementById('nav-menu-panel')?.classList.add('float-panel-closed');
+ }
+
  document.documentElement.setAttribute('data-nav-pending','');
  document.querySelector('main')?.setAttribute('aria-busy','true');
  pendingTimer=setTimeout(()=>{

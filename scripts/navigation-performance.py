@@ -80,6 +80,7 @@ def transition(browser,width=1365):
   assert minimum==before, "outgoing content lost CSS during loading"
   assert pending and message, "no immediate feedback while slow nav waits"
   assert not old & set(styles),"unused route styles still attached"
+  if width<1024:assert "float-panel-closed" in p.locator("#nav-menu-panel").get_attribute("class"),"mobile menu stayed open after navigation"
   assert p.locator("[data-image-wait]").count()==0,"loaded images should never wait for a cohort"
  ctx.close();delay.clear()
 def warm_intent(browser):
