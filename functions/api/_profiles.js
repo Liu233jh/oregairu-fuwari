@@ -47,7 +47,7 @@ export function avatarFields(id,row){
  if(key==='custom'&&validProfileId(id)&&validVersion(version))
   return {avatarKey:'custom',avatarUrl:'/api/avatar?id='+id+'&v='+version,customAvatar:true};
  const avatarKey=presetSet.has(key)?key:'club';
- return {avatarKey,avatarUrl:'/avatars/'+(avatarKey==='haruno'?'haruno-v2':avatarKey)+'.webp',customAvatar:false};
+ return {avatarKey,avatarUrl:'/avatars/'+(avatarKey==='haruno'?'haruno-v3':avatarKey)+'.webp',customAvatar:false};
 }
 export async function profileRow(env,id){
  try{return {available:true,row:await env.DB.prepare('SELECT avatar_key,avatar_version FROM member_profiles WHERE user_id=?').bind(id).first()}}

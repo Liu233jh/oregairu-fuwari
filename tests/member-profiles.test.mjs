@@ -71,7 +71,7 @@ test('Chrome canvas VP8X+ICCP wrapper becomes strict static WebP with no metadat
  const animated=Buffer.from(extended);animated[0]|=2;
  assert.throws(()=>stripCanvasWebP(wrap(chunk('VP8X',animated),lossy.subarray(12))));
  assert.throws(()=>stripCanvasWebP(wrap(chunk('ANIM',Buffer.alloc(6)),lossy.subarray(12))));
- assert.equal(avatarFields(1,{avatar_key:'haruno'}).avatarUrl,'/avatars/haruno-v2.webp');
+ assert.equal(avatarFields(1,{avatar_key:'haruno'}).avatarUrl,'/avatars/haruno-v3.webp');
 });
 test('missing migration fallback, verified session, account race and same-origin protections',async t=>{
  const {db,profile,save,call}=await fixture(t,false);

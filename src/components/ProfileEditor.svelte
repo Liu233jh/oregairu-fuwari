@@ -9,7 +9,7 @@
  let opened=false,loading=false,busy=false,processing=false,profile=null,nickname='',avatarKey='club',customImage='',error='',field='',success='',epoch=0,imageEpoch=0,editorId=null,fileInput,entry,nameInput;
  let alive=false;
  const fallback='/avatars/club.webp';
- const presetPath=key=>'/avatars/'+(key==='haruno'?'haruno-v2':key)+'.webp';
+ const presetPath=key=>'/avatars/'+(key==='haruno'?'haruno-v3':key)+'.webp';
  $: avatarUrl=avatarKey==='custom'?(customImage||profile?.avatarUrl||fallback):presetPath(keys.has(avatarKey)?avatarKey:'club');
  const graphemes=s=>{try{return [...new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(s)].length}catch{return Array.from(s).length}};
  $: length=graphemes(nickname.trim());
