@@ -49,7 +49,7 @@ export async function onRequestGet({env,request}){
   const devices=usable?await presentDevices(env,ident):[];
   const total=usable?(await env.DB.prepare("SELECT count(*) AS n FROM sessions WHERE user_id=? AND expires_at>datetime('now')").bind(ident.user.id).first())?.n||0:0;
   const item=ident.isAdmin&&ident.elevated&&enrolled?await env.DB.prepare('SELECT recovery_hashes FROM admin_mfa WHERE user_id=?').bind(ident.user.id).first():null;
-  return json({admin:ident.isAdmin,enrolled,verified:ident.elevated,configured:hasAdminKey(env),
+  return json({userId:ident.user.id,admin:ident.isAdmin,enrolled,enrollmentVersion:state?.version||null,verified:ident.elevated,configured:hasAdminKey(env),
    emailReauth:freshEmail,securityUnavailable:!!ident.user.adminSecurityUnavailable,
    deviceManagement:usable,total,devices,recoveryRemaining:item?recoveryList(item).length:null,
    audit:ident.isAdmin&&ident.elevated?await auditLog(env,ident):[]});
@@ -138,7 +138,7 @@ async function finishEnrollment(env,ident,request,body,state){
  ];
  const results=await env.DB.batch(statements);
  if(!changed(results[0])||!changed(results[1]))return json({error:'未能完成绑定，状态可能已经变化；请刷新后核对。'},409);
- return json({ok:true,enrolled:true});
+ return json({ok:true,userId:uid,enrolled:true,verified:true});
 }
 async function verifyFactor(env,ident,request,body,state){
  if(!ident.isAdmin||!state?.version)return forbidden();
@@ -167,7 +167,7 @@ async function verifyFactor(env,ident,request,body,state){
  if(!accepted){await auditSecurity(env,uid,'mfa.verification-denied');return json({error:'验证未通过，代码可能错误、已使用或过期。'},400)}
  if(!await grant(env,ident,mfa.version))return login();
  await auditSecurity(env,uid,recovery?'mfa.recovery-used':'mfa.verified');
- return json({ok:true,recoveryUsed:recovery});
+ return json({ok:true,userId:uid,enrolled:true,verified:true,recoveryUsed:recovery});
 }
 async function revoke(env,ident,body){
  if(ident.isAdmin&&!ident.elevated)return forbidden();

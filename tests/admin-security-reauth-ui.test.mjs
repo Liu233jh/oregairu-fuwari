@@ -88,3 +88,34 @@ test('compiled MFA input patterns accept exactly six ASCII digits',async()=>{
  for(const value of ['012345','123456','999999'])assert.ok(pattern.test(value));
  for(const value of ['12345','1234567','12345a','123 45'])assert.ok(!pattern.test(value));
 });
+
+test('successful MFA binding refreshes authoritative status once and separately labels bound and device states',async()=>{
+ const calls=[],listeners={},identity={id:7,role:'admin',adminMfaEnrolled:true};
+ const sandbox={onMount:fn=>fn(),document:{addEventListener(){},removeEventListener(){},hidden:false},window:{addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener(){},dispatchEvent(e){calls.push(['event',e.type]);listeners[e.type]?.(e);return true;}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},fetch:async(path,opts)=>{
+  calls.push([path,opts?.method||'GET']);
+  const d=opts?.method==='POST'?{ok:true,userId:7,enrolled:true,verified:true}:path==='/api/me'?{user:identity}:{userId:7,admin:true,enrolled:true,verified:true,enrollmentVersion:'binding',configured:true};
+  return {ok:true,json:async()=>d};
+ }};
+ vm.createContext(sandbox);
+ const script=security.match(/<script>([\s\S]*?)<\/script>/)[1].replace(" import {onMount} from 'svelte';",'');
+ vm.runInContext(script,sandbox);
+ // Wait for onMount reads, then simulate a previously displayed pending binding.
+ await new Promise(r=>setImmediate(r));
+ vm.runInContext("data={userId:7,admin:true,enrolled:false,verified:true};pending={enrollmentId:'binding'};saved=true;otp='012345';replacementRequested=true;",sandbox);
+ calls.length=0;
+ await sandbox.confirmBinding();
+ assert.deepEqual(calls,[['/api/auth/security','POST'],['/api/me','GET'],['/api/auth/security','GET'],['event','oregairu:auth']]);
+ assert.equal(vm.runInContext('data.enrolled&&data.verified&&!pending&&!replacementRequested&&!loading',sandbox),true);
+ assert.match(vm.runInContext('message',sandbox),/已绑定/);
+ assert.match(security,/已开启 · 已绑定/);assert.match(security,/本设备待验证/);assert.match(security,/data\.enrolled&&data\.verified&&!replacementRequested/);
+});
+
+test('uncertain response can reconcile committed binding without asking to bind again',async()=>{
+ const sandbox={onMount:()=>{},window:{dispatchEvent(){}},fetch:async(path)=>({ok:true,json:async()=>path==='/api/me'?{user:{id:5,role:'admin'}}:{userId:5,admin:true,enrolled:true,verified:true,enrollmentVersion:'pending-version'}})};
+ vm.createContext(sandbox);
+ vm.runInContext(security.match(/<script>([\s\S]*?)<\/script>/)[1].replace(" import {onMount} from 'svelte';",''),sandbox);
+ vm.runInContext("user={id:5,role:'admin'};pending={enrollmentId:'pending-version'};saved=true;otp='123456';",sandbox);
+ await sandbox.load();
+ assert.equal(vm.runInContext('data.enrolled&&!pending&&!saved&&!otp',sandbox),true);
+ assert.match(vm.runInContext('message',sandbox),/绑定成功/);
+});

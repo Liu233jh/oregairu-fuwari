@@ -120,7 +120,8 @@
   const onProfile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){profileGeneration++;user={...user,...profileFields(next)};}};
   const onOpen=e=>{if(!user)openAuth(e.detail?.mode==='register'?'register':'password')};
   const onReset=()=>openReset();
-  const onVisible=async()=>{if(document.hidden)return;const old=user,before=old?.id+':'+old?.role;if(!await load())return;if(before!==user?.id+':'+user?.role)notify();else if(user&&(old?.nickname!==user.nickname||old?.avatarUrl!==user.avatarUrl))window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user}}));};
+  const identityStamp=u=>[u?.id,u?.role,u?.adminMfaEnrolled,u?.adminMfaRequired,u?.adminSecurityUnavailable].join(':');
+  const onVisible=async()=>{if(document.hidden)return;const old=user,before=identityStamp(old);if(!await load(true))return;if(before!==identityStamp(user))notify();else if(user&&(old?.nickname!==user.nickname||old?.avatarUrl!==user.avatarUrl))window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user}}));};
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);document.addEventListener('visibilitychange',onVisible);
   window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);window.addEventListener('oregairu:security-reauth',openSecurityReauth);load();
   return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);window.removeEventListener('oregairu:security-reauth',openSecurityReauth)};
@@ -132,7 +133,7 @@
  <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={menuOpen||modalOpen} aria-haspopup={user?'true':'dialog'} on:click={togglePanel}>{#if user}<span class="nav-member"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="1.65rem" eager={true}/><span>{user.nickname}</span></span>{:else}游客 · 登录{/if}</button>
  {#if menuOpen&&user}
  <div class="account-menu card-base absolute right-0 top-12 z-50">
-  <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{:else if user.adminMfaRequired}<span class="role">站长 · 待验证</span>{/if}</div></div>
+  <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">{user.adminMfaEnrolled?'站长 · 本设备已验证':'站长'}</span>{:else if user.adminMfaRequired}<span class="role">站长 · 本设备待验证</span>{/if}</div></div>
   {#if user.role==='admin'}<a class="menu" on:click={()=>menuOpen=false} href="/admin/panel/">❄　站长后台</a><a class="menu" on:click={()=>menuOpen=false} href="/admin/">✎　在线编辑器</a>{/if}
   <a class="menu" on:pointerdown={prefetchProfile} on:click={()=>{prefetchProfile();menuOpen=false}} href="/me/">个人中心 ↗</a>
   <a class="menu" on:click={()=>menuOpen=false} href="/me/security/">{user.adminMfaRequired?'完成站长二次验证':'账号安全与设备'} ↗</a>

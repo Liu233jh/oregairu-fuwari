@@ -1,6 +1,6 @@
 <script>
  import {onMount} from 'svelte';
- let data=null,user=null,loading=true,busy=false,error='',message='',password='',otp='',recovery='',useRecovery=false,pending=null,saved=false,active=true,epoch=0;
+ let data=null,user=null,loading=true,busy=false,error='',message='',password='',otp='',recovery='',useRecovery=false,pending=null,saved=false,active=true,epoch=0,replacementRequested=false,refreshQueued=false,publishingIdentity=false;
  const openLogin=()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'));
  function reauthenticate(){
   if(!user||busy)return;
@@ -20,19 +20,33 @@
   'article.created':'创建在线文章','article.updated':'更新在线文章','article.deleted':'删除在线文章','comment.deleted':'管理员删除评论',
   'guestbook.moderated':'管理留言','commission.moderated':'管理委托'
  };
- async function load(){
+ async function load(publish=false){
   const token=++epoch;loading=true;error='';
   try{
-   const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('登录状态读取失败。');
+   // Both reads describe the current cookie; reject a crossed account switch.
+   const [me,r]=await Promise.all([fetch('/api/me',{cache:'no-store'}),fetch('/api/auth/security',{cache:'no-store'})]);
+   if(!me.ok)throw Error('登录状态读取失败。');
    const identity=(await me.json()).user;
-   if(!active||epoch!==token)return;
-   if(user?.id!==identity?.id)clearEnrollment();
-   user=identity;data=null;
-   if(!user)return;
-   const r=await fetch('/api/auth/security',{cache:'no-store'}),d=await r.json();
-   if(!active||epoch!==token)return;
-   if(!r.ok)throw Error(d.error||'安全服务暂不可用。');data=d;
-  }catch(e){if(active&&epoch===token)error=e.message||'安全服务暂不可用。'}
+   const d=identity?await r.json():null;
+   if(!active||epoch!==token)return false;
+   if(user?.id!==identity?.id){clearEnrollment();replacementRequested=false;message='';}
+   user=identity;
+   if(!user){data=null;return true;}
+   if(!r.ok||d?.userId!==user.id){data=null;throw Error(d?.error||'安全状态暂未同步，请刷新核对。');}
+   data=d;
+   // A lost POST response can still have committed. Match the current
+   // server-side binding version before discarding the pending enrollment.
+   if(pending?.enrollmentId&&d.enrollmentVersion===pending.enrollmentId){
+    clearEnrollment();replacementRequested=false;
+    message=d.verified?'绑定成功，本设备已验证。':'绑定已完成，请验证本设备。';
+   }
+   if(publish){
+    publishingIdentity=true;
+    try{window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));}
+    finally{publishingIdentity=false;}
+   }
+   return true;
+  }catch(e){if(active&&epoch===token){data=null;error=e.message||'安全服务暂不可用。';}return false;}
   finally{if(active&&epoch===token)loading=false}
  }
  async function mutate(payload,done){
@@ -49,11 +63,12 @@
    }
    await done(d);
   }catch(e){if(active&&epoch===token)error='操作结果暂未确认，请刷新核对。'}
-  finally{if(active)busy=false}
+  finally{if(active){busy=false;if(refreshQueued){refreshQueued=false;void load();}}}
  }
  async function refreshIdentity(){
-  const r=await fetch('/api/me',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.user)throw Error('请重新登录');
-  window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user:d.user}}));
+  // Do not show an old unbound/unauthorized badge after a successful POST.
+  // A single authoritative refresh updates both the security page and navbar.
+  await load(true);
  }
  async function begin(){
   const p=password;password='';
@@ -61,15 +76,17 @@
  }
  async function confirmBinding(){
   if(!pending||!saved||!/^\d{6}$/.test(otp))return;
-  await mutate({action:'confirm-enroll',enrollmentId:pending?.enrollmentId,code:otp,savedRecoveryCodes:saved},async()=>{
-   clearEnrollment();message='管理员二次验证已绑定，本会话已验证。其他旧会话需要重新二次验证。';await refreshIdentity();
+  await mutate({action:'confirm-enroll',enrollmentId:pending?.enrollmentId,code:otp,savedRecoveryCodes:saved},async d=>{
+   if(d.ok!==true||d.enrolled!==true||d.verified!==true||d.userId!==user?.id)throw Error('绑定结果需要核对');
+   clearEnrollment();replacementRequested=false;message='管理员二次验证已绑定，本会话已验证。其他旧会话需要重新二次验证。';await refreshIdentity();
   });
  }
  async function verify(){
   const action=useRecovery?'recovery':'verify',code=useRecovery?recovery:otp;
   if(useRecovery?!code:!/^\d{6}$/.test(code))return;
   await mutate({action,code},async d=>{
-   otp='';recovery='';message=d.recoveryUsed?'一次性恢复码已使用，本会话已验证。请在安全环境内重新绑定验证器并保存新恢复码。':'本会话已完成管理员二次验证。';await refreshIdentity();
+   if(d.ok!==true||d.verified!==true||d.userId!==user?.id)throw Error('验证结果需要核对');
+   otp='';recovery='';useRecovery=false;message=d.recoveryUsed?'一次性恢复码已使用，本会话已验证。请在安全环境内重新绑定验证器并保存新恢复码。':'本会话已完成管理员二次验证。';await refreshIdentity();
   });
  }
  async function revoke(id){
@@ -78,24 +95,33 @@
  }
  onMount(()=>{
   active=true;
-  const changed=e=>{if(user?.id!==e.detail?.user?.id)clearEnrollment();load();};
+  const changed=e=>{
+   if(publishingIdentity)return;
+   const next=e.detail?.user??null;
+   if(user?.id!==next?.id){clearEnrollment();replacementRequested=false;message='';data=null;user=next;void load();return;}
+   if(busy){refreshQueued=true;return;}
+   void load();
+  };
+  const visible=()=>{if(!document.hidden&&!pending){if(busy)refreshQueued=true;else void load();}};
   const reauthError=e=>{if(active)error=e.detail?.message||'暂时无法打开邮箱验证窗口，请稍后重试。';};
-  window.addEventListener('oregairu:auth',changed);window.addEventListener('oregairu:security-reauth-error',reauthError);load();
-  return()=>{active=false;++epoch;clearEnrollment();window.removeEventListener('oregairu:auth',changed);window.removeEventListener('oregairu:security-reauth-error',reauthError);};
+  document.addEventListener('visibilitychange',visible);window.addEventListener('oregairu:auth',changed);window.addEventListener('oregairu:security-reauth-error',reauthError);load();
+  return()=>{active=false;++epoch;clearEnrollment();document.removeEventListener('visibilitychange',visible);window.removeEventListener('oregairu:auth',changed);window.removeEventListener('oregairu:security-reauth-error',reauthError);};
  });
 </script>
 <div class="security-page card-base">
- <header><span class="eyebrow">SERVICE CLUB / SECURITY</span><h1>账号安全与设备</h1><p>保护你的账号，管理已登录设备。每一次管理员权限验证都由服务端独立核对。</p><a href="/me/">← 个人中心</a></header>
+ <header><span class="eyebrow">SERVICE CLUB / SECURITY</span><h1>账号安全与设备</h1><p>保护你的账号，管理已登录设备。每一次管理员权限验证都由服务端独立核对。</p><div class="actions"><a href="/me/">← 个人中心</a>{#if user}<button type="button" class="ghost" disabled={busy||loading} on:click={()=>load(true)}>刷新安全状态</button>{/if}</div></header>
+ {#if message}<p class="notice" role="status">{message}</p>{/if}
  {#if loading}<p class="muted" role="status">正在核对安全状态…</p>
  {:else if !user}
   <p>请先登录后查看自己的设备和安全状态。</p><button class="primary" on:click={openLogin}>登录账号</button>
  {:else if data}
   {#if data.admin}
    <section aria-label="管理员二次验证">
-    <div class="section-head"><div><h2>管理员二次验证</h2><p>身份验证器与邮箱/密码独立。绑定后，任何设备都须通过二次验证才能使用站长权限。未验证仍可进行普通部员操作。</p></div><span class="badge">{data.enrolled?(data.verified?'本设备已验证':'待验证'):'尚未开启'}</span></div>
+    <div class="section-head"><div><h2>管理员二次验证</h2><p>身份验证器与邮箱/密码独立。绑定后，任何设备都须通过二次验证才能使用站长权限。未验证仍可进行普通部员操作。</p></div><div class="status-badges"><span class="badge" class:confirmed={data.enrolled}>{data.securityUnavailable?'绑定状态暂不可确认':data.enrolled?'已开启 · 已绑定':'尚未开启'}</span>{#if data.enrolled}<span class="badge" class:confirmed={data.verified}>{data.verified?'本设备已验证':'本设备待验证'}</span>{/if}</div></div>
     {#if data.securityUnavailable}<p class="error">当前管理员安全配置异常，请联系维护者。管理员权限已暂时限制。</p>
     {:else if !data.configured}<button type="button" class="primary" disabled>{data.enrolled?'更新验证器':'开启二次验证'}</button><p class="muted">{data.enrolled?'验证器密钥配置不可用，请联系维护者恢复。已绑定账户不会自动取消二次验证。':'服务端尚未配置验证器密钥。当前管理员权限不受影响，完成配置后才开放自愿绑定。'}</p>
     {:else if data.enrolled&&!data.verified}
+     <p class="muted">已成功绑定身份验证器，无需重新绑定。当前设备的登录会话尚未完成二次验证，请输入最新动态码。</p>
      <form on:submit|preventDefault={verify}>
       {#if useRecovery}<label for="recovery">一次性恢复码</label><input id="recovery" bind:value={recovery} autocomplete="off" placeholder="输入离线保存的恢复码" maxlength="80" required>
       {:else}<label for="verify-otp">身份验证器上的 6 位动态验证码</label><input id="verify-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" pattern={"[0-9]{6}"} required>{/if}
@@ -110,11 +136,14 @@
       <form on:submit|preventDefault={confirmBinding}>
        <label class="check"><input type="checkbox" bind:checked={saved} required>我已离线保存恢复码，确认绑定后开启独立二次验证。</label>
        <label for="enroll-otp">3. 输入验证器的 6 位验证码</label><input id="enroll-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern={"[0-9]{6}"} required>
-       <div class="actions"><button class="primary" disabled={busy||!saved||!/^\d{6}$/.test(otp)}>确认绑定</button><button type="button" class="ghost" on:click={clearEnrollment}>暂不绑定</button></div>
+       <div class="actions"><button class="primary" disabled={busy||!saved||!/^\d{6}$/.test(otp)}>确认绑定</button><button type="button" class="ghost" on:click={()=>{clearEnrollment();replacementRequested=false;}}>暂不绑定</button></div>
       </form>
      </div>
+    {:else if data.enrolled&&data.verified&&!replacementRequested}
+     <div class="verified-summary"><strong>✓ 二次验证已开启</strong><p>本设备已完成验证，可正常使用站长后台。其他设备登录时须分别验证，不用重复绑定。</p><p>本设备验证有效期最长 12 小时。剩余恢复码：{data.recoveryRemaining??'—'} 个。</p><div class="actions"><a class="primary" href="/admin/panel/">进入站长后台 ↗</a><button type="button" class="ghost" disabled={busy} on:click={()=>{replacementRequested=true;message='';}}>更换验证器</button></div></div>
     {:else}
      {#if data.enrolled}<p class="muted">本设备二次验证有效期最长 12 小时。剩余恢复码：{data.recoveryRemaining??'—'} 个。</p><a class="inline-link" href="/admin/panel/">打开站长后台 ↗</a>{/if}
+     {#if replacementRequested}<button type="button" class="ghost" disabled={busy} on:click={()=>{replacementRequested=false;clearEnrollment();}}>取消更换，保留现有绑定</button>{/if}
      <p class="muted">{data.enrolled?'换新验证器会重新生成恢复码，旧绑定仅在确认新验证码后失效。':'这是可选的渐进式保护，不会自动绑定或锁定现有站长账号。请准备验证器 App 及独立的恢复码保存位置。'}</p>
      <div class="setup-steps" aria-label="二次验证开启流程">
       <span class:current={!data.emailReauth}>1 · {data.emailReauth?'邮箱已验证':'验证邮箱'}</span><span class:current={data.emailReauth}>2 · 确认密码</span><span>3 · 绑定验证器</span>
@@ -146,8 +175,7 @@
    </section>
   {/if}
  {/if}
- {#if error}<p class="error" role="alert">{error}</p><button class="ghost" disabled={busy} on:click={load}>刷新状态</button>{/if}
- {#if message}<p class="notice" role="status">{message}</p>{/if}
+ {#if error}<p class="error" role="alert">{error}</p><button class="ghost" disabled={busy} on:click={()=>load(true)}>刷新状态</button>{/if}
 </div>
 <style>
  .security-page{padding:clamp(1rem,3vw,2.2rem);border-radius:var(--radius-large);display:grid;gap:1rem;max-width:100%;min-width:0}
@@ -166,6 +194,7 @@
  .primary,.ghost{min-height:44px;border-radius:var(--r-sm);font-weight:750;padding:.6rem 1rem;max-width:max-content}
  .primary{color:var(--action-fg);background:var(--action-bg)}.ghost{background:var(--btn-regular-bg);color:var(--accent-ink)}
  .primary:disabled,.ghost:disabled{opacity:.5;cursor:not-allowed}.danger{color:var(--accent-ink)}
+.status-badges{display:flex;gap:.4rem;flex-wrap:wrap}.confirmed{color:var(--positive-ink);background:var(--btn-regular-bg)}.verified-summary{display:grid;gap:.6rem;border:1px solid var(--line-divider);padding:.85rem;border-radius:var(--r-sm);background:var(--card-bg)}.verified-summary strong{color:var(--positive-ink);font-size:1rem}.verified-summary p{color:var(--text-75);font-size:.84rem;line-height:1.65}.verified-summary a.primary{display:inline-flex;align-items:center}
  .setup-steps{display:flex;flex-wrap:wrap;gap:.45rem;font-size:.77rem;color:var(--text-75)}.setup-steps span{padding:.35rem .65rem;border-radius:999px;background:var(--btn-regular-bg)}.setup-steps .current{color:var(--action-fg);background:var(--action-bg);font-weight:750}
  .actions{display:flex;gap:.6rem;flex-wrap:wrap}.binding{display:grid;gap:.55rem;padding:.8rem;background:var(--btn-regular-bg);border-radius:var(--r-sm);min-width:0}
  .secret,.recovery-grid code{overflow-wrap:anywhere;font-family:ui-monospace,monospace;user-select:all;color:var(--base-text)}

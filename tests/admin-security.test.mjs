@@ -88,7 +88,10 @@ test('confirmed enrollment atomically gates every old and new administrator API/
  const setup=await start(f,enroller.cookie);
  const valid=await totp(setup.secret,currentStep()),wrong=valid==='111111'?'222222':'111111';
  await post(f,enroller.cookie,{action:'confirm-enroll',enrollmentId:setup.enrollmentId,savedRecoveryCodes:true,code:wrong},400);
- await post(f,enroller.cookie,{action:'confirm-enroll',enrollmentId:setup.enrollmentId,savedRecoveryCodes:true,code:valid});
+ const confirm=await post(f,enroller.cookie,{action:'confirm-enroll',enrollmentId:setup.enrollmentId,savedRecoveryCodes:true,code:valid});
+ assert.equal(confirm.d.ok,true);assert.equal(confirm.d.verified,true);assert.equal(confirm.d.enrolled,true);assert.equal(confirm.d.userId,enroller.user.id);
+ const confirmed=(await get(f,enroller.cookie)).d,oldStatus=(await get(f,old.cookie)).d;
+ assert.equal(confirmed.enrollmentVersion,setup.enrollmentId);assert.equal(confirmed.enrolled,true);assert.equal(confirmed.verified,true);assert.equal(oldStatus.enrolled,true);assert.equal(oldStatus.verified,false);
  assert.equal(f.db.prepare('SELECT count(*) n FROM admin_mfa_pending').get().n,0);
  assert.equal((await get(f,enroller.cookie)).d.recoveryRemaining,8);
  await call(overview,f.env,'/api/admin/overview','GET',undefined,enroller.cookie);
