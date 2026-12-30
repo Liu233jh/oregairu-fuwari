@@ -60,7 +60,7 @@
    </div>
    <div class="timeline-film">
     <div class="film-header"><span>THE ANIMATED CHRONICLE</span><span>TV · 01 — 03</span></div>
-    <div class="timeline-poster-stack">{#each seasons as s,i}<figure style="--season:{s.accent}"><div class="film-frame"><img src={s.art} alt={s.title+" 季度封面"} loading={i===0?"eager":"lazy"}/></div><figcaption><strong>{s.subtitle}</strong><span>{s.year}</span></figcaption></figure>{/each}</div>
+    <div class="timeline-poster-stack" data-image-cohort>{#each seasons as s,i}<figure style="--season:{s.accent}"><div class="film-frame"><img src={s.art} alt={s.title+" 季度封面"} loading="eager" decoding="async"/></div><figcaption><strong>{s.subtitle}</strong><span>{s.year}</span></figcaption></figure>{/each}</div>
     <div class="film-footer"><span>ORIGINAL SEASON ARTWORK</span><span>38 TV EP. + 3 OVA</span></div>
    </div>
   </header>

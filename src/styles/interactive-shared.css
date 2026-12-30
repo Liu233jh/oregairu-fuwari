@@ -1,0 +1,9 @@
+/* Explicit SSR route dependency: these components can first appear after hydration. */
+/* MemberAvatar */
+.member-avatar{width:var(--avatar-size);height:var(--avatar-size);aspect-ratio:1;flex:none;display:inline-grid;place-items:center;position:relative;overflow:hidden;vertical-align:middle;border-radius:50%;background:var(--action-bg);color:var(--action-fg);border:1px solid color-mix(in oklab,var(--primary) 24%,var(--line-divider));font-weight:800;font-size:calc(var(--avatar-size)*.42);isolation:isolate}
+.member-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+/* TurnstileWidget */
+.turnstile-challenge{width:100%;min-width:0;margin-bottom:.6rem}
+.turnstile-challenge .widget{max-width:100%;overflow:hidden;min-height:65px}
+.turnstile-challenge .hint{font-size:.78rem;line-height:1.5;opacity:.72;margin-top:.3rem}
+.turnstile-challenge .retry{font-size:.78rem;font-weight:600;color:var(--accent-ink);padding:.3rem 0}

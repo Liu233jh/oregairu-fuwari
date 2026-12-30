@@ -19,7 +19,3 @@
   {#key shown}<img src={shown} alt="" width="192" height="192" decoding="async" loading={eager?'eager':'lazy'} referrerpolicy="no-referrer" on:error={()=>imageFailed(shown)}/>{/key}
  {:else}<span>{Array.from(nickname||'奉')[0]}</span>{/if}
 </span>
-<style>
- .member-avatar{width:var(--avatar-size);height:var(--avatar-size);aspect-ratio:1;flex:none;display:inline-grid;place-items:center;position:relative;overflow:hidden;vertical-align:middle;border-radius:50%;background:var(--action-bg);color:var(--action-fg);border:1px solid color-mix(in oklab,var(--primary) 24%,var(--line-divider));font-weight:800;font-size:calc(var(--avatar-size)*.42);isolation:isolate}
- img{width:100%;height:100%;object-fit:cover;display:block}
-</style>

@@ -35,7 +35,7 @@ const doors = [
   </> : <>
   <section class="foyer-gallery" aria-label="展馆导览">
     <header class="foyer-section-label"><div><p class="foyer-eyebrow"><span></span> EXPLORE THE ARCHIVE</p><h2>展馆导览</h2></div><span class="foyer-edition">04 / EXHIBITIONS</span></header>
-    <div class="foyer-doors">
+    <div class="foyer-doors" data-image-cohort>
       {doors.map(d=><a class:list={["foyer-door", {"foyer-door-scene":!!d.art}, "door-"+d.n]} href={url(d.href)}>
         {d.art&&<Image class="foyer-door-art" src={d.art} width={832} format="webp" quality={83} alt="" loading="lazy"/>}
         <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-icon" aria-hidden="true"><Icon name={d.icon} /></span></div>
@@ -52,7 +52,7 @@ const doors = [
     </div>
   </section>
   <a class="foyer-visual" href={url("/gallery/")}>
-   <div class="visual-preview" aria-hidden="true"><img src="/hero-wallpapers/v1/sakura-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/rain-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/sea-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/></div>
+   <div class="visual-preview" data-image-cohort aria-hidden="true"><img src="/hero-wallpapers/v1/sakura-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/rain-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/sea-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/></div>
    <div class="visual-invite"><small>VISUAL ARCHIVE / GALLERY</small><strong>记忆有颜色。</strong><span>春日天空、雨夜与放学后的部室 · 视觉档案</span></div><span class="visual-invite-arrow" aria-hidden="true">↗</span>
   </a>
   <p class="foyer-foot">非官方粉丝站 · 展区插画与角色头像为 AI 绘制同人素材 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>文章归档</a> · <a class="exhibit-link" href={url("/gallery/")}>视觉档案</a> · <a class="exhibit-link" href={url("/changelog/")}>更新历程</a></p>

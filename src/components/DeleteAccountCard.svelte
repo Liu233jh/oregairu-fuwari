@@ -77,32 +77,3 @@
   </div>
  {/if}
 </section>
-<style>
- .account-privacy{padding:clamp(.9rem,2.1vw,1.4rem);min-width:0;border:1px solid var(--line-divider)}
- .privacy-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:.55rem 1rem}
- .privacy-heading p:first-child{font-size:.65rem;letter-spacing:.11em;font-weight:800;color:var(--accent-ink)}
- .privacy-heading h2{font-size:1.2rem;font-weight:850;line-height:1.5}
- .description,.admin-note{color:var(--text-75);font-size:.78rem;line-height:1.6}
- .privacy-links{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
- .privacy-links a{font-size:.78rem;color:var(--accent-ink);font-weight:700;padding:.3rem .2rem}
- .admin-note{margin-top:.75rem;border-top:1px solid var(--line-divider);padding-top:.75rem}
- .delete-toggle{margin-top:.8rem;font-weight:700;font-size:.78rem;color:#a94b54;text-decoration:underline;text-underline-offset:.22em;min-height:36px}
- .deletion-panel{margin-top:.8rem;border:1px solid color-mix(in oklab,#bd6a72 55%,var(--line-divider));border-radius:.65rem;background:color-mix(in oklab,#c9636c 3%,var(--card-bg));padding:clamp(.8rem,2vw,1.1rem)}
- .danger-heading{display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem}
- .danger-heading span{background:#a83343;color:white;width:1.75rem;height:1.75rem;border-radius:50%;display:grid;place-items:center;font-weight:850;flex:none}
- .danger-heading h3{font-size:1.1rem;font-weight:850;color:var(--text-90)}.danger-heading p,.plain-hint{font-size:.78rem;line-height:1.65;color:var(--text-75)}
- .deletion-panel ul{list-style:disc;padding-left:1.3rem;font-size:.86rem;line-height:1.7;color:var(--text-90);margin:.45rem 0 .8rem}.deletion-panel li{margin:.25rem 0}
- .account-target{border-top:1px solid var(--line-divider);padding-top:.7rem;margin:.7rem 0;font-size:.82rem;font-weight:700;line-height:1.6;overflow-wrap:anywhere}.account-target span{font-size:.75rem;font-weight:400;color:var(--text-75)}
- form label{display:block;margin:.65rem 0 .32rem;font-size:.83rem;font-weight:750;line-height:1.6}
- input{background:var(--card-bg);border:1px solid var(--line-divider);border-radius:.55rem;font-size:1rem;width:100%;padding:.6rem .65rem;min-width:0;color:inherit}
- input:focus{outline:2px solid var(--primary);outline-offset:1px}
- .code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch}.code-row .secondary{white-space:nowrap}
- form .plain-hint{margin:.55rem 0}
- .action-row{display:flex;justify-content:flex-end;gap:.55rem;flex-wrap:wrap;margin-top:.75rem}
- .secondary,.destructive{font-size:.82rem;font-weight:750;line-height:1.4;min-height:44px;border-radius:.5rem;padding:.58rem .85rem;border:1px solid var(--line-divider)}
- .secondary{background:var(--btn-regular-bg);color:var(--accent-ink)}
- .destructive{background:#a83343;color:white;border-color:transparent}.destructive:hover:not(:disabled){background:#892837}
- button:disabled{opacity:.5;cursor:not-allowed}.notice,.error{font-size:.8rem;padding:.5rem .65rem;margin:.65rem 0 0;border:1px solid var(--line-divider);border-radius:.5rem;line-height:1.6;overflow-wrap:anywhere}.notice{background:var(--card-bg)}.error{border-color:#bd6a72}
- :global(.dark) .delete-toggle{color:#f2a0aa}
- @media(max-width:420px){.action-row button{flex:1}.code-row .secondary{padding:.45rem .55rem}.privacy-links{width:100%}}
-</style>

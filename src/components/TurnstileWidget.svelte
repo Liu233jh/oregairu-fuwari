@@ -40,14 +40,8 @@
  onMount(init);
  onDestroy(()=>{alive=false;token='';if(api&&id!==null){try{api.remove(id)}catch{}}});
 </script>
-<div class="challenge">
+<div class="turnstile-challenge">
  <div bind:this={box} class="widget"></div>
  <p class="hint" role="status">{message}</p>
  {#if !token&&!loading}<button type="button" class="retry" on:click={reset}>重新验证</button>{/if}
 </div>
-<style>
- .challenge{width:100%;min-width:0;margin-bottom:.6rem}
- .widget{max-width:100%;overflow:hidden;min-height:65px}
- .hint{font-size:.78rem;line-height:1.5;opacity:.72;margin-top:.3rem}
- .retry{font-size:.78rem;font-weight:600;color:var(--accent-ink);padding:.3rem 0}
-</style>

@@ -1,0 +1,97 @@
+/* Explicit SSR route dependency: these components can first appear after hydration. */
+/* ProfileEditor */
+.profile-editor{margin:.75rem 0}
+.profile-editor .editor-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.profile-editor .edit-button{font-size:.82rem;font-weight:750;color:var(--accent-ink);padding:.5rem .75rem;border:1px solid var(--line-divider);border-radius:.55rem;background:var(--btn-regular-bg)}
+.profile-editor .edit-button:hover{border-color:var(--primary)}
+.profile-editor .save-notice{font-size:.8rem;color:var(--positive-ink,var(--accent-ink));line-height:1.5}
+.profile-editor .editor-paper{margin-top:.65rem;border:1px solid var(--line-divider);border-radius:1rem;padding:clamp(.8rem,3vw,1.4rem);background:linear-gradient(140deg,color-mix(in oklab,var(--primary) 5%,var(--card-bg)),var(--card-bg) 60%)}
+.profile-editor .editor-paper header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem}
+.profile-editor .eyebrow{font-size:.63rem;letter-spacing:.15em;font-weight:800;color:var(--accent-ink);margin:0 0 .15rem}
+.profile-editor .editor-paper h2{font-size:1.25rem;font-weight:800;line-height:1.4}
+.profile-editor .close-btn{width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;font-size:1.5rem;line-height:1;background:var(--btn-regular-bg);color:var(--accent-ink)}
+.profile-editor .preview-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.95fr);align-items:center;gap:1rem;border:1px solid var(--line-divider);border-radius:.8rem;padding:.8rem;background:var(--card-bg)}
+.profile-editor .preview-main{display:flex;align-items:center;gap:.75rem;min-width:0}
+.profile-editor .preview-main>div{min-width:0}
+.profile-editor .preview-main strong{display:block;font-size:1.15rem;font-weight:800;line-height:1.45;overflow-wrap:anywhere}
+.profile-editor .preview-label{display:block;font-size:.58rem;font-weight:750;letter-spacing:.06em;color:var(--accent-ink)}
+.profile-editor .staff{display:inline-block;font-size:.65rem;color:var(--accent-ink);padding:.1rem .4rem;background:var(--btn-regular-bg);border-radius:.35rem}
+.profile-editor .nickname-label{display:block;font-size:.82rem;font-weight:700;line-height:1.6;min-width:0}
+.profile-editor .nickname-label span{float:right;font-size:.67rem;opacity:.7;font-weight:400}
+.profile-editor .nickname-label input{display:block;width:100%;background:var(--btn-regular-bg);padding:.6rem .7rem;border:1px solid var(--line-divider);border-radius:.55rem;margin-top:.25rem;min-width:0;font-size:1rem;color:inherit}
+.profile-editor .nickname-label input:focus{outline:2px solid var(--primary)}
+.profile-editor .privacy-note,.profile-editor .muted{font-size:.77rem;line-height:1.7;opacity:.76;margin:.65rem 0 .9rem}
+.profile-editor .editor-paper h3{font-weight:750;font-size:.92rem;line-height:1.5;margin-bottom:.45rem}
+.profile-editor .editor-paper h3 small{font-size:.7rem;font-weight:400;opacity:.7;margin-left:.35rem}
+.profile-editor .avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25rem,1fr));gap:.4rem}
+.profile-editor .avatar-option{position:relative;display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:0;padding:.45rem .25rem .35rem;border:1px solid var(--line-divider);border-radius:.65rem;background:var(--card-bg);font-size:.72rem;line-height:1.3}
+.profile-editor .avatar-option:hover,.profile-editor .avatar-option.selected{border-color:var(--primary);background:var(--btn-regular-bg)}
+.profile-editor .avatar-option.selected{outline:1px solid var(--primary);font-weight:800;color:var(--accent-ink)}
+.profile-editor .selected-mark{position:absolute;right:.25rem;top:.2rem;border-radius:999px;background:var(--action-bg);color:var(--action-fg);font-size:.66rem;width:1rem;height:1rem;display:grid;place-items:center;line-height:1}
+.profile-editor .upload-box{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:.6rem;margin-top:1rem;border:1px dashed var(--line-divider);border-radius:.75rem;padding:.75rem}
+.profile-editor .upload-box>div:first-child{flex:1;min-width:min(100%,15rem)}
+.profile-editor .upload-box h3{margin:0 0 .2rem}
+.profile-editor .upload-box p{font-size:.73rem;line-height:1.6;opacity:.78}
+.profile-editor .upload-controls{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
+.profile-editor .file-field{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.profile-editor .preview-info{flex-basis:100%;color:var(--accent-ink)}
+.profile-editor footer{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-top:1px solid var(--line-divider);padding-top:.8rem;margin-top:.75rem}
+.profile-editor footer span{font-size:.72rem;opacity:.7;line-height:1.5}
+.profile-editor footer>div{display:flex;gap:.5rem;flex:none}
+.profile-editor .primary,.profile-editor .secondary{padding:.55rem .85rem;font-size:.78rem;font-weight:750;line-height:1.5;border-radius:.55rem;border:1px solid var(--line-divider)}
+.profile-editor .primary{background:var(--action-bg);color:var(--action-fg);border-color:transparent}
+.profile-editor .secondary{background:var(--btn-regular-bg);color:var(--accent-ink)}
+.profile-editor button:disabled{opacity:.5;cursor:not-allowed}
+.profile-editor .form-error{border:1px solid #bf796a;background:color-mix(in oklab,var(--card-bg) 96%,#bf796a);border-radius:.5rem;padding:.55rem .65rem;font-size:.78rem;line-height:1.5;margin:.65rem 0}
+@media(max-width:520px){
+.profile-editor .preview-card{grid-template-columns:1fr;gap:.65rem}
+.profile-editor .avatar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.profile-editor .avatar-option{padding:.35rem .05rem;font-size:.66rem}
+.profile-editor .upload-controls{width:100%}
+.profile-editor .upload-controls .secondary{flex:1}
+.profile-editor .editor-paper footer{align-items:stretch;flex-direction:column}
+.profile-editor .editor-paper footer>div button{flex:1;min-height:44px}
+}
+@media(max-width:325px){
+.profile-editor .avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* DeleteAccountCard */
+.account-privacy{padding:clamp(.9rem,2.1vw,1.4rem);min-width:0;border:1px solid var(--line-divider)}
+.account-privacy .privacy-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:.55rem 1rem}
+.account-privacy .privacy-heading p:first-child{font-size:.65rem;letter-spacing:.11em;font-weight:800;color:var(--accent-ink)}
+.account-privacy .privacy-heading h2{font-size:1.2rem;font-weight:850;line-height:1.5}
+.account-privacy .description,.account-privacy .admin-note{color:var(--text-75);font-size:.78rem;line-height:1.6}
+.account-privacy .privacy-links{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.account-privacy .privacy-links a{font-size:.78rem;color:var(--accent-ink);font-weight:700;padding:.3rem .2rem}
+.account-privacy .admin-note{margin-top:.75rem;border-top:1px solid var(--line-divider);padding-top:.75rem}
+.account-privacy .delete-toggle{margin-top:.8rem;font-weight:700;font-size:.78rem;color:#a94b54;text-decoration:underline;text-underline-offset:.22em;min-height:36px}
+.account-privacy .deletion-panel{margin-top:.8rem;border:1px solid color-mix(in oklab,#bd6a72 55%,var(--line-divider));border-radius:.65rem;background:color-mix(in oklab,#c9636c 3%,var(--card-bg));padding:clamp(.8rem,2vw,1.1rem)}
+.account-privacy .danger-heading{display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem}
+.account-privacy .danger-heading span{background:#a83343;color:white;width:1.75rem;height:1.75rem;border-radius:50%;display:grid;place-items:center;font-weight:850;flex:none}
+.account-privacy .danger-heading h3{font-size:1.1rem;font-weight:850;color:var(--text-90)}
+.account-privacy .danger-heading p,.account-privacy .plain-hint{font-size:.78rem;line-height:1.65;color:var(--text-75)}
+.account-privacy .deletion-panel ul{list-style:disc;padding-left:1.3rem;font-size:.86rem;line-height:1.7;color:var(--text-90);margin:.45rem 0 .8rem}
+.account-privacy .deletion-panel li{margin:.25rem 0}
+.account-privacy .account-target{border-top:1px solid var(--line-divider);padding-top:.7rem;margin:.7rem 0;font-size:.82rem;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.account-privacy .account-target span{font-size:.75rem;font-weight:400;color:var(--text-75)}
+.account-privacy form label{display:block;margin:.65rem 0 .32rem;font-size:.83rem;font-weight:750;line-height:1.6}
+.account-privacy input{background:var(--card-bg);border:1px solid var(--line-divider);border-radius:.55rem;font-size:1rem;width:100%;padding:.6rem .65rem;min-width:0;color:inherit}
+.account-privacy input:focus{outline:2px solid var(--primary);outline-offset:1px}
+.account-privacy .code-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch}
+.account-privacy .code-row .secondary{white-space:nowrap}
+.account-privacy form .plain-hint{margin:.55rem 0}
+.account-privacy .action-row{display:flex;justify-content:flex-end;gap:.55rem;flex-wrap:wrap;margin-top:.75rem}
+.account-privacy .secondary,.account-privacy .destructive{font-size:.82rem;font-weight:750;line-height:1.4;min-height:44px;border-radius:.5rem;padding:.58rem .85rem;border:1px solid var(--line-divider)}
+.account-privacy .secondary{background:var(--btn-regular-bg);color:var(--accent-ink)}
+.account-privacy .destructive{background:#a83343;color:white;border-color:transparent}
+.account-privacy .destructive:hover:not(:disabled){background:#892837}
+.account-privacy button:disabled{opacity:.5;cursor:not-allowed}
+.account-privacy .notice,.account-privacy .error{font-size:.8rem;padding:.5rem .65rem;margin:.65rem 0 0;border:1px solid var(--line-divider);border-radius:.5rem;line-height:1.6;overflow-wrap:anywhere}
+.account-privacy .notice{background:var(--card-bg)}
+.account-privacy .error{border-color:#bd6a72}
+.dark .account-privacy .delete-toggle{color:#f2a0aa}
+@media(max-width:420px){
+.account-privacy .action-row button{flex:1}
+.account-privacy .code-row .secondary{padding:.45rem .55rem}
+.account-privacy .privacy-links{width:100%}
+}

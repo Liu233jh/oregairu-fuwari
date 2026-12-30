@@ -75,6 +75,19 @@ for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map
   assert.ok(css.includes(selector),path+' missing shared CSS '+selector);
  }
 }
+// Conditional child islands may not render at build time. Verify that their
+// actual route head links include the styles before any member API resolves.
+const conditionalRouteCss={
+ 'me/index.html':['.profile-editor .avatar-grid','.profile-editor .file-field','.account-privacy .deletion-panel'],
+ 'articles/index.html':['.article-actions .action','.article-comments .field','.online-markdown p'],
+ 'admin/index.html':['.online-markdown p'],
+ 'posts/core-concepts/index.html':['.article-actions .action','.article-comments .field'],
+};
+for(const [path,selectors] of Object.entries(conditionalRouteCss)){
+ const html=read(path);
+ const linked=[...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(m=>read(m[1].replace(/^\//,''))).join('\n')+html;
+ for(const selector of [...selectors,'.member-avatar','.turnstile-challenge'])assert.ok(linked.includes(selector),path+' lost conditional selector '+selector);
+}
 const cssAssets=readdirSync(join(root,'_astro')).filter(p=>p.endsWith('.css')).map(p=>read('_astro/'+p)).join('\n');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*opacity:1/,'Svelte image reveal style missing from compiled CSS');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
