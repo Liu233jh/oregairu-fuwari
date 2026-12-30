@@ -2,7 +2,9 @@ import {json,currentUser} from './_lib.js';
 import {quoteFavorites} from './quote-favorites.js';
 import {validPostSlug} from './_post-ids.js';
 export async function onRequestGet({request,env}) {
-  const user=await currentUser(env,request).catch(()=>null);
+  let user;
+  try { user=await currentUser(env,request); }
+  catch { return json({error:'登录状态暂时无法读取，请稍后重试。'},503); }
   if(!user)return json({error:'游客模式：登录后查看个人中心',guest:true},401);
   // All new online activity stores article:<slug>, while legacy static posts
   // store the bare slug. Namespace is authoritative, not the existence of a
@@ -17,5 +19,9 @@ export async function onRequestGet({request,env}) {
     const available=online?article_status==='published':validPostSlug(r.slug);
     return {...r,available,href:!available?null:online?'/articles/?slug='+encodeURIComponent(r.slug.slice(8)):'/posts/'+encodeURIComponent(r.slug)+'/'};
   };
-  return json({user,comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link),quoteFavorites:await quoteFavorites(env,user.id)});
+  // A failed optional quote lookup must not hide the account or other activity.
+  let ids=[],quoteFavoritesUnavailable=false;
+  try { ids=await quoteFavorites(env,user.id); }
+  catch { quoteFavoritesUnavailable=true; }
+  return json({user,comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link),quoteFavorites:ids,quoteFavoritesUnavailable});
 }

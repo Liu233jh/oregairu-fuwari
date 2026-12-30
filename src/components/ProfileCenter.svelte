@@ -12,6 +12,7 @@
    if(epoch!==loadEpoch)return;
    if(r.ok){
     user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
+    quotesError=d.quoteFavoritesUnavailable===true;
     const ids=Array.isArray(d.quoteFavorites)?d.quoteFavorites:[];
     if(ids.length){
      try{
@@ -49,7 +50,7 @@
    <button class:active={tab==='comments'} on:click={()=>tab='comments'}><b>{comments.length}</b><span>我的评论</span></button>
    <button class:active={tab==='likes'} on:click={()=>tab='likes'}><b>{likes.length}</b><span>♥ 点赞</span></button>
    <button class:active={tab==='favorites'} on:click={()=>tab='favorites'}><b>{favorites.length}</b><span>★ 文章收藏</span></button>
-   <button class:active={tab==='quotes'} on:click={()=>tab='quotes'}><b>{quoteFavorites.length}</b><span>☆ 语录收藏</span></button>
+   <button class:active={tab==='quotes'} on:click={()=>tab='quotes'}><b>{quotesError?'—':quoteFavorites.length}</b><span>☆ 语录收藏</span></button>
   </div>
   {#if tab==='comments'}
    {#if !comments.length}<p class="empty">还没有评论，去文章底部说点什么吧。</p>{/if}
@@ -69,7 +70,7 @@
      {#if q.item}
       <a class="item quote-item" href={url('/quotes/?scope=favorites&quote='+encodeURIComponent(q.id))}>
        <p>「{q.item.text}」</p>
-       <small>{q.item.charName} · {provenanceLabel(q.item.provenance)}{q.item.provenance?.status!=='verified'?' · 人物归属待核':''}</small>
+       <small>{q.item.charName} · {provenanceLabel(q.item.provenance)}{!['verified','edition'].includes(q.item.provenance?.status)?' · 人物归属待核':''}</small>
        {#if sourceDetails(q.item.provenance)}<small class="quote-source">{sourceDetails(q.item.provenance)}</small>{/if}
       </a>
      {:else}<div class="item"><p>收藏条目暂时无法显示</p><small>语录 ID：{q.id}</small></div>{/if}

@@ -559,3 +559,12 @@ test('registration emails allow 30-second resend, give exact cooldown and hourly
  const limited=await call(send,env,path,'POST',body,null,429);
  assert.ok(limited.d.retryAfter>0&&limited.d.retryAfter<=3600);assert.match(limited.d.error,/分钟/);
 });
+
+test('profile keeps identity and article activity available when quote favorites lookup fails',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const u=await login(env,'profile-degraded@example.invalid');
+ db.exec('ALTER TABLE favorites DROP COLUMN created_at');
+ const {d}=await call(activity,env,'/api/my-activity','GET',undefined,u.cookie);
+ assert.equal(d.user.id,u.user.id);assert.equal(d.quoteFavoritesUnavailable,true);
+ assert.deepEqual(d.quoteFavorites,[]);assert.deepEqual(d.comments,[]);
+});
