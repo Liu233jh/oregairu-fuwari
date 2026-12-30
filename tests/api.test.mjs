@@ -230,7 +230,7 @@ test('existing-account login is email-only, cannot register an unknown address, 
  db.prepare("INSERT INTO users(email,password_hash,name,role,email_verified) VALUES (?,?,?,?,1)").run(email,'','Existing','admin');
  const path='/api/auth/request-code';
  const {d:unknown}=await call(send,env,path,'POST',{email:'unknown@example.invalid',mode:'login'});
- assert.deepEqual(unknown,{ok:true});assert.equal(sends,0);
+ assert.deepEqual(unknown,{ok:true,retryAfter:30});assert.equal(sends,0);
  assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
  const {d:known}=await call(send,{...env,TURNSTILE_SECRET:undefined},path,'POST',{email,mode:'login'});
  assert.deepEqual(known,unknown);assert.equal(sends,1);
@@ -257,7 +257,7 @@ test('a login-only OTP cannot create a user if the original account disappears',
 test('existing-account email requests enforce cooldown and hourly rate limits',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const email='limited@example.invalid';db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'','Limited');
- for(let i=0;i<5;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ for(let i=0;i<12;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
  assert.equal(sends,1);
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
  assert.equal(sends,1);
@@ -544,4 +544,18 @@ test('ordinary and administrator PC/mobile sessions coexist; logout current devi
   assert.equal((await call(me,env,'/api/me','GET',undefined,mobile)).d.user,null);
   assert.equal((await call(me,env,'/api/me','GET',undefined,pc)).d.user.role,role);
  }
+});
+
+test('registration emails allow 30-second resend, give exact cooldown and hourly retry details',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='frequency@example.invalid',path='/api/auth/request-code',body={email,mode:'register',turnstile:'valid'};
+ const first=await call(send,env,path,'POST',body);assert.equal(first.d.retryAfter,30);
+ const early=await call(send,env,path,'POST',body,null,429);
+ assert.equal(early.d.reason,'send_rate_limited');assert.ok(early.d.retryAfter>0&&early.d.retryAfter<=30);
+ assert.equal(Number(early.r.headers.get('retry-after')),early.d.retryAfter);
+ db.prepare('UPDATE login_codes SET last_sent=? WHERE email=?').run(Math.floor(Date.now()/1000)-31,email);
+ await call(send,env,path,'POST',body);assert.equal(sends,2);
+ for(let i=3;i<12;i++){db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);await call(send,env,path,'POST',body);}
+ const limited=await call(send,env,path,'POST',body,null,429);
+ assert.ok(limited.d.retryAfter>0&&limited.d.retryAfter<=3600);assert.match(limited.d.error,/分钟/);
 });

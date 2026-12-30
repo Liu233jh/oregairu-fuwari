@@ -1,7 +1,7 @@
 import {json,rand,sha256,canonicalEmail,validEmail,sameOrigin,readJson,effectiveUser,configuredSecret} from '../_lib.js';
 import {rateLimit,pruneAuthRecords} from '../_rate.js';
 import {validPassword,verifyPassword,ADMIN_PASSWORD_MIN,adminPasswordRequired} from './_password.js';
-const failed=()=>json({error:'邮箱或密码不正确，首次使用密码或忘记密码请通过邮箱验证码设置。'},401);
+const failed=()=>json({error:'邮箱或密码不正确。如果还未注册，请先免费注册；忘记密码请使用邮箱验证码或找回密码。'},401);
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
  const body=await readJson(request),email=canonicalEmail(body?.email),password=body?.password;

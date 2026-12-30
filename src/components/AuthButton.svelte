@@ -2,17 +2,19 @@
  import TurnstileWidget from './TurnstileWidget.svelte';
  import {onMount,tick} from 'svelte';
  let previewSite=false,root,dialog,menuOpen=false,modalOpen=false,user=null;
- let mode='password',email='',password='',confirmation='',code='',msg='',notice='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0,now=Date.now(),showPassword=false,setPassword=true,resetForUser=false;
+ let mode='password',email='',password='',confirmation='',code='',msg='',notice='',sent=false,busy=false,tsToken='',widget,resending=false,retryAt=0,retryEmail='',now=Date.now(),showPassword=false,setPassword=true,resetForUser=false;
  $: isRegistration=mode==='register';
  $: isReset=mode==='password-reset';
  $: wantsPassword=isReset||(isRegistration&&setPassword);
  $: minimum=resetForUser&&user?.role==='admin'?10:8;
- $: waitSeconds=Math.max(0,Math.ceil((sentAt+60000-now)/1000));
+ $: waitSeconds=retryEmail===email.trim().toLowerCase()?Math.max(0,Math.ceil((retryAt-now)/1000)):0;
+ function setCooldown(seconds){now=Date.now();retryAt=now+Math.max(1,seconds)*1000;retryEmail=cleanEmail();}
+ const cooldownText=()=>waitSeconds>60?Math.ceil(waitSeconds/60)+' 分钟后重发':waitSeconds+' 秒后重发';
  $: title=isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
  $: description=isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
  const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
  async function load(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return false;user=(await r.json()).user??null;return true}catch{return false}}
- function clearStep(){sent=false;resending=false;sentAt=0;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
+ function clearStep(){sent=false;resending=false;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
  async function focusEntry(){await tick();dialog?.querySelector('[data-focus]')?.focus()}
  async function switchMode(value){if(busy)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
  async function openAuth(value='password'){
@@ -35,15 +37,15 @@
  const emailValid=()=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail());
  function newPasswordValid(){const n=[...password].length;return n>=minimum&&n<=15&&password===confirmation}
  async function sendCode(){
-  if(busy||mode==='password'||(sent&&!resending))return;
+  if(busy||waitSeconds>0||mode==='password'||(sent&&!resending))return;
   email=cleanEmail();if(!emailValid()){msg='请输入正确的邮箱地址。';return;}
   if(isRegistration&&!tsToken){msg='请先完成人机验证。';return;}
   busy=true;msg='';notice='';let success=false;
   try{
    const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
    const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();now=sentAt;code='';notice=isRegistration?'验证码已发送，10 分钟内有效。':'若该邮箱已注册，验证码将发送至邮箱。请查收最新邮件。';}
-   else msg=d.error||'暂时无法发送，请重试。';
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;setCooldown(Number(d.retryAfter)||30);code='';notice=isRegistration?'注册验证码已发送，10 分钟内有效。':'请求已受理。仅已注册邮箱会收到登录或找回密码邮件。如尚未注册，请先免费注册。';}
+   else {msg=d.error||'暂时无法发送，请重试。';if(r.status===429&&Number(d.retryAfter)>0)setCooldown(d.retryAfter);}
   }catch{msg='网络连接异常，请稍后重试。';}
   finally{tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
  }
@@ -74,7 +76,7 @@
  async function logout(){if(busy)return;busy=true;msg='';try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试。';return}user=null;menuOpen=false;notify()}catch{msg='退出失败，请重试。'}finally{busy=false}}
  onMount(()=>{
   previewSite=window.location.hostname==='preview.oregairu.top';
-  const timer=setInterval(()=>{if(sent)now=Date.now()},1000);
+  const timer=setInterval(()=>{if(retryAt>0)now=Date.now()},1000);
   const outside=e=>{if(menuOpen&&!root?.contains(e.target)&&!busy)menuOpen=false};
   const escape=e=>{if(e.key==='Escape'&&menuOpen&&!busy)menuOpen=false};
   const onAuth=e=>{user=e.detail?.user??null};
@@ -126,20 +128,21 @@
      <div class="password-field"><input id="auth-password" class="field" type={showPassword?'text':'password'} bind:value={password} autocomplete="current-password" maxlength="256" placeholder="输入密码" disabled={busy}><button type="button" class="reveal" aria-label={showPassword?'隐藏密码':'显示密码'} on:click={()=>showPassword=!showPassword}>{showPassword?'隐藏':'显示'}</button></div>
      <button type="submit" class="primary" disabled={busy||!email||!password}>{busy?'登录中…':'登录'}</button>
     {:else}
+     {#if mode==='login'||isReset}<p class="small-note">仅限已注册账号。首次使用{previewSite?'体验服':'本站'}？<button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('register')}>先注册 →</button></p>{/if}
      {#if isRegistration}<div class="verification"><span class="field-hint">请完成安全验证后继续。</span><TurnstileWidget bind:token={tsToken} bind:this={widget}/></div>{/if}
-     <button type="submit" class="primary" disabled={busy||!email||(isRegistration&&!tsToken)}>{busy?'发送中…':'发送验证码'}</button>
+     <button type="submit" class="primary" disabled={busy||waitSeconds>0||!email||(isRegistration&&!tsToken)}>{busy?'发送中…':waitSeconds>0?cooldownText():'发送验证码'}</button>
      {#if isReset}<p class="small-note">密码重置后，其他设备的登录会话将退出。</p>{/if}
     {/if}
    </form>
    {:else if resending}
    <div class="mail-summary"><span>发送至</span><strong>{email}</strong></div>
    {#if isRegistration}<TurnstileWidget bind:token={tsToken} bind:this={widget}/>{/if}
-   <button type="button" class="primary" disabled={busy||(isRegistration&&!tsToken)} on:click={sendCode}>{busy?'发送中…':'重新发送验证码'}</button>
+   <button type="button" class="primary" disabled={busy||waitSeconds>0||(isRegistration&&!tsToken)} on:click={sendCode}>{busy?'发送中…':waitSeconds>0?cooldownText():'重新发送验证码'}</button>
    <button type="button" class="text-link back" disabled={busy} on:click={cancelResend}>返回输入已收到的验证码</button>
    {:else}
    <div class="mail-summary"><div><span>验证邮箱</span><strong>{email}</strong></div>{#if !resetForUser}<button type="button" class="text-link" disabled={busy} on:click={backToEmail}>更换</button>{/if}</div>
    <form on:submit|preventDefault={confirmCode} novalidate>
-    <div class="field-label"><label for="auth-code">6 位验证码</label><button type="button" class="text-link" disabled={busy||waitSeconds>0} on:click={startResend}>{waitSeconds>0?waitSeconds+' 秒后重发':'重新发送'}</button></div>
+    <div class="field-label"><label for="auth-code">6 位验证码</label><button type="button" class="text-link" disabled={busy||waitSeconds>0} on:click={startResend}>{waitSeconds>0?cooldownText():'重新发送'}</button></div>
     <input id="auth-code" data-focus class="field otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} placeholder="000000" disabled={busy}>
     {#if isRegistration}<label class="option"><input type="checkbox" bind:checked={setPassword} disabled={busy}>同时设置登录密码</label>{/if}
     {#if wantsPassword}
@@ -151,6 +154,7 @@
     <button type="submit" class="primary" disabled={busy||code.length!==6}>{busy?'正在验证…':isRegistration?'完成注册':isReset?'验证并设置密码':'验证并登录'}</button>
    </form>
    {/if}
+   {#if sent&&!isRegistration&&!resending}<p class="small-note">未收到邮件？请查看垃圾箱。如果邮箱尚未注册，请<button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('register')}>先免费注册</button>。</p>{/if}
    {#if msg}<div class="feedback" role="alert">{msg}</div>{:else if notice}<div class="notice" role="status">{notice}</div>{/if}
    <footer class="auth-footer">
     {#if isRegistration}<span>已有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('password')}>返回登录</button>

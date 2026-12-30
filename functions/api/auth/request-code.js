@@ -1,6 +1,9 @@
 import { json, sha256, validEmail, canonicalEmail, sameOrigin, readJson, configuredSecret } from '../_lib.js';
 import { rateLimit, pruneAuthRecords } from '../_rate.js';
 // The dedicated staging alias is a first-party hostname, not a wildcard.
+const SEND_COOLDOWN = 30, SEND_EMAIL_MAX = 12, SEND_IP_MAX = 60;
+const rateError = (message, retryAfter) => json({error:message,reason:'send_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
+const accepted = () => json({ok:true,retryAfter:SEND_COOLDOWN});
 const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
@@ -45,34 +48,35 @@ export async function onRequestPost({ request, env }) {
     const now = Math.floor(Date.now() / 1000);
     // Apply identical per-IP/email caps to all requests, including unknown
     // addresses in the existing-account flow.
-    if (!await rateLimit(env, 'send-ip', ip, 25, 3600, now) ||
-        !await rateLimit(env, 'send-email', email, 5, 3600, now)) {
-      return json({ error: '请求过于频繁，请稍后再试' }, 429);
+    if (!await rateLimit(env, 'send-ip', ip, SEND_IP_MAX, 3600, now) ||
+        !await rateLimit(env, 'send-email', email, SEND_EMAIL_MAX, 3600, now)) {
+      const remaining = 3600 - now % 3600;
+      return rateError('邮件请求次数已达上限，请约 '+Math.ceil(remaining/60)+' 分钟后再试。',remaining);
     }
     await pruneAuthRecords(env, now);
     if (existingOnly) {
       const account = await env.DB.prepare('SELECT count(*) AS n FROM users WHERE lower(email)=?').bind(email).first();
       // Do not reveal whether the account exists or send to unregistered mailboxes.
-      if (account?.n !== 1) return json({ok:true});
+      if (account?.n !== 1) return accepted();
     }
     const previous = await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
-    if (previous && now - previous.last_sent < 60)
-      return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
+    if (previous && now - previous.last_sent < SEND_COOLDOWN)
+      return existingOnly ? accepted() : rateError('验证码已请求，请稍等片刻再重发。',Math.max(1,SEND_COOLDOWN-(now-previous.last_sent)));
     // Rejection sampling produces six uniformly distributed digits.
     let n;
     do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4294000000);
     const code = String(n % 1000000).padStart(6, '0');
     const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
-    // The conditional upsert closes the race in the 60-second send cooldown.
+    // The conditional upsert closes the race in the 30-second send cooldown.
     const reserved = await env.DB.prepare(`
       INSERT INTO login_codes(email,code_hash,expires_at,created_at,attempts,last_sent) VALUES(?,?,?,?,0,?)
       ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash,expires_at=excluded.expires_at,
         created_at=excluded.created_at,attempts=0,last_sent=excluded.last_sent
       WHERE login_codes.last_sent <= ?
-    `).bind(email, hash, now + 600, now, now, now - 60).run();
-    if (reserved.meta?.changes !== 1) return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
+    `).bind(email, hash, now + 600, now, now, now - SEND_COOLDOWN).run();
+    if (reserved.meta?.changes !== 1) return existingOnly ? accepted() : rateError('验证码已请求，请稍等片刻再重发。',SEND_COOLDOWN);
     const preview = new URL(request.url).hostname === 'preview.oregairu.top';
-    const subject = (preview?'【体验服】':'') + (reset?'春物站设置密码验证码':'春物站登录验证码');
+    const subject = (preview?'【体验服】':'') + (reset?'春物站设置密码验证码':existingOnly?'春物站登录验证码':'春物站注册验证码');
     const sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject,
@@ -81,11 +85,11 @@ export async function onRequestPost({ request, env }) {
     });
     if (!sent.ok) {
       // A definite provider rejection must not leave a pretend-sent OTP or
-      // block a new attempt for 60 seconds. Keep rate limits in force; don't
+      // block a new attempt for 30 seconds. Keep rate limits in force; don't
       // touch any code superseding this reservation.
       await env.DB.prepare('DELETE FROM login_codes WHERE email=? AND code_hash=? AND created_at=?').bind(email,hash,now).run();
       return json({error:'邮件发送失败，请稍后重试或联系站长。',reason:'mail_delivery_failed'},502);
     }
-    return json({ ok: true });
+    return accepted();
   } catch { return json({ error: '登录服务暂不可用，请稍后再试' }, 503); }
 }
