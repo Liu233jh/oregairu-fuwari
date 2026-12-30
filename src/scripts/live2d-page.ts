@@ -482,7 +482,7 @@ class StageSession {
 		if (!w || !h) return;
 		const mw = target.internalModel.width, mh = target.internalModel.height;
 		if (!mw || !mh) return;
-		if (this.selectable) {
+		if (this.selectable || matchMedia("(max-width:900px)").matches) {
             const fitted = mobileStageFit(w,h,mw,mh);
             if (fitted) {
                 target.scale.set(fitted.scale); target.anchor.set(.5,.5);
@@ -663,7 +663,7 @@ class StageSession {
 	/** Keep the active figure in view if a phone user reached a control while
 	 * the outer page (rather than the control pane) was partially scrolled. */
 	revealMobileStage() {
-		if(!this.selectable || !matchMedia("(max-width:900px)").matches || this.stage.dataset.poster!=="false")return;
+		if(!matchMedia("(max-width:900px)").matches || this.stage.dataset.poster!=="false")return;
 		const stage=this.stage.getBoundingClientRect();
 		const nav=document.getElementById("navbar-wrapper")?.getBoundingClientRect();
 		const top=Math.max(0,Math.min(nav?.bottom||0, Math.max(0,nav?.height||0)));

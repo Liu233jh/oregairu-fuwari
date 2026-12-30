@@ -7,6 +7,7 @@ from functools import partial
 from threading import Thread
 from playwright.sync_api import sync_playwright,expect
 import json, os, re
+from urllib.parse import urlsplit
 root=Path(__file__).resolve().parent.parent/"dist/client"
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -16,11 +17,12 @@ origin=f"http://127.0.0.1:{server.server_port}"
 fixture=root/"qa/live2d/controls/index.html"
 def route_fixture(route):
  if not route.request.url.startswith(origin+"/"):return route.abort()
- if route.request.url==origin+"/club/" and not fixture.exists():
+ path=urlsplit(route.request.url).path
+ if path in ("/character/","/yui/","/iroha/") or (path=="/club/" and not fixture.exists()):
   # Production does not expose QA routes. Use its exact built markup/CSS with
   # only the ready-model state simulated in this isolated browser.
-  html=(root/"club/index.html").read_text()
-  html=html.replace('data-selectable="true"','data-selectable="true" data-layout-preview="true"',1).replace('data-poster="true"','data-poster="false"',1)
+  html=(root/path.strip("/")/"index.html").read_text()
+  html=re.sub(r'data-selectable="(true|false)"',r'data-selectable="\1" data-layout-preview="true"',html,count=1).replace('data-poster="true"','data-poster="false"',1)
   html=re.sub(r'(<fieldset[^>]*id="l2d-controls"[^>]*?)\sdisabled(?=[\s>])',r'\1',html,count=1)
   return route.fulfill(status=200,content_type="text/html",body=html)
  if "/api/" in route.request.url:return route.fulfill(status=200,json={"user":None,"guest":True})
@@ -45,6 +47,9 @@ try:
     expect(scroller).to_have_css("overflow-y","auto")
     for details in page.locator(".l2d-extra").all():
      if details.get_attribute("open") is None:details.locator("summary").click()
+    # Expanding the final panel may scroll the inner area; realign the
+    # stage/controls group as when entering the interaction area.
+    page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
     # Scroll the control region to the end, without scrolling the outer document.
     scroller.evaluate("(e)=>e.scrollTop=0")
     before=stage.bounding_box()
@@ -59,10 +64,61 @@ try:
     assert after["y"]>=-2 and after["y"]+after["height"]<=h+2,(w,h,after)
     if w<=900:
      assert stats["rect"]["bottom"]<=h+2,(w,h,stats)
+     if h>=640:assert after["height"]>=min(h*.48,470)-2,(w,h,after)
+     assert stats["client"]>=100,(w,h,stats)
      expect(page.locator(".l2d-mobile-stage-link")).to_be_visible()
     else:expect(page.locator(".l2d-mobile-stage-link")).not_to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"),"horizontal overflow"
     print(f"PASS {w}×{h} {theme}: stage {after['height']:.0f}px fixed in view, controls scroll {stats['scroll']:.0f}px",flush=True)
+    ctx.close()
+  # Exercise the actual user path: homepage role artwork leads to the
+  # individual character page (not the unified clubroom).
+  for name,path in [("雪之下雪乃","character"),("由比滨结衣","yui"),("一色彩羽","iroha")]:
+   for w,h,theme in [(360,640,"light"),(390,844,"dark"),(430,932,"light")]:
+    ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=True,is_mobile=True,color_scheme=theme)
+    ctx.add_init_script(f"localStorage.setItem('theme',{json.dumps(theme)})")
+    ctx.route("**/*",route_fixture)
+    page=ctx.new_page()
+    page.goto(origin+"/",wait_until="domcontentloaded")
+    link=page.locator('.cast-card').filter(has=page.locator(f'img[alt^="{name}"]')).first
+    expect(link).to_have_attribute("href",f"/{path}/")
+    link.click()
+    page.wait_for_url(f"**/{path}/")
+    stage=page.locator("#l2d-stage")
+    expect(stage).to_have_attribute("data-poster","false")
+    nav=page.get_by_role("navigation",name="角色快速切换")
+    for label,href in [("雪乃","/character/"),("结衣","/yui/"),("一色","/iroha/"),("返回奉仕部","/club/")]:
+     expect(nav.get_by_role("link",name=label,exact=True)).to_have_attribute("href",href)
+    expect(nav.locator('[aria-current="page"]')).to_have_attribute("href",f"/{path}/")
+    scroller=page.locator(".l2d-control-scroll")
+    expect(scroller).to_have_css("overflow-y","auto")
+    page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
+    expect(page.locator(".l2d-mobile-stage-link")).to_be_visible()
+    before=stage.bounding_box()
+    assert before and before["height"]>=min(h*.48,470)-2,(path,w,h,before)
+    outer=page.evaluate("scrollY")
+    # Real mouse wheel event over the controls; on a phone this is equivalent
+    # to swiping that independently scrolling region.
+    box=scroller.bounding_box();page.mouse.move(box["x"]+box["width"]*.6,box["y"]+min(box["height"]*.5,70))
+    page.mouse.wheel(0,650)
+    page.wait_for_function("document.querySelector('.l2d-control-scroll').scrollTop>0")
+    after=stage.bounding_box()
+    assert after and abs(before["y"]-after["y"])<2 and abs(page.evaluate("scrollY")-outer)<2,(path,before,after)
+    assert after["y"]>=-2 and after["y"]+after["height"]<=h+2,(path,w,h,after)
+    assert box["y"]+box["height"]<=h+2,(path,w,h,box)
+    assert page.evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1")
+    print(f"PASS homepage → {path} {w}×{h} {theme}: {after['height']:.0f}px stage, actual wheel scroll",flush=True)
+    if w==390 and path=="character":
+     nav.get_by_role("link",name="结衣",exact=True).click()
+     page.wait_for_url("**/yui/")
+     expect(nav.locator('[aria-current="page"]')).to_have_attribute("href","/yui/")
+     nav.get_by_role("link",name="一色",exact=True).click()
+     page.wait_for_url("**/iroha/")
+     expect(nav.locator('[aria-current="page"]')).to_have_attribute("href","/iroha/")
+     nav.get_by_role("link",name="返回奉仕部",exact=True).click()
+     page.wait_for_url("**/club/")
+     expect(page.locator("#character-tabs")).to_be_visible()
+     print("PASS homepage → Yukino → Yui → Iroha → club",flush=True)
     ctx.close()
   browser.close()
 finally:server.shutdown()
