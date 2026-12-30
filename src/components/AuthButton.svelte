@@ -36,6 +36,7 @@
  function cancelResend(){resending=false;tsToken='';msg='';notice='';focusEntry();}
  const cleanEmail=()=>email.trim().toLowerCase();
  const emailValid=()=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail());
+ const cleanCode=value=>String(value||'').normalize('NFKC').replace(/[^0-9]/g,'').slice(0,6);
  function newPasswordValid(){const n=[...password].length;return n>=minimum&&n<=15&&password===confirmation}
  async function sendCode(){
   if(busy||waitSeconds>0||mode==='password'||(sent&&!resending))return;
@@ -45,7 +46,7 @@
   try{
    const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
    const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;setCooldown(Number(d.retryAfter)||30);code='';notice=isRegistration?'注册验证码已发送，10 分钟内有效。':'验证码已发送，请查收最新邮件。';}
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;setCooldown(Number(d.retryAfter)||30);code='';notice=d.delivery==='unconfirmed'?'发信状态暂未确认。如果已收到验证码可直接输入；也可稍后重发。':isRegistration?'注册验证码已发送，10 分钟内有效。':'验证码已发送，请查收最新邮件。';}
    else if(d.reason==='account_not_registered'||d.reason==='account_already_registered'){sent=false;resending=false;code='';accountHint=d.reason;msg='';focusEntry();}
    else {msg=d.error||'暂时无法发送，请重试。';if(r.status===429&&Number(d.retryAfter)>0)setCooldown(d.retryAfter);}
   }catch{msg='网络连接异常，请稍后重试。';}
@@ -67,7 +68,7 @@
   }catch{msg='网络连接异常，请稍后重试。';}finally{busy=false;password='';}
  }
  async function confirmCode(){
-  if(busy||!sent)return;code=code.trim();
+  if(busy||!sent)return;code=cleanCode(code);
   if(!/^\d{6}$/.test(code)){msg='请输入 6 位数字验证码。';return;}
   if(wantsPassword&&!newPasswordValid()){msg=password!==confirmation?'两次输入的密码不一致。':`请输入 ${minimum}–15 个字符的密码。`;return;}
   busy=true;msg='';
@@ -132,6 +133,7 @@
     {#if mode==='password'}
      <div class="field-label"><label for="auth-password">密码</label><button type="button" class="text-link" disabled={busy} on:click={openReset}>忘记密码？</button></div>
      <div class="password-field"><input id="auth-password" class="field" type={showPassword?'text':'password'} bind:value={password} autocomplete="current-password" maxlength="256" placeholder="输入密码" disabled={busy}><button type="button" class="reveal" aria-label={showPassword?'隐藏密码':'显示密码'} on:click={()=>showPassword=!showPassword}>{showPassword?'隐藏':'显示'}</button></div>
+     {#if msg}<div class="account-hint password-hint" role="alert"><span>{msg}</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('login')}>改用验证码 →</button></div>{/if}
      <button type="submit" class="primary" disabled={busy||!email||!password}>{busy?'登录中…':'登录'}</button>
     {:else}
      {#if isRegistration}<div class="verification"><span class="field-hint">请完成安全验证后继续。</span><TurnstileWidget bind:token={tsToken} bind:this={widget}/></div>{/if}
@@ -148,7 +150,7 @@
    <div class="mail-summary"><div><span>验证邮箱</span><strong>{email}</strong></div>{#if !resetForUser}<button type="button" class="text-link" disabled={busy} on:click={backToEmail}>更换</button>{/if}</div>
    <form on:submit|preventDefault={confirmCode} novalidate>
     <div class="field-label"><label for="auth-code">6 位验证码</label><button type="button" class="text-link" disabled={busy||waitSeconds>0} on:click={startResend}>{waitSeconds>0?cooldownText():'重新发送'}</button></div>
-    <input id="auth-code" data-focus class="field otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} placeholder="000000" disabled={busy}>
+    <input id="auth-code" data-focus class="field otp" inputmode="numeric" autocomplete="one-time-code" maxlength="24" bind:value={code} on:input={e=>{e.currentTarget.value=cleanCode(e.currentTarget.value)}} placeholder="000000" disabled={busy}>
     {#if isRegistration}<label class="option"><input type="checkbox" bind:checked={setPassword} disabled={busy}>同时设置登录密码</label>{/if}
     {#if wantsPassword}
      <label for="auth-new-password">新密码</label>
@@ -160,7 +162,7 @@
    </form>
    {/if}
    {#if sent&&!isRegistration&&!resending}<p class="small-note">未收到邮件？请查看垃圾箱，或稍后重新发送。</p>{/if}
-   {#if msg}<div class="feedback" role="alert">{msg}</div>{:else if notice}<div class="notice" role="status">{notice}</div>{/if}
+   {#if msg&&mode!=='password'}<div class="feedback" role="alert">{msg}</div>{:else if notice}<div class="notice" role="status">{notice}</div>{/if}
    <footer class="auth-footer">
     {#if isRegistration}<span>已有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('password')}>返回登录</button>
     {:else if isReset}<button type="button" class="text-link" disabled={busy} on:click={resetForUser?closeAuth:()=>switchMode('password')}>← {resetForUser?'返回个人菜单':'返回登录'}</button>
@@ -199,6 +201,7 @@
  .option{display:flex!important;gap:.5rem;align-items:center;margin:.75rem 0!important}.option input{accent-color:var(--action-bg);width:1rem;height:1rem}
  .field-hint,.small-note{display:block;font-size:.74rem;line-height:1.5;opacity:.74;margin:-.65rem 0 .85rem}.small-note{margin:.7rem 0}.verification{border:1px solid var(--line-divider);border-radius:.68rem;padding:.7rem;margin-bottom:1rem}.verification .field-hint{margin:0 0 .5rem}
  .account-hint{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:-.55rem 0 .8rem;padding:.45rem .6rem;border-radius:.45rem;background:var(--btn-regular-bg);color:var(--text-90);font-size:.76rem;line-height:1.35}.account-hint .text-link{flex:none}.auth-success{position:absolute;right:0;top:3rem;z-index:60;width:max-content;max-width:min(18rem,85vw);padding:.55rem .75rem;border:1px solid var(--line-divider);border-radius:.55rem;background:var(--card-bg);color:var(--positive-ink);font-size:.78rem;box-shadow:0 8px 20px #17263e22}
+ .password-hint{flex-wrap:wrap;justify-content:flex-start}.password-hint .text-link{margin-left:auto}
  .feedback,.notice{font-size:.78rem;line-height:1.45;border-radius:.55rem;padding:.6rem .7rem;margin-top:.75rem;overflow-wrap:anywhere}.feedback{background:color-mix(in oklab,#e66f6c 13%,var(--card-bg));border:1px solid color-mix(in oklab,#da6666 35%,var(--line-divider));color:var(--text-90)}.notice{background:var(--btn-regular-bg);color:var(--text-90)}
  @media(max-width:480px){.auth-dialog{width:calc(100vw - 24px);border-radius:1.2rem;max-height:calc(100dvh - 24px)}.auth-heading{padding:.85rem 1rem}.auth-body{padding:1.15rem 1.05rem 1rem}.auth-body h2{font-size:1.5rem}.field{font-size:16px}.auth-footer{margin-top:.9rem;padding-top:.8rem}}
  @media(prefers-reduced-motion:reduce){.auth-dialog{animation:none}}

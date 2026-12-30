@@ -2,6 +2,7 @@ import { json, sha256, validEmail, canonicalEmail, sameOrigin, readJson, configu
 import { rateLimit, pruneAuthRecords } from '../_rate.js';
 // The dedicated staging alias is a first-party hostname, not a wildcard.
 const SEND_COOLDOWN = 30, SEND_EMAIL_MAX = 12, SEND_IP_MAX = 60;
+const REQUEST_EMAIL_MAX=40, REQUEST_IP_MAX=120;
 const rateError = (message, retryAfter) => json({error:message,reason:'send_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
 const accepted = () => json({ok:true,retryAfter:SEND_COOLDOWN});
 const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
@@ -46,11 +47,13 @@ export async function onRequestPost({ request, env }) {
       }
     }
     const now = Math.floor(Date.now() / 1000);
-    // Apply shared per-IP/email caps before returning any account-state hint.
-    if (!await rateLimit(env, 'send-ip', ip, SEND_IP_MAX, 3600, now) ||
-        !await rateLimit(env, 'send-email', email, SEND_EMAIL_MAX, 3600, now)) {
+    // Separate lightweight form submissions (including wrong account mode and
+    // early retry) from actual attempts to issue an email. The broad limit
+    // still throttles account probing and abusive retries.
+    if (!await rateLimit(env, 'send-request-ip', ip, REQUEST_IP_MAX, 3600, now) ||
+        !await rateLimit(env, 'send-request-email', email, REQUEST_EMAIL_MAX, 3600, now)) {
       const remaining = 3600 - now % 3600;
-      return rateError('邮件请求次数已达上限，请约 '+Math.ceil(remaining/60)+' 分钟后再试。',remaining);
+      return rateError('短时间内请求过多，请约 '+Math.ceil(remaining/60)+' 分钟后再试。',remaining);
     }
     await pruneAuthRecords(env, now);
     // Explicit form actions get a small, actionable account-state hint after
@@ -67,6 +70,12 @@ export async function onRequestPost({ request, env }) {
     const previous = await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
     if (previous && now - previous.last_sent < SEND_COOLDOWN)
       return rateError('验证码已请求，请稍等片刻再重发。',Math.max(1,SEND_COOLDOWN-(now-previous.last_sent)));
+    // Only eligible, out-of-cooldown email issuance attempts use the mail budget.
+    if (!await rateLimit(env, 'send-ip', ip, SEND_IP_MAX, 3600, now) ||
+        !await rateLimit(env, 'send-email', email, SEND_EMAIL_MAX, 3600, now)) {
+      const remaining = 3600 - now % 3600;
+      return rateError('邮件发送次数已达上限，请约 '+Math.ceil(remaining/60)+' 分钟后再试。',remaining);
+    }
     // Rejection sampling produces six uniformly distributed digits.
     let n;
     do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4294000000);
@@ -82,12 +91,17 @@ export async function onRequestPost({ request, env }) {
     if (reserved.meta?.changes !== 1) return rateError('验证码已请求，请稍等片刻再重发。',SEND_COOLDOWN);
     const preview = new URL(request.url).hostname === 'preview.oregairu.top';
     const subject = (preview?'【体验服】':'') + (reset?'春物站设置密码验证码':existingOnly?'春物站登录验证码':'春物站注册验证码');
-    const sent = await fetch('https://api.resend.com/emails', {
+    let sent;
+    try { sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject,
         text: `验证码 ${code}，10分钟内有效。${preview?'此验证码仅适用于体验服。':''}不是本人操作请忽略。` }),
       signal: AbortSignal.timeout(8000),
-    });
+    }); } catch {
+      // A network timeout is ambiguous: the provider may already have accepted
+      // the email. Keep the reserved code and let the visitor enter it if received.
+      return json({ok:true,delivery:'unconfirmed',retryAfter:SEND_COOLDOWN},202);
+    }
     if (!sent.ok) {
       // A definite provider rejection must not leave a pretend-sent OTP or
       // block a new attempt for 30 seconds. Keep rate limits in force; don't

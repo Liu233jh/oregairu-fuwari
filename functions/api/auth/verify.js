@@ -14,14 +14,16 @@ export async function onRequestPost({ request, env }) {
   // live, purpose-bound OTP may reach the role-dependent password check.
   if (createPassword && !validNewPassword(newPassword)) return json({error:PASSWORD_POLICY_MESSAGE},400);
   const shortForAdmin = createPassword && !validPassword(newPassword,ADMIN_PASSWORD_MIN);
-  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  const code = typeof body?.code === 'string' ? body.code.normalize('NFKC').replace(/[\s-]+/g,'') : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
   if (!configuredSecret(env.CODE_PEPPER)) return json({ error: '登录服务暂不可用' }, 503);
   try {
     const now = Math.floor(Date.now()/1000);
     const ip = request.headers.get('cf-connecting-ip') || '';
-    if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now))
-      return json({ error: '请求过于频繁，请稍后再试' }, 429);
+    if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now)) {
+      const retryAfter=600-now%600;
+      return json({error:'验证请求较多，约 '+Math.ceil(retryAfter/60)+' 分钟后可再试。'+(existingOnly&&!reset?'也可以使用密码登录。':''),reason:'verify_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
+    }
     const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
     const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
     const token = rand(32), sessionHash = await sha256(token);

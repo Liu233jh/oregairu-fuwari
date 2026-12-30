@@ -261,10 +261,12 @@ test('existing-account email requests enforce cooldown and hourly rate limits',a
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const email='limited@example.invalid';db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'','Limited');
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
- for(let i=1;i<12;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
+ for(let i=0;i<8;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
  assert.equal(sends,1);
+ for(let i=1;i<12;i++){db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});}
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  const blocked=await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);assert.match(blocked.d.error,/分钟/);
- assert.equal(sends,1);
+ assert.equal(sends,12);
 });
 
 test('password registration stores unique peppered hashes, password login and OTP both work',async t=>{
@@ -497,7 +499,7 @@ test('definite email-provider rejection releases only its unsent OTP and preserv
  const {d}=await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'},null,502);
  assert.equal(d.reason,'mail_delivery_failed');
  assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
- assert.equal(db.prepare('SELECT count(*) n FROM auth_rate_limits').get().n,2);
+ assert.equal(db.prepare('SELECT count(*) n FROM auth_rate_limits').get().n,4);
  globalThis.fetch=mock;
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code});
@@ -562,7 +564,8 @@ test('registration emails allow 30-second resend, give exact cooldown and hourly
  assert.equal(Number(early.r.headers.get('retry-after')),early.d.retryAfter);
  db.prepare('UPDATE login_codes SET last_sent=? WHERE email=?').run(Math.floor(Date.now()/1000)-31,email);
  await call(send,env,path,'POST',body);assert.equal(sends,2);
- for(let i=3;i<12;i++){db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);await call(send,env,path,'POST',body);}
+ for(let i=2;i<12;i++){db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);await call(send,env,path,'POST',body);}
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  const limited=await call(send,env,path,'POST',body,null,429);
  assert.ok(limited.d.retryAfter>0&&limited.d.retryAfter<=3600);assert.match(limited.d.error,/分钟/);
 });
@@ -591,4 +594,20 @@ test('admin overview returns unavailable rather than fictitious zero counts when
  db.exec('DROP TABLE likes');
  const {d}=await call(overview,env,'/api/admin/overview','GET',undefined,owner.cookie,503);
  assert.match(d.error,/暂时无法/);assert.equal('stats' in d,false);
+});
+
+test('ambiguous mail timeout keeps the received code usable and does not claim delivery',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const mock=globalThis.fetch;
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url)==='https://api.resend.com/emails'){await mock(url,opts);throw Error('timeout after provider accepted');}
+  return mock(url,opts);
+ };
+ const email='timeout@example.invalid';
+ const {d}=await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'},null,202);
+ assert.equal(d.delivery,'unconfirmed');assert.equal(d.ok,true);
+ const spaced=code.slice(0,3)+' '+code.slice(3);
+ const fullwidth=[...spaced].map(x=>/\d/.test(x)?String.fromCharCode(x.charCodeAt(0)+0xfee0):x).join('');
+ const result=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:fullwidth});
+ assert.equal(result.d.user.email,email);
 });

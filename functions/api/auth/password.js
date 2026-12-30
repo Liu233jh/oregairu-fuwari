@@ -9,8 +9,10 @@ export async function onRequestPost({request,env}){
  if(!configuredSecret(env.CODE_PEPPER))return json({error:'登录服务暂不可用'},503);
  try{
   const ip=request.headers.get('cf-connecting-ip')||'';
-  if(!await rateLimit(env,'password-ip',ip,60,600)||!await rateLimit(env,'password-email',email,20,900))
-   return json({error:'尝试次数过多，请稍后再试或使用邮箱验证码登录。'},429);
+  const now=Math.floor(Date.now()/1000);
+  const limited=seconds=>{const retryAfter=seconds-now%seconds;return json({error:'密码尝试次数较多，约 '+Math.ceil(retryAfter/60)+' 分钟后可再试，或立即使用邮箱验证码登录。',reason:'password_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)})};
+  if(!await rateLimit(env,'password-ip',ip,60,600,now))return limited(600);
+  if(!await rateLimit(env,'password-email',email,20,900,now))return limited(900);
   await pruneAuthRecords(env);
   const account=await env.DB.prepare('SELECT id,email,name AS nickname,role,password_hash,email_verified FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1').bind(email,email).first();
   const valid=await verifyPassword(password,account?.password_hash,env.CODE_PEPPER);
