@@ -25,13 +25,13 @@ html:has([data-reader-shell]) #toc-wrapper { display:none!important; }
 /* Frosted, single-layer toolbar. Preserve the opaque surface on browsers
  * that lack blur or prefer reduced transparency; no animation or persistent
  * compositor promotion, and the long TOC remains solid for readability. */
-@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){
+@supports ((backdrop-filter:blur(3px)) or (-webkit-backdrop-filter:blur(3px))){
  .spring-reader .reader-panel{
-  background:color-mix(in srgb,var(--reader-surface) 80%,transparent);
-  -webkit-backdrop-filter:blur(10px) saturate(115%);
-  backdrop-filter:blur(10px) saturate(115%);
+  background:color-mix(in srgb,var(--reader-surface) 58%,transparent);
+  -webkit-backdrop-filter:blur(3px) saturate(108%);
+  backdrop-filter:blur(3px) saturate(108%);
  }
- @media(max-width:600px){.spring-reader .reader-panel{-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}}
+ @media(max-width:600px){.spring-reader .reader-panel{-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}}
 }
 @media(prefers-reduced-transparency:reduce){
  .spring-reader .reader-panel{background:var(--reader-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
