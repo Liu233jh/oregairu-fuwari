@@ -71,11 +71,15 @@ const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&pr
 if(previewBuild){
  assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');
  assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
+ assert.ok(existsSync(join(root,'qa/live2d/controls/index.html')),'Missing Live2D layout QA');
+ assert.match(read('qa/live2d/controls/index.html'),/data-layout-preview="true"/);
+ assert.doesNotMatch(read('club/index.html'),/data-layout-preview="true"/);
  for(const w of [360,390,430]){const path='qa/mobile/'+w+'/index.html';assert.ok(existsSync(join(root,path)),'Missing preview mobile QA viewport '+w);assert.match(read(path),/<main class="mobile-qa-shell"/);assert.match(read(path),/\.mobile-qa-shell\{margin:0;background:#e4ebf3/);}
 }else{
  assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
  assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
  assert.ok(!existsSync(join(root,'qa/mobile/390/index.html')),'Mobile QA must not publish to production');
+ assert.ok(!existsSync(join(root,'qa/live2d/controls/index.html')),'Live2D fixture must not publish to production');
 }
 assert.ok(existsSync(join(root,'_astro/404.html')),'Missing assets must return 404, not the homepage');
 assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/_astro\/\*\s+! Cache-Control\s+Cache-Control: public, max-age=0, must-revalidate/,'Preview assets must revalidate');

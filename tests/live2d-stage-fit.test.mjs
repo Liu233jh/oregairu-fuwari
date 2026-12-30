@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mobileStageFit} from '../src/scripts/live2d-stage-fit.ts';
-test('mobile stage frames visible Cubism area while reserving label and motion room',()=>{
- for(const [w,h] of [[270,270],[320,300],[340,310],[390,365],[500,400],[820,500]]){
+test('unified responsive stage frames visible Cubism area while reserving label and motion room',()=>{
+ for(const [w,h] of [[270,270],[320,300],[340,310],[390,365],[500,400],[820,500],[600,515],[1000,515],[420,515]]){
   let f=mobileStageFit(w,h,1280,2000);
   assert.ok(f && f.scale>0);
   for(const [lo,hi] of [[.121,.666],[.109,.691],[.128,.691]]){

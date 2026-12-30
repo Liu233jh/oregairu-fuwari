@@ -445,7 +445,7 @@ class StageSession {
 		if (!w || !h) return;
 		const mw = target.internalModel.width, mh = target.internalModel.height;
 		if (!mw || !mh) return;
-		if (this.selectable && matchMedia("(max-width: 900px)").matches) {
+		if (this.selectable) {
             const fitted = mobileStageFit(w,h,mw,mh);
             if (fitted) {
                 target.scale.set(fitted.scale); target.anchor.set(.5,.5);
@@ -696,7 +696,7 @@ export function initLive2D() {
 	const root = document.querySelector<HTMLElement>(".l2d-console");
 	if (session && session.root === root && session.ok()) return; // duplicate Swup event is harmless
 	destroyLive2D();
-	if (!root) return;
+	if (!root || root.dataset.layoutPreview === "true") return;
 	const stage = root.querySelector<HTMLElement>("#l2d-stage");
 	const canvas = root.querySelector<HTMLCanvasElement>("#l2d-canvas");
 	if (stage && canvas) session = new StageSession(root,stage,canvas);

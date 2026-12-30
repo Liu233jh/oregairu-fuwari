@@ -1,0 +1,18 @@
+---
+import MainGridLayout from "../../../layouts/MainGridLayout.astro";
+import Live2DConsole from "../../../components/Live2DConsole.astro";
+export function getStaticPaths(){
+ if(process.env.CF_PAGES!=="1"||!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==="main")return [];
+ return [{params:{mode:"controls"}}];
+}
+---
+<MainGridLayout exhibit={true} title="Live2D 布局验收" description="体验服静态布局测试，不启动 GPU">
+ <div class="exhibit-page exhibit-content">
+  <h1 class="text-xl font-bold mb-2">体验服 · Live2D 控制台布局验收</h1>
+  <p class="text-sm text-75 mb-4">此页复用实际演出控制台，静态头像用于检查排版，不启动模型。展开主动作和姿态过渡可验证滚动区域，不代表模型功能测试。</p>
+  <Live2DConsole character="yukino" selectable layoutPreview />
+ </div>
+</MainGridLayout>
+<style>
+ :global(.l2d-console[data-layout-preview=true] .l2d-poster) { opacity:1; }
+</style>

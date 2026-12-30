@@ -1335,6 +1335,50 @@ main#swup-container:has(.wa-band) {
 .l2d-unified .l2d-panel .pill-btn { font-size:.72rem; padding:.36rem .62rem; min-height:32px; }
 .l2d-unified .l2d-extra { margin-bottom:.55rem!important; }
 .l2d-unified .l2d-extra:last-child { margin-bottom:0!important; }
+/* The stage sets the desktop row height. A size-contained control dock
+   prevents expanded details from stretching the entire exhibition. */
+.l2d-console .l2d-control-dock,.l2d-console .l2d-control-scroll { display:contents; }
+.l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-control-dock { display:none; }
+.l2d-unified .l2d-display { position:static; }
+.l2d-unified .l2d-panel h3 { display:flex; align-items:center; flex-wrap:wrap; gap:.2rem .3rem; line-height:1.35; }
+.l2d-unified .l2d-panel h3 svg,.l2d-unified .l2d-extra summary svg { flex:none; display:inline-block; margin-right:0; }
+.l2d-unified .l2d-panel h3 span,.l2d-unified .l2d-extra summary span span { min-width:0; overflow-wrap:anywhere; }
+.l2d-unified .l2d-extra summary { display:flex; align-items:center; gap:.48rem; list-style:none; line-height:1.35; min-height:1.4rem; }
+.l2d-unified .l2d-extra summary::-webkit-details-marker { display:none; }
+.l2d-unified .l2d-extra summary::before { content:""; display:block; flex:none; width:.42rem; height:.42rem; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); margin-left:.06rem; }
+.l2d-unified .l2d-extra[open] summary::before { transform:rotate(45deg); }
+.l2d-unified .l2d-extra summary>span { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .32rem; min-width:0; }
+.l2d-unified .l2d-dock-header { display:flex; justify-content:space-between; align-items:center; gap:.55rem; padding:.55rem .7rem; }
+.l2d-unified .l2d-dock-header small { display:block; font-size:.57rem; font-weight:800; letter-spacing:.10em; color:var(--c-char-dark); }
+:root.dark .l2d-unified .l2d-dock-header small { color:var(--c-char); }
+.l2d-unified .l2d-dock-header h3 { font-size:.94rem; font-weight:800; }
+.l2d-unified .l2d-dock-scroll-hint { font-size:.65rem; color:var(--text-75); white-space:nowrap; }
+.l2d-unified .l2d-control-scroll:focus-visible { outline:2px solid var(--c-char); outline-offset:-2px; }
+@media (min-width:901px) {
+ .l2d-unified .l2d-workbench { align-items:stretch; }
+ .l2d-unified .l2d-display { align-self:start; }
+ .l2d-unified .l2d-control-dock {
+  display:flex; flex-direction:column; align-self:stretch;
+  contain:size; min-height:0; min-width:0; overflow:hidden;
+  border:1px solid var(--l2d-border); border-radius:.85rem;
+  background:color-mix(in oklab,var(--c-char) 3%,var(--card-bg));
+ }
+ .l2d-unified .l2d-dock-header { flex:none; background:var(--card-bg); border-bottom:1px solid var(--l2d-border); }
+ .l2d-unified .l2d-control-scroll {
+  display:block; flex:1; min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden;
+  padding:.55rem .55rem .65rem; scrollbar-gutter:stable;
+  scrollbar-width:thin; scrollbar-color:var(--c-char) transparent; scroll-padding-block:.55rem;
+ }
+ .l2d-unified .l2d-panel { padding:.62rem .68rem; }
+ .l2d-unified .l2d-panel h3.mt-4 { margin-top:.64rem!important; }
+ .l2d-unified .l2d-extra { padding-block:.65rem; }
+ .l2d-unified .l2d-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
+@media (max-width:900px) {
+ .l2d-unified .l2d-control-dock,.l2d-unified .l2d-control-scroll { display:block; contain:none; overflow:visible; }
+ .l2d-unified .l2d-dock-header { padding:.2rem .1rem .6rem; }
+ .l2d-unified .l2d-dock-scroll-hint { display:none; }
+}
 @media (max-width:900px) {
  .l2d-unified .l2d-workbench { grid-template-columns:1fr; }
  .l2d-unified .l2d-display { position:static; }

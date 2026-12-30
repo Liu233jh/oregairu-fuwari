@@ -22,7 +22,7 @@ let dispatchVersion = 0;
 
 async function dispatch() {
 	const version = ++dispatchVersion;
-	const root = document.querySelector(".l2d-console");
+	const root = document.querySelector('.l2d-console:not([data-layout-preview="true"])');
 	// Live2D owns the root; repeated Swup events for identical DOM must not
 	// destroy its canvas. Unmount immediately on navigation away.
 	if (!root) live2dMod?.destroyLive2D();
@@ -30,7 +30,7 @@ async function dispatch() {
 	else {
 		import("./live2d-page").then(m=>{
 			live2dMod = m;
-			if (document.querySelector(".l2d-console") === root) m.initLive2D();
+			if (document.querySelector('.l2d-console:not([data-layout-preview="true"])') === root) m.initLive2D();
 		}).catch(err=>console.error("[page-init] live2d",err));
 	}
 	destroyHeroTyping();

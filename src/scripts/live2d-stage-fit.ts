@@ -1,5 +1,5 @@
 /**
- * Mobile framing uses the visible character area, not the transparent Cubism
+ * Unified stage framing uses the visible character area, not the transparent Cubism
  * canvas. Default visible geometry of the six shipped model/outfit pairs:
  * x ∈ [0.195, 0.780], y ∈ [0.109, 0.691] of their 1280×2000 canvas.
  * Reserve extra headroom/side room for idle movements and action poses.

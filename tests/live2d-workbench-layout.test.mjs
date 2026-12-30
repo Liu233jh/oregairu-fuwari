@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=p=>readFileSync(p,'utf8');
+test('desktop control dock cannot inflate stage row and mobile uses normal page flow',()=>{
+ const css=source('src/styles/custom.css');
+ const component=source('src/components/Live2DConsole.astro');
+ const desktop=css.split('@media (min-width:901px) {').at(-1).split('@media (max-width:900px) {')[0];
+ assert.match(desktop,/\.l2d-control-dock\s*\{[^}]*contain:size;[^}]*min-height:0/);
+ assert.match(desktop,/\.l2d-control-scroll\s*\{[^}]*flex:1;[^}]*overflow-y:auto/);
+ assert.match(css,/\.l2d-unified \.l2d-control-dock,\.l2d-unified \.l2d-control-scroll\s*\{ display:block; contain:none; overflow:visible;/);
+ assert.match(css,/\.l2d-unified:has\(\.l2d-stage\[data-poster=true\]\) \.l2d-control-dock\s*\{ display:none/);
+ assert.match(component,/class="l2d-control-scroll"[^>]*>[\s\S]*?<fieldset id="l2d-controls"/);
+ for(const id of ['outfit-row','pose-row','expr-row','effect-row','motion-row','transition-row','opt-follow','opt-speak'])assert.match(component,new RegExp('id="'+id+'"'));
+});
+test('layout fixture is preview-only, does not allocate Live2D or expose controls for actual loading',()=>{
+ const qa=source('src/pages/qa/live2d/[mode].astro');
+ assert.match(qa,/CF_PAGES_BRANCH==="main"\)return \[\]/);
+ assert.match(qa,/selectable layoutPreview/);
+ assert.match(source('src/scripts/page-init.ts'),/\.l2d-console:not\(\[data-layout-preview="true"\]\)/);
+ assert.match(source('src/scripts/live2d-page.ts'),/root\.dataset\.layoutPreview === "true"/);
+ assert.match(source('src/components/Live2DConsole.astro'),/disabled=\{!layoutPreview\}/);
+});
