@@ -58,7 +58,7 @@ test('wide wallpapers fill mobile with the original art and retain complete-imag
  assert.match(styles,/data-wallpaper-framing=cover\]\{object-fit:cover/);
  assert.match(styles,/data-wallpaper-focus=true[^\n]+[\s\S]{0,180}object-fit:contain/);
  const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
- assert.match(js,/mobile\.matches && !focused && scene\.motionMobile/);
+ assert.match(js,/chooseWallpaperVideo\(scene,mobile\.matches&&!focused/);
 });
 
 test('all six motion exhibits use native video or an independent scene effect',async()=>{
@@ -97,6 +97,17 @@ test('manual motion starts immediately, exposes real playback state and never si
  assert.match(js,/NotAllowedError"\?"tap":"error"/);
  assert.match(js,/on\(retry,"click"/);
  assert.match(fx,/if\(!opts.allowGpu\)/);
+ assert.match(js,/import\("\.\/hero-scene-effects\.ts"\)/);
  assert.ok(statSync('public'+data.find(s=>s.id==='rain').motionMobile).size<2_500_000);
  assert.ok(statSync('public'+data.find(s=>s.id==='bridge').motionMobile).size<800_000);
+});
+
+test('video source selection progressively falls back by device and codec',async()=>{
+ const {chooseWallpaperVideo}=await import('../src/scripts/hero-wallpaper.ts');
+ const scene=data.find(s=>s.id==='rain');
+ assert.equal(chooseWallpaperVideo(scene,true,true,true),scene.motionMobile);
+ assert.equal(chooseWallpaperVideo(scene,false,true,true),scene.motion);
+ assert.equal(chooseWallpaperVideo(scene,true,false,true),scene.motionCompat);
+ assert.equal(chooseWallpaperVideo(scene,false,false,false),undefined);
+ for(const s of data.filter(s=>s.motion))assert.ok(statSync('public'+s.motionCompat).size<2_500_000);
 });

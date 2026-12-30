@@ -38,7 +38,8 @@
     "motion": "/hero-wallpapers/v1/rain-motion-lite.mp4",
     "motionMobile": "/hero-wallpapers/v1/rain-motion-mobile-lite.mp4",
     "effect": "",
-    "motionSeconds": 96
+    "motionSeconds": 96,
+    "motionCompat": "/hero-wallpapers/v1/rain-motion-compat.webm"
   },
   {
     "id": "bridge",
@@ -49,11 +50,12 @@
     "desktop": "/hero-wallpapers/v1/bridge-1280.webp",
     "large": "/hero-wallpapers/v1/bridge-1920.webp",
     "mobileTreatment": "cover",
-    "motion": "/hero-wallpapers/v1/bridge-motion-full.mp4",
+    "motion": "/hero-wallpapers/v1/bridge-motion-lite.mp4",
     "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile-lite.mp4",
     "mobilePosition": 52,
     "effect": "",
-    "motionSeconds": 24
+    "motionSeconds": 24,
+    "motionCompat": "/hero-wallpapers/v1/bridge-motion-compat.webm"
   },
   {
     "id": "sea",

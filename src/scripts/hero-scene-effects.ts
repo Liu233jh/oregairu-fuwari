@@ -30,7 +30,7 @@ export const SCENE_PARTICLE_PRESETS={
  sakura:{rate:20*.74,life:[8,10],size:[20*.71,50*.71],velocityX:[-100,-50],velocityY:[15,100],max:200,turbulence:[35,100],start:3},
  ensemble:{rate:100,life:[1,2.25],size:[30,40],max:1000,speed:1.51,gravity:50,drag:1,vortex:300,threshold:50,repel:600,attract:500}
 } as const;
-type Particle={x:number;y:number;vx:number;vy:number;life:number;max:number;size:number;angle:number;spin:number;phase:number;color:string;shade:number;freq:number;osc:number};
+type Particle={x:number;y:number;vx:number;vy:number;life:number;max:number;size:number;angle:number;spin:number;phase:number;color:number;shade:number;freq:number;osc:number};
 const range=(lo:number,hi:number)=>lo+Math.random()*(hi-lo);
 function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:EffectOptions):EffectHandle {
  const canvas=makeCanvas(root,kind),ctx=canvas.getContext("2d",{alpha:true});
@@ -51,10 +51,13 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   const x=(dim.w-w)*(Number.isFinite(pos[0])?pos[0]:.5),y=(dim.h-h)*(Number.isFinite(pos[1])?pos[1]:.5);
   rect={x,y,w,h,scale:h/(kind==="snow"?1440:2160),fraction:Math.min(1,Math.max(.65,dim.w/(h*16/9)))};
  }
- refresh();const observer=new ResizeObserver(refresh);observer.observe(root);
+ refresh();const observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{refresh();kick();}):undefined;observer?.observe(root);
  const max=()=> Math.min(preset.max,budget<220000?70:small?110:220);
  const sprite=document.createElement("canvas");sprite.width=sprite.height=64;const sp=sprite.getContext("2d");
  if(sp){const grad=sp.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,"rgba(255,255,255,1)");grad.addColorStop(.3,"rgba(255,255,255,.76)");grad.addColorStop(.76,"rgba(255,255,255,.18)");grad.addColorStop(1,"rgba(255,255,255,0)");sp.fillStyle=grad;sp.fillRect(0,0,64,64);}
+ // Cache the unchanged petal silhouette once instead of constructing paths per frame.
+ const palette=["#ffc0f8","#ffcce8","#f9b5c6","#ffd6ff","#ffadcf","#fff0fa"];
+ const petalSprites=palette.map(color=>{const c=document.createElement("canvas");c.width=c.height=48;const g=c.getContext("2d");if(g){g.translate(24,24);const z=18;g.fillStyle=color;g.beginPath();g.moveTo(0,-z);g.bezierCurveTo(z*1.2,-z*.8,z*.85,z*.85,0,z);g.bezierCurveTo(-z*.85,z*.6,-z*1.1,-z*.5,0,-z);g.fill();}return c;});
  function spawn(x:number,y:number,age=0){
   if(particles.length>=max())return;
   const s=rect.scale,speed=kind==="ensemble"?SCENE_PARTICLE_PRESETS.ensemble.speed:1;
@@ -63,7 +66,7 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   const vx=kind==="ensemble"?range(-20,20)*s*speed:range(SCENE_PARTICLE_PRESETS[kind].velocityX[0],SCENE_PARTICLE_PRESETS[kind].velocityX[1])*s;
   const vy=kind==="ensemble"?range(-100,-20)*s*speed:range(SCENE_PARTICLE_PRESETS[kind].velocityY[0],SCENE_PARTICLE_PRESETS[kind].velocityY[1])*s;
   if(age>=life)return;
-  const color=kind==="ensemble"?`rgb(${Math.floor(range(249,255))},${Math.floor(range(173,222))},${Math.floor(range(169,255))})`:`rgb(255,${Math.floor(range(192,255))},${Math.floor(range(248,255))})`;
+  const color=Math.floor(Math.random()*palette.length);
   particles.push({x:x+vx*age,y:y+vy*age,vx,vy,life:life-age,max:life,size,angle:Math.random()*TAU,spin:kind==="sakura"?range(-5,5):range(-1.2,1.2),phase:Math.random()*TAU,color,shade:kind==="snow"?range(95,255)/255:1,freq:range(.8,1),osc:range(20,35)*s});
  }
  function ambientSpawn(age=0){
@@ -83,7 +86,7 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   if(e.target instanceof Element&&e.target.closest("[data-wallpaper-controls],button,a,#navbar-wrapper"))return;
   if(e.pointerType==="touch"&&e.type!=="pointerdown"&&!e.isPrimary)return;
   const b=root.getBoundingClientRect();
-  cursor={x:e.clientX-b.left,y:e.clientY-b.top,until:e.pointerType==="touch"?performance.now()+850:Infinity};
+  cursor={x:e.clientX-b.left,y:e.clientY-b.top,until:e.pointerType==="touch"?performance.now()+850:Infinity};kick();
  };
  const leave=(e:PointerEvent)=>{if(e.pointerType!=="touch")cursor=null;};
  root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
@@ -107,6 +110,7 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   }else delete canvas.dataset.spectrum;
   ctx.restore();
  }
+ function kick(){if(running&&!raf){last=0;raf=requestAnimationFrame(tick);}}
  function tick(ts:number){
   if(!running||!ctx)return;raf=requestAnimationFrame(tick);if(ts-last<interval)return;
   const begin=performance.now();
@@ -114,6 +118,7 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   if(last&&ts-last>100)slowFrames++;last=ts;time+=dt;
   const {w,h,dpr}=dim;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const activeCursor=cursor&&ts<cursor.until?cursor:null;
+  if(kind==="ensemble"&&!activeCursor&&particles.length===0&&!opts.focused()){cancelAnimationFrame(raf);raf=0;return;}
   const rate=kind==="ensemble"?(activeCursor?preset.rate*SCENE_PARTICLE_PRESETS.ensemble.speed:0):preset.rate*rect.fraction;
   accumulator+=dt*rate;
   while(accumulator>=1){accumulator-=1;if(kind==="ensemble"){if(activeCursor)spawn(activeCursor.x,activeCursor.y);}else ambientSpawn();}
@@ -144,8 +149,7 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
    }else{
     // Original built-in rosepetals atlas isn't bundled. Shape is the nearest local vector equivalent.
     const size=p.size/2*(kind==="ensemble"?Math.min(1,frac/.05,(1-frac)/.8):1);
-    ctx.fillStyle=p.color;ctx.globalAlpha=fade*.8;
-    ctx.beginPath();ctx.moveTo(0,-size);ctx.bezierCurveTo(size*1.2,-size*.8,size*.85,size*.85,0,size);ctx.bezierCurveTo(-size*.85,size*.6,-size*1.1,-size*.5,0,-size);ctx.fill();
+    ctx.globalAlpha=fade*.8;ctx.drawImage(petalSprites[p.color],-size*1.3,-size*1.3,size*2.6,size*2.6);
    }
    ctx.restore();
   }
@@ -154,11 +158,11 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   if(!opts.focused())delete canvas.dataset.spectrum;drawClock();
   if(!announced){announced=true;opts.onState?.(kind==="ensemble"?"interactive":"playing",kind==="ensemble"?"轻触画面或移动鼠标，樱花会跟随指尖。":undefined);}
   if(performance.now()-begin>9)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
-  if(slowFrames>=5&&budget>180000){budget=180000;interval=62;particles=particles.slice(0,70);slowFrames=0;refresh();canvas.dataset.quality="adaptive";}
+  if(slowFrames>=5&&budget>180000){budget=180000;interval=62;particles=particles.slice(0,70);slowFrames=0;refresh();canvas.dataset.quality="adaptive";}else if(slowFrames>=12&&budget<=180000&&performance.now()-begin>16){running=false;cancelAnimationFrame(raf);opts.onState?.("error","设备绘制吃力，已暂停动效以保持网站流畅。");}
 
  }
- if(ctx)raf=requestAnimationFrame(tick);
- return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();particles=[];}};
+ kick();
+ return{refresh:()=>{refresh();kick();},dispose:()=>{running=false;cancelAnimationFrame(raf);observer?.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();particles=[];}};
 }
 
 const VERTEX=`attribute vec2 a;varying vec2 v;void main(){gl_Position=vec4(a,0.,1.);v=vec2((a.x+1.)*.5,(1.-a.y)*.5);}`;
@@ -230,7 +234,7 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
  const at=(p:Pixels,x:number,y:number)=>((cap(Math.floor(y*p.h),0,p.h-1)*p.w+cap(Math.floor(x*p.w),0,p.w-1))*4);
  const frac=(x:number)=>x-Math.floor(x);
  const portrait=im.naturalWidth<im.naturalHeight,cx=portrait?.3758:0,cw=portrait?.3164:1;
- let running=true,raf=0,last=0,start=performance.now(),tx=0,ty=0,px=0,py=0,announced=false,interval=95,budget=root.clientWidth<768?50000:80000;
+ let running=true,raf=0,last=0,start=performance.now(),tx=0,ty=0,px=0,py=0,announced=false,interval=95,budget=root.clientWidth<768?50000:80000,slowFrames=0;
  let frame:ImageData,points:{i:number;x:number;y:number;alpha:number}[]=[];
  function refresh(){
   dimensions(root,canvas,budget);frame=ctx!.createImageData(canvas.width,canvas.height);points=[];
@@ -247,7 +251,7 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
  }
  const move=(e:PointerEvent)=>{const b=root.getBoundingClientRect();tx=cap((e.clientX-b.left)/b.width*2-1,-1,1);ty=cap((e.clientY-b.top)/b.height*2-1,-1,1);};
  const leave=()=>{tx=ty=0;};
- refresh();const observer=new ResizeObserver(refresh);observer.observe(root);
+ refresh();const observer=typeof ResizeObserver==="function"?new ResizeObserver(refresh):undefined;observer?.observe(root);
  root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
  canvas.dataset.renderer="canvas2d-masked";
  function tick(now:number){if(!running)return;raf=requestAnimationFrame(tick);if(now-last<interval)return;const begin=performance.now();last=now;px+=(tx-px)*.18;py+=(ty-py)*.18;
@@ -265,11 +269,11 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
   }
   ctx!.putImageData(frame,0,0);
   if(!announced){announced=true;opts.onState?.("playing","轻量海面动效 · 触摸可互动。");}
-  if(performance.now()-begin>8&&budget>30000){budget=30000;interval=125;refresh();canvas.dataset.quality="adaptive";}
+  const cost=performance.now()-begin;if(cost>8&&budget>30000){budget=30000;interval=125;refresh();canvas.dataset.quality="adaptive";}else if(cost>16){if(++slowFrames>=5){running=false;cancelAnimationFrame(raf);opts.onState?.("error","设备绘制吃力，已暂停海面动效。");}}else slowFrames=0;
 
  }
  raf=requestAnimationFrame(tick);
- return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();points=[];}};
+ return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer?.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();points=[];}};
 }
 function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
  const canvas=makeCanvas(root,"sea");let running=true,raf=0,observer:ResizeObserver|undefined,fallback:EffectHandle|undefined,loadedMasks:HTMLImageElement[]|undefined;
@@ -289,7 +293,7 @@ function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
  }
  (async()=>{
   try{
-   const im=opts.image();if(!im)throw Error("static frame unavailable");if(!im.complete||!im.naturalWidth)await im.decode();if(!running)return;
+   const im=opts.image();if(!im)throw Error("static frame unavailable");if(!im.complete||!im.naturalWidth){if(typeof im.decode==="function")await im.decode();else await new Promise<void>((resolve,reject)=>{im.addEventListener("load",()=>resolve(),{once:true});im.addEventListener("error",()=>reject(Error("image unavailable")),{once:true});});}if(!running)return;
    const masks=await loadMasks();loadedMasks=masks;if(!running)return;
    // Default to the CPU mask renderer on every device; WebGL is only an explicit future quality option.
    if(!opts.allowGpu){useFallback();return;}

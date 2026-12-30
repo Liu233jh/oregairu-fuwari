@@ -69,3 +69,7 @@
 ## 实际手机播放修订
 
 开启动态立即关闭展柜并启动，弱网不再禁用本地粒子；播放器状态显示真实加载、已开始、触摸互动或重试。视频静音且 playsinline，iOS 拒绝自动播放时提供手动按钮，超过 8 秒停止缓冲而不是卡住。手机雨景完整 96 秒缩减为 1.09 MB，天桥完整 24 秒缩减为 0.60 MB；桌面雨景为 1.69 MB。全部本地，静态默认不请求。海面所有设备默认用遮罩 CPU 后备，WebGL 保留为未来显式高画质选项，不自动创建。软件图层手机 0.05MP、桌面 0.08MP，约 10fps，自适应最低 0.03MP、8fps；粒子小画布和限帧。群像启动时短暂展示原指针发射器，再等待鼠标/触摸。系统减少动效默认尊重；明确开启后允许轻量体验。
+
+## 浏览器成熟做法及兼容策略
+
+依据 [MDN 自动播放指南](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay)、[WebKit iOS 视频播放策略](https://webkit.org/blog/6784/new-video-policies-for-ios/)、[web.dev 视频性能](https://web.dev/learn/performance/video-performance)、[MDN Canvas 优化](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) 与 [tsParticles 公开配置](https://github.com/tsparticles/tsparticles/blob/main/markdown/Options.md) 的思路：默认 CPU 轻量、视口外停止、图片先渲染、原生视频按需创建，粒子形状提前缓存，限制分辨率/帧率并在持续慢帧时主动停止。动效实现模块按需 import，不给其他页面增加渲染代码。夜海只有用户在抽屉明确选择高画质才建立 WebGL 上下文；刷新回 CPU 默认，GPU 不可用自动返回 CPU。MP4 可用优先，不支持时回退 VP8 WebM；两种都不支持或播放缓冲超时则保留原图。浏览器原生解码器可自行使用硬件或软件实现，不强制使用独显。桌面天桥另用 848×478、24fps 静音 MP4，不再默认解码 60fps。

@@ -1583,3 +1583,6 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 [data-wallpaper-indicator]{font-size:.59rem;color:#bde9d4;white-space:nowrap;border-left:1px solid #ffffff33;padding-left:.4rem}
 [data-wallpaper-retry]{font-size:.65rem;color:#fff;min-height:40px;padding:0 .65rem;border-left:1px solid #ffffff33;white-space:nowrap}
 [data-wallpaper-indicator][hidden],[data-wallpaper-retry][hidden]{display:none!important}
+
+.hero-wallpaper-quality{display:block;width:100%;border-radius:.5rem;border:1px solid #ffffff26;padding:.45rem .6rem;text-align:left;font-size:.68rem;color:#cbe5f8;margin:.3rem 0}
+.hero-wallpaper-quality[hidden]{display:none!important}.hero-wallpaper-quality[aria-pressed=true]{border-color:#97d5ff;color:#fff}

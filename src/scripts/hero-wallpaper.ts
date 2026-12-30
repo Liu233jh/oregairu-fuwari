@@ -1,6 +1,11 @@
-import { createHeroSceneEffect, type SceneEffect, type EffectHandle } from "./hero-scene-effects.ts";
+import type { SceneEffect, EffectHandle } from "./hero-scene-effects.ts";
 import { prepareWallpaperSpectrum } from "./wallpaper-spectrum.ts";
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
+type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; motionCompat?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
+// MP4 and WebM are native browser alternatives; no player library or GPU requirement.
+export function chooseWallpaperVideo(scene:Pick<Scene,"motion"|"motionMobile"|"motionCompat">,portrait:boolean,mp4:boolean,webm:boolean){
+ const primary=portrait&&scene.motionMobile?scene.motionMobile:scene.motion;
+ return mp4&&primary?primary:webm&&scene.motionCompat?scene.motionCompat:undefined;
+}
 const KEY = "spring-hero-wallpaper-v1";
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
@@ -46,13 +51,13 @@ export function initHeroWallpaper() {
 	const canAuto = () => !disposed && !busy && wallpaperAutoAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:restrained(),online:navigator.onLine,enabled});
 	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);};
  let video: HTMLVideoElement | undefined, videoScene="", failedScene="";
- let effects:EffectHandle|undefined,effectScene="";
+ let effects:EffectHandle|undefined,effectScene="",effectGeneration=0,highQuality=false;
  let videoResume:{scene:string;src:string;time:number}|undefined;
  let motionTimer: ReturnType<typeof setTimeout> | undefined, videoDeadline:ReturnType<typeof setTimeout>|undefined;
  let videoEvents:AbortController|undefined;
  type MotionState="off"|"paused"|"loading"|"playing"|"interactive"|"tap"|"error";
  let motionState:MotionState="off",stateDetail="";
- const indicator=$("[data-wallpaper-indicator]"),retry=$("[data-wallpaper-retry]");
+ const indicator=$("[data-wallpaper-indicator]"),retry=$("[data-wallpaper-retry]"),quality=$("[data-wallpaper-quality]");
  function state(value:MotionState,detail=""){
   if(motionState===value&&stateDetail===detail&&root.dataset.wallpaperMotionState===value)return;
   motionState=value;stateDetail=detail;root.dataset.wallpaperMotionState=value;
@@ -66,6 +71,7 @@ export function initHeroWallpaper() {
  function renderMotion(){
   root.dataset.wallpaperMotionEnabled=String(motionEnabled);
   motionToggle.setAttribute("aria-pressed",String(motionEnabled));
+  quality.hidden=scenes[idx].effect!=="sea";quality.setAttribute("aria-pressed",String(highQuality));quality.textContent=highQuality?"高画质 · WebGL（点击恢复轻量）":"轻量画质 · CPU（点击尝试高画质）";
   motionHint.textContent=!motionEnabled?(reduced.matches?"系统已启用减少动态；若手动开启，将使用轻量模式。":"默认静态；开启后即刻播放当前壁纸。"):stateDetail|| (motionState==="loading"?"正在加载动效，原图始终保留。":motionState==="tap"?"系统阻止自动播放，点右上角播放即可。":motionState==="error"?"动效未加载成功，已保留原图。":scenes[idx].effect==="ensemble"?"轻触屏幕或移动鼠标会出现樱花；纯享模式显示时钟。":scenes[idx].effect==="sea"?"海面与发丝微动，轻触可互动眼神。":"关闭展柜后播放；离开首屏即释放资源。");
  }
  function prepareSpectrum(){
@@ -73,7 +79,7 @@ export function initHeroWallpaper() {
   const audio=document.querySelector<HTMLAudioElement>(".spring-music audio");
   if(audio&&!audio.paused)prepareWallpaperSpectrum(audio,true);
  }
- function disposeEffect(){if(effects){effects.dispose();effects=undefined;effectScene="";}}
+ function disposeEffect(){effectGeneration++;if(effects){effects.dispose();effects=undefined;effectScene="";}}
  function suspendMotion(release=false,preserve=false){
   clearTimeout(motionTimer);clearTimeout(videoDeadline);disposeEffect();
   if(!video){if(release&&!preserve)videoResume=undefined;return;}
@@ -99,14 +105,20 @@ export function initHeroWallpaper() {
   if(scene.effect){
    if(video)suspendMotion(true);
    if(effects && effectScene===scene.id){effects.refresh();return;}
-   disposeEffect();state("loading");
-   motionTimer=setTimeout(()=>{
-    if(!canMotion() || scenes[idx].id!==scene.id)return;
+   disposeEffect();state("loading");const token=effectGeneration;
+   motionTimer=setTimeout(async()=>{
+    if(!canMotion() || scenes[idx].id!==scene.id||token!==effectGeneration)return;
     try{
-     effects=createHeroSceneEffect(root,scene.effect!,{focused:()=>focused,image:()=>frames[front].querySelector("img"),
-      onState:(value,detail)=>{if(!disposed&&scenes[idx].id===scene.id){if(value==="error")failedScene=scene.id;state(value,detail);}}});
+     const {createHeroSceneEffect}=await import("./hero-scene-effects.ts");
+     if(!canMotion()||scenes[idx].id!==scene.id||token!==effectGeneration)return;
+     effects=createHeroSceneEffect(root,scene.effect!,{focused:()=>focused,image:()=>frames[front].querySelector("img"),allowGpu:highQuality,
+      onState:(value,detail)=>{if(!disposed&&scenes[idx].id===scene.id&&token===effectGeneration){
+       if(root.dataset.wallpaperEffectFallback==="software"&&highQuality){highQuality=false;renderMotion();}
+       if(value==="error"){failedScene=scene.id;queueMicrotask(()=>{if(token===effectGeneration)disposeEffect();});}
+       state(value,detail);
+      }}});
      effectScene=scene.id;
-    }catch{failedScene=scene.id;delete root.dataset.wallpaperEffectActive;state("error","设备无法启动该动效，已保留原图。");}
+    }catch{if(token!==effectGeneration)return;failedScene=scene.id;delete root.dataset.wallpaperEffectActive;state("error","设备无法启动该动效，已保留原图。");}
    },40);
    return;
   }
@@ -129,23 +141,37 @@ export function initHeroWallpaper() {
   const listen=(type:string,fn:EventListener)=>current.addEventListener(type,fn,{signal:events.signal});
   const fail=(kind:"tap"|"error",detail:string)=>{if(video!==current)return;failedScene=scene.id;suspendMotion(true);state(kind,detail);};
   const show=()=>{if(video!==current||!canMotion()||current.paused||current.readyState<2)return;clearTimeout(videoDeadline);current.classList.add("is-playing");state("playing");};
-  listen("playing",show);listen("timeupdate",show);
-  listen("error",()=>fail("error","视频暂未加载成功，点重试即可。"));
+  let compatUsed=false,qualityAt=0,lastFrames=0,lastDropped=0,badSamples=0;
+  const checkFrames=()=>{show();if(!current.getVideoPlaybackQuality||performance.now()-qualityAt<2400)return;
+   qualityAt=performance.now();const q=current.getVideoPlaybackQuality(),frames=q.totalVideoFrames-lastFrames,dropped=q.droppedVideoFrames-lastDropped;lastFrames=q.totalVideoFrames;lastDropped=q.droppedVideoFrames;
+   if(frames>=20&&dropped/frames>.3)badSamples++;else badSamples=0;
+   if(badSamples>=2)fail("error","设备视频解码吃力，已停止以保护网站流畅。");
+  };
+  const timeout=()=>{clearTimeout(videoDeadline);videoDeadline=setTimeout(()=>fail("error","网络加载超过 8 秒，已停止以避免拖慢网站。"),8000);};
+  const play=()=>void current.play().catch((e)=>{if(e?.name==="AbortError"||video!==current||!canMotion())return;
+   if(e?.name==="NotSupportedError"&&useCompat())return;
+   fail(e?.name==="NotAllowedError"?"tap":"error",e?.name==="NotAllowedError"?"系统阻止自动播放，请点右上角播放。":"无法播放视频，已保留静态原图。");
+  });
+  const useCompat=()=>{if(compatUsed||!scene.motionCompat||!current.canPlayType('video/webm; codecs="vp8"'))return false;
+   compatUsed=true;state("loading","正在使用兼容视频格式…");current.src=scene.motionCompat;timeout();play();return true;};
+  listen("playing",show);listen("timeupdate",checkFrames);
+  listen("error",()=>{if(current.error?.code===4&&useCompat())return;fail("error","视频暂未加载成功，点重试即可。");});
   listen("waiting",()=>{if(video===current){state("loading","视频缓冲中；不影响静态首屏。");clearTimeout(videoDeadline);videoDeadline=setTimeout(()=>fail("error","网络加载超过 8 秒，已停止以避免拖慢网站。"),8000);}});
   stack.append(current);
-  const selectedSource=mobile.matches && !focused && scene.motionMobile ? scene.motionMobile : scene.motion!;
+  const selectedSource=chooseWallpaperVideo(scene,mobile.matches&&!focused,Boolean(current.canPlayType("video/mp4")),Boolean(current.canPlayType('video/webm; codecs="vp8"')));
+  if(!selectedSource){fail("error","当前浏览器不支持这套视频，已保留原图。");return;}
+  compatUsed=selectedSource===scene.motionCompat;
   const resume=videoResume?.scene===scene.id?videoResume.time:0;videoResume=undefined;
   if(resume>0)listen("loadedmetadata",()=>{if(video===current&&Number.isFinite(current.duration))current.currentTime=Math.min(resume,Math.max(0,current.duration-.15));});
   current.src=selectedSource;
-  videoDeadline=setTimeout(()=>fail("error","网络加载超过 8 秒，已停止以避免拖慢网站。"),8000);
-  void current.play().catch((e)=>{if(e?.name!=="AbortError"&&video===current&&canMotion())fail(e?.name==="NotAllowedError"?"tap":"error",e?.name==="NotAllowedError"?"系统阻止自动播放，请点右上角播放。":"无法播放视频，已保留静态原图。");});
+  timeout();play();
  }
 
 	let warm: {url:string;image:HTMLImageElement;promise:Promise<HTMLImageElement>} | undefined;
 	function preload(url:string, priority:"high"|"low" = "low") {
 		if(warm?.url===url){if(priority==="high")warm.image.fetchPriority="high";return warm.promise;}
 		const image=new Image(); image.decoding="async"; image.fetchPriority=priority; image.src=url;
-		const promise=new Promise<HTMLImageElement>((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error("wallpaper image timeout")),8500);image.decode().then(()=>{clearTimeout(timeout);resolve(image);},()=>{clearTimeout(timeout);reject(Error("wallpaper image decode"));});});
+		const promise=new Promise<HTMLImageElement>((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error("wallpaper image timeout")),8500);if(typeof image.decode==="function")image.decode().then(()=>{clearTimeout(timeout);resolve(image);},()=>{clearTimeout(timeout);reject(Error("wallpaper image decode"));});else if(image.complete&&image.naturalWidth){clearTimeout(timeout);resolve(image);}else{image.onload=()=>{clearTimeout(timeout);resolve(image);};image.onerror=()=>{clearTimeout(timeout);reject(Error("wallpaper image load"));};}});
 		warm={url,image,promise};
 		promise.catch(()=>{if(warm?.image===image) warm=undefined;});
 		return promise;
@@ -162,7 +188,7 @@ export function initHeroWallpaper() {
 		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},motionEnabled && scenes[idx].motion? Math.max(INTERVAL,((scenes[idx].motionSeconds??24)+2)*1000):INTERVAL);
 	}
 	function renderSelection(){
-		root.dataset.wallpaperScene=scenes[idx].id;
+		root.dataset.wallpaperScene=scenes[idx].id;renderMotion();
   root.dataset.wallpaperMobileTreatment=scenes[idx].mobileTreatment || "crop";
   $("[data-wallpaper-framing-hint]").hidden=!(mobile.matches && scenes[idx].mobileTreatment==="cover");
 		$("[data-wallpaper-title]").textContent=scenes[idx].title;
@@ -181,7 +207,7 @@ export function initHeroWallpaper() {
   }
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
-		busy=true; suspendMotion(true); failedScene="";
+		busy=true; suspendMotion(true); failedScene="";if(scenes[next].effect!=="sea")highQuality=false;
 		try {
 			const image=await preload(source(scenes[next]),manual?"high":"low");
 			if(disposed || token!==generation)return;
@@ -241,6 +267,7 @@ export function initHeroWallpaper() {
   status.textContent=motionEnabled?"已开启动态壁纸，正在播放当前场景":"动态壁纸已关闭";
  });
  on(retry,"click",()=>{failedScene="";motionEnabled=true;reducedOverride=reduced.matches;save();closePanel();});
+ on(quality,"click",()=>{if(scenes[idx].effect!=="sea")return;highQuality=!highQuality;failedScene="";disposeEffect();renderMotion();if(motionEnabled)closePanel();});
  on(focus,"click",()=>setFocus(!focused));
 	on(exit,"click",()=>{setFocus(false);open.focus()});
 	on(document,"keydown",((e:KeyboardEvent)=>{if(focused&&panel.hidden&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();void switchTo(desired+(e.key==="ArrowRight"?1:-1),true);return;}if(e.key!=="Escape")return;if(focused){setFocus(false);open.focus();}else if(!panel.hidden){closePanel();open.focus();}}) as EventListener);
@@ -250,10 +277,11 @@ export function initHeroWallpaper() {
 	on(reduced,"change",()=>{reducedOverride=false;if(reduced.matches){motionEnabled=false;save();}schedule();});
 	if(connection && "addEventListener" in connection)on(connection,"change",schedule);
 	on(mobile,"change",()=>{warm=undefined;void switchTo(idx,false,true);});
-	const observer=new IntersectionObserver(entries=>{visible=entries[0]?.intersectionRatio>=.25;if(!visible){if(focused)setFocus(false);if(!panel.hidden)closePanel();}schedule();},{threshold:[0,.25]});
-	observer.observe(root);
+	const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{visible=entries[0]?.intersectionRatio>=.25;if(!visible){if(focused)setFocus(false);if(!panel.hidden)closePanel();}schedule();},{threshold:[0,.25]}):undefined;
+ if(observer)observer.observe(root);
+ else{const calculate=()=>{const b=root.getBoundingClientRect(),v=Math.min(b.bottom,innerHeight)-Math.max(0,b.top)>=b.height*.25;if(v!==visible){visible=v;schedule();}};on(window,"scroll",calculate);on(window,"resize",calculate);calculate();}
 	controls.hidden=false;
 	renderAuto();state(motionEnabled?"paused":"off");renderSelection();
 	if(!enabled && pref.fixed){const selected=scenes.findIndex(s=>s.id===pref.fixed);if(selected>0)void switchTo(selected,false);}
-	teardown=()=>{disposed=true;stop();suspendMotion(true);clearTimeout(fadeTimer);generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
+	teardown=()=>{disposed=true;stop();suspendMotion(true);clearTimeout(fadeTimer);generation++;observer?.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
 }
