@@ -74,8 +74,8 @@ try:
   # Exercise the actual user path: homepage role artwork leads to the
   # individual character page (not the unified clubroom).
   for name,path in [("雪之下雪乃","character"),("由比滨结衣","yui"),("一色彩羽","iroha")]:
-   for w,h,theme in [(360,640,"light"),(390,844,"dark"),(430,932,"light")]:
-    ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=True,is_mobile=True,color_scheme=theme)
+   for w,h,theme in [(360,640,"light"),(390,844,"dark"),(430,932,"light"),(1024,640,"dark"),(1280,720,"light"),(1920,1080,"dark")]:
+    ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=w<=900,is_mobile=w<=900,color_scheme=theme)
     ctx.add_init_script(f"localStorage.setItem('theme',{json.dumps(theme)})")
     ctx.route("**/*",route_fixture)
     page=ctx.new_page()
@@ -93,13 +93,16 @@ try:
     scroller=page.locator(".l2d-control-scroll")
     expect(scroller).to_have_css("overflow-y","auto")
     page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
-    expect(page.locator(".l2d-mobile-stage-link")).to_be_visible()
+    if w<=900:expect(page.locator(".l2d-mobile-stage-link")).to_be_visible()
+    else:expect(page.locator(".l2d-mobile-stage-link")).not_to_be_visible()
     before=stage.bounding_box()
-    assert before and before["height"]>=min(h*.48,470)-2,(path,w,h,before)
+    assert before and before["height"]>=(min(h*.48,470)-2 if w<=900 else min(h-155,515)-2),(path,w,h,before)
     outer=page.evaluate("scrollY")
     # Real mouse wheel event over the controls; on a phone this is equivalent
     # to swiping that independently scrolling region.
-    box=scroller.bounding_box();page.mouse.move(box["x"]+box["width"]*.6,box["y"]+min(box["height"]*.5,70))
+    box=scroller.bounding_box()
+    if w>900:assert box["x"]>before["x"]+before["width"] and abs(box["y"]-before["y"])<100,(path,w,h,before,box)
+    page.mouse.move(box["x"]+box["width"]*.6,box["y"]+min(box["height"]*.5,70))
     page.mouse.wheel(0,650)
     page.wait_for_function("document.querySelector('.l2d-control-scroll').scrollTop>0")
     after=stage.bounding_box()

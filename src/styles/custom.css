@@ -1575,13 +1575,13 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 /* Phone interaction mode for ALL entry routes, not only /club/.
    Keep the character as the focal point: a large stage, a compact status
    strip and an independently scrolling control dock within the viewport. */
-.l2d-console:not(.l2d-unified) .l2d-dock-header, .l2d-mobile-stage-link { display:none; }
+.l2d-mobile-stage-link { display:none; }
 @media (max-width:900px) {
  .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-workbench {
   display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.35rem;
   scroll-margin-top:4.1rem;
  }
- .l2d-console .l2d-stage[data-poster=false] {
+ .l2d-console .l2d-stage {
   height:clamp(260px,49vh,470px);
   height:clamp(260px,49svh,470px);
   margin-bottom:0!important; scroll-margin-top:4.1rem;
@@ -1615,8 +1615,6 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
   scrollbar-width:thin; scrollbar-color:var(--c-char) transparent;
  }
  .l2d-console .l2d-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
- .l2d-console:not(.l2d-unified) .l2d-control-grid {grid-template-columns:1fr!important;gap:.55rem!important;margin-bottom:.55rem!important;}
- .l2d-console:not(.l2d-unified) .l2d-control-scroll .l2d-panel {padding:.7rem .75rem;margin-bottom:.55rem;border-radius:.7rem;box-shadow:none;}
  .l2d-mobile-stage-link {
   display:inline-flex; align-items:center; min-height:36px; flex:none;
   padding:.3rem .5rem; border:1px solid var(--l2d-border); border-radius:.5rem;
@@ -1633,7 +1631,7 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-workbench {
   grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; scroll-margin-top:2.5rem;
  }
- .l2d-console .l2d-stage[data-poster=false] { height:clamp(170px,64svh,280px); scroll-margin-top:2.5rem; }
+ .l2d-console .l2d-stage { height:clamp(170px,64svh,280px); scroll-margin-top:2.5rem; }
  .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-control-dock { height:clamp(165px,72svh,350px); }
 }
 
@@ -1646,3 +1644,12 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 .l2d-role-links a{display:flex;justify-content:center;align-items:center;min-width:3.1rem;min-height:40px;padding:.2rem .55rem;border-radius:.45rem;border:1px solid var(--line-divider);font-size:.77rem;font-weight:700;color:var(--text-75);white-space:nowrap}
 .l2d-role-links a[aria-current=page]{background:color-mix(in oklab,var(--role-accent) 16%,var(--card-bg));border-color:var(--role-accent);color:var(--text-90);box-shadow:inset 0 -2px 0 var(--role-accent)}
 @media(max-width:420px){.l2d-role-nav{gap:.25rem;padding:.3rem}.l2d-role-return{font-size:.67rem;gap:.2rem}.l2d-role-links{gap:.2rem}.l2d-role-links a{min-width:2.7rem;padding:.2rem .4rem}}
+
+/* Full workbench on desktop from every entry route. The existing stage sets
+   the row height; controls scroll within it, and the model stays in-frame. */
+@media (min-width:901px){
+ .l2d-unified .l2d-workbench{scroll-margin-top:5rem}
+ .l2d-unified .l2d-stage{height:clamp(280px,calc(100vh - 8.5rem),515px);height:clamp(280px,calc(100svh - 8.5rem),515px);scroll-margin-top:5rem}
+ .l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-exhibit-guide{min-height:0;height:100%;overflow:auto}
+ .l2d-standalone .l2d-stage-status{min-height:1.55rem;margin:.5rem 0 0!important}
+}
