@@ -35,6 +35,10 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
 const worksHead=read('works/index.html').split('</head>')[0];
 assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/covers\.openlibrary\.org"/);
 assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/archive\.org"/);
+const cssAssets=readdirSync(join(root,'_astro')).filter(p=>p.endsWith('.css')).map(p=>read('_astro/'+p)).join('\n');
+assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*opacity:1/,'Svelte image reveal style missing from compiled CSS');
+assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
+
 
 const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
 if(previewBuild){

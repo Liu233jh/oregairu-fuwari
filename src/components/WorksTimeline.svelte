@@ -197,8 +197,8 @@
  .cover-placeholder strong{font-size:clamp(1.2rem,3vw,2rem);font-weight:850}
  .extra .cover-placeholder{border-left-color:#ce9a4c}
  .cover-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:var(--card-bg);opacity:0;transition:opacity .18s ease}
- .cover-frame img.cover-ready{opacity:1}
- .cover-frame img.cover-unavailable{display:none}
+ .cover-frame img:global(.cover-ready){opacity:1}
+ .cover-frame img:global(.cover-unavailable){display:none}
  @media(prefers-reduced-motion:reduce){.cover-frame img{transition:none}}
  .book-check{position:absolute;right:.25rem;top:.25rem;display:grid;place-items:center;color:#fff;background:#286da4;border:1px solid #fff;border-radius:50%;width:1.5rem;height:1.5rem;font-size:.8rem;font-weight:850;box-shadow:0 1px 5px #0004}
  .book-meta{display:flex;align-items:center;justify-content:space-between;gap:.18rem;padding:.48rem .2rem .28rem;line-height:1.2;flex-wrap:wrap}
