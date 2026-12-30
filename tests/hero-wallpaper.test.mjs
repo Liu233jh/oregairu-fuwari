@@ -111,3 +111,11 @@ test('video source selection progressively falls back by device and codec',async
  assert.equal(chooseWallpaperVideo(scene,false,false,false),undefined);
  for(const s of data.filter(s=>s.motion))assert.ok(statSync('public'+s.motionCompat).size<2_500_000);
 });
+
+test('preview-only media revision avoids stale wrong-content responses while production stays cacheable',async()=>{
+ const {wallpaperMediaUrl,WALLPAPER_MEDIA_REV}=await import('../src/scripts/wallpaper-media.ts');
+ const src='/hero-wallpapers/v1/rain-motion-lite.mp4';
+ assert.equal(wallpaperMediaUrl(src,'preview.oregairu.top'),src+'?rev='+WALLPAPER_MEDIA_REV);
+ assert.equal(wallpaperMediaUrl(src,'oregairu.top'),src);
+ assert.match(readFileSync('public/_headers','utf8'),/https:\/\/preview\.oregairu\.top\/hero-wallpapers\/v1\/\*\s+! Cache-Control\s+Cache-Control: public, max-age=0, must-revalidate/);
+});

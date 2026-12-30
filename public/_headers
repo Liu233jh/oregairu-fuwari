@@ -26,3 +26,9 @@ https://preview.oregairu.top/_astro/*
 
 /hero-wallpapers/v1/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Preview media must revalidate: a stale edge can briefly serve an HTML fallback
+# for a newly deployed filename. Never cache that response for a year.
+https://preview.oregairu.top/hero-wallpapers/v1/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

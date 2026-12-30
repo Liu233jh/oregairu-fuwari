@@ -1,5 +1,6 @@
 import type { SceneEffect, EffectHandle } from "./hero-scene-effects.ts";
 import { prepareWallpaperSpectrum } from "./wallpaper-spectrum.ts";
+import { wallpaperMediaUrl } from "./wallpaper-media.ts";
 type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; motionCompat?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
 // MP4 and WebM are native browser alternatives; no player library or GPU requirement.
 export function chooseWallpaperVideo(scene:Pick<Scene,"motion"|"motionMobile"|"motionCompat">,portrait:boolean,mp4:boolean,webm:boolean){
@@ -153,7 +154,7 @@ export function initHeroWallpaper() {
    fail(e?.name==="NotAllowedError"?"tap":"error",e?.name==="NotAllowedError"?"系统阻止自动播放，请点右上角播放。":"无法播放视频，已保留静态原图。");
   });
   const useCompat=()=>{if(compatUsed||!scene.motionCompat||!current.canPlayType('video/webm; codecs="vp8"'))return false;
-   compatUsed=true;state("loading","正在使用兼容视频格式…");current.src=scene.motionCompat;timeout();play();return true;};
+   compatUsed=true;state("loading","正在使用兼容视频格式…");current.src=wallpaperMediaUrl(scene.motionCompat);timeout();play();return true;};
   listen("playing",show);listen("timeupdate",checkFrames);
   listen("error",()=>{if(current.error?.code===4&&useCompat())return;fail("error","视频暂未加载成功，点重试即可。");});
   listen("waiting",()=>{if(video===current){state("loading","视频缓冲中；不影响静态首屏。");clearTimeout(videoDeadline);videoDeadline=setTimeout(()=>fail("error","网络加载超过 8 秒，已停止以避免拖慢网站。"),8000);}});
@@ -163,7 +164,7 @@ export function initHeroWallpaper() {
   compatUsed=selectedSource===scene.motionCompat;
   const resume=videoResume?.scene===scene.id?videoResume.time:0;videoResume=undefined;
   if(resume>0)listen("loadedmetadata",()=>{if(video===current&&Number.isFinite(current.duration))current.currentTime=Math.min(resume,Math.max(0,current.duration-.15));});
-  current.src=selectedSource;
+  current.src=wallpaperMediaUrl(selectedSource);
   timeout();play();
  }
 

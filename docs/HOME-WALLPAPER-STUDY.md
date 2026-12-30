@@ -73,3 +73,5 @@
 ## 浏览器成熟做法及兼容策略
 
 依据 [MDN 自动播放指南](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay)、[WebKit iOS 视频播放策略](https://webkit.org/blog/6784/new-video-policies-for-ios/)、[web.dev 视频性能](https://web.dev/learn/performance/video-performance)、[MDN Canvas 优化](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) 与 [tsParticles 公开配置](https://github.com/tsparticles/tsparticles/blob/main/markdown/Options.md) 的思路：默认 CPU 轻量、视口外停止、图片先渲染、原生视频按需创建，粒子形状提前缓存，限制分辨率/帧率并在持续慢帧时主动停止。动效实现模块按需 import，不给其他页面增加渲染代码。夜海只有用户在抽屉明确选择高画质才建立 WebGL 上下文；刷新回 CPU 默认，GPU 不可用自动返回 CPU。MP4 可用优先，不支持时回退 VP8 WebM；两种都不支持或播放缓冲超时则保留原图。浏览器原生解码器可自行使用硬件或软件实现，不强制使用独显。桌面天桥另用 848×478、24fps 静音 MP4，不再默认解码 60fps。
+
+实测体验服部署期间出现过 MP4 请求返回 text/html 200，并被媒体路径的 immutable 长缓存覆盖。修正预览专用媒体版本查询参数，预览媒体必须重新验证 ETag；正式站的稳定媒体仍保持长缓存。这样不会把更新暂时未同步的错误响应保留一年。

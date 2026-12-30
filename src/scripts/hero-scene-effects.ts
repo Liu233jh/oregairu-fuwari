@@ -1,4 +1,5 @@
 import { readWallpaperSpectrum } from "./wallpaper-spectrum.ts";
+import { wallpaperMediaUrl } from "./wallpaper-media.ts";
 export type SceneEffect = "sakura"|"snow"|"ensemble"|"sea";
 export type EffectHandle = { dispose:()=>void; refresh:()=>void };
 type EffectOptions={focused:()=>boolean;image:()=>HTMLImageElement|null;allowGpu?:boolean;onState?:(state:"playing"|"interactive"|"error",detail?:string)=>void};
@@ -218,7 +219,7 @@ void main(){
 const maskPaths=["/hero-wallpapers/v1/sea-effect-masks.png","/hero-wallpapers/v1/sea-sway-masks.png","/hero-wallpapers/v1/sea-water-normal.png"];
 let maskPromise:Promise<HTMLImageElement[]>|undefined;
 function loadMasks(){
- if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();const timeout=setTimeout(()=>{im.src="";reject(Error("mask timeout"));},6500);im.onload=()=>{clearTimeout(timeout);resolve(im);};im.onerror=()=>{clearTimeout(timeout);reject(Error("mask unavailable: "+src));};im.src=src;}))).catch(e=>{maskPromise=undefined;throw e;});}
+ if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();const timeout=setTimeout(()=>{im.src="";reject(Error("mask timeout"));},6500);im.onload=()=>{clearTimeout(timeout);resolve(im);};im.onerror=()=>{clearTimeout(timeout);reject(Error("mask unavailable: "+src));};im.src=wallpaperMediaUrl(src);}))).catch(e=>{maskPromise=undefined;throw e;});}
  return maskPromise;
 }
 // Low-power / no-WebGL fallback. Only masked pixels are repainted at a bounded
