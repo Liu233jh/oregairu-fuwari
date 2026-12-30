@@ -1571,3 +1571,89 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 
 .hero-wallpaper-quality{display:block;width:100%;border-radius:.5rem;border:1px solid #ffffff26;padding:.45rem .6rem;text-align:left;font-size:.68rem;color:#cbe5f8;margin:.3rem 0}
 .hero-wallpaper-quality[hidden]{display:none!important}.hero-wallpaper-quality[aria-pressed=true]{border-color:#97d5ff;color:#fff}
+
+/* Phone interaction mode for ALL entry routes, not only /club/.
+   Keep the character as the focal point: a large stage, a compact status
+   strip and an independently scrolling control dock within the viewport. */
+.l2d-mobile-stage-link { display:none; }
+@media (max-width:900px) {
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-workbench {
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.35rem;
+  scroll-margin-top:4.1rem;
+ }
+ .l2d-console .l2d-stage {
+  height:clamp(260px,49vh,470px);
+  height:clamp(260px,49svh,470px);
+  margin-bottom:0!important; scroll-margin-top:4.1rem;
+ }
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-stage-status {
+  min-height:0; margin:.28rem .12rem .1rem!important; font-size:.67rem; line-height:1.35;
+ }
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-stage-footer {
+  padding:.25rem .13rem .2rem; gap:.35rem;
+ }
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-stage-footer small {display:none;}
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-stage-footer nav a {min-height:32px;}
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-control-dock {
+  display:flex; flex-direction:column; min-height:0; min-width:0;
+  height:clamp(160px,30vh,325px); height:clamp(160px,30svh,325px);
+  overflow:hidden; border:1px solid var(--l2d-border); border-radius:.8rem;
+  background:color-mix(in oklab,var(--c-char) 3%,var(--card-bg));
+ }
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-dock-header {
+  display:flex; justify-content:space-between; align-items:center; flex:none;
+  padding:.36rem .55rem; background:var(--card-bg);
+  border-bottom:1px solid var(--l2d-border); gap:.35rem;
+ }
+ .l2d-console .l2d-dock-header small { display:block; font-size:.56rem; font-weight:800; letter-spacing:.08em; color:var(--c-char-dark); }
+ :root.dark .l2d-console .l2d-dock-header small { color:var(--c-char); }
+ .l2d-console .l2d-dock-header h3 { font-size:.85rem; font-weight:800; }
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-control-scroll {
+  display:block; flex:1 1 0; min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden;
+  overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
+  touch-action:pan-y; padding:.35rem .4rem 3.5rem; scroll-padding-block:.5rem 3.5rem;
+  scrollbar-width:thin; scrollbar-color:var(--c-char) transparent;
+ }
+ .l2d-console .l2d-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
+ .l2d-mobile-stage-link {
+  display:inline-flex; align-items:center; min-height:36px; flex:none;
+  padding:.3rem .5rem; border:1px solid var(--l2d-border); border-radius:.5rem;
+  background:var(--card-bg); color:var(--c-char-dark); font-weight:750; font-size:.69rem;
+ }
+ :root.dark .l2d-mobile-stage-link { color:var(--c-char); }
+ .l2d-console .l2d-dock-scroll-hint { display:none; }
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-control-scroll::before {
+  content:"滑动控制台 · 角色留在上方"; display:block; font-size:.65rem;
+  color:var(--text-75); padding:.1rem .15rem .3rem;
+ }
+}
+@media(max-width:900px) and (orientation:landscape) and (max-height:500px) {
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-workbench {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; scroll-margin-top:2.5rem;
+ }
+ .l2d-console .l2d-stage { height:clamp(170px,64svh,280px); scroll-margin-top:2.5rem; }
+ .l2d-console:has(.l2d-stage[data-poster=false]) .l2d-control-dock { height:clamp(165px,72svh,350px); }
+}
+
+/* Unified role navigation on every independent character page. Unlike the
+   browser Back button, Return to Clubroom has a predictable destination. */
+.l2d-role-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:0 0 .65rem;padding:.38rem .5rem;border:1px solid var(--l2d-border);border-radius:.75rem;background:var(--card-bg)}
+.l2d-role-return{display:inline-flex;align-items:center;gap:.35rem;color:var(--c-char-dark);font-size:.75rem;font-weight:750;min-height:40px;padding:.2rem .35rem}
+:root.dark .l2d-role-return{color:var(--c-char)}
+.l2d-role-links{display:flex;gap:.3rem;flex:none;align-items:center}
+.l2d-role-links a{display:flex;justify-content:center;align-items:center;min-width:3.1rem;min-height:40px;padding:.2rem .55rem;border-radius:.45rem;border:1px solid var(--line-divider);font-size:.77rem;font-weight:700;color:var(--text-75);white-space:nowrap}
+.l2d-role-links a[aria-current=page]{background:color-mix(in oklab,var(--role-accent) 16%,var(--card-bg));border-color:var(--role-accent);color:var(--text-90);box-shadow:inset 0 -2px 0 var(--role-accent)}
+@media(max-width:420px){.l2d-role-nav{gap:.25rem;padding:.3rem}.l2d-role-return{font-size:.67rem;gap:.2rem}.l2d-role-links{gap:.2rem}.l2d-role-links a{min-width:2.7rem;padding:.2rem .4rem}}
+
+/* Full workbench on desktop from every entry route. The existing stage sets
+   the row height; controls scroll within it, and the model stays in-frame. */
+@media (min-width:901px){
+ .l2d-unified .l2d-workbench{scroll-margin-top:5rem}
+ .l2d-unified .l2d-stage{height:clamp(280px,calc(100vh - 8.5rem),515px);height:clamp(280px,calc(100svh - 8.5rem),515px);scroll-margin-top:5rem}
+ .l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-exhibit-guide{min-height:0;height:100%;overflow:auto}
+ .l2d-standalone .l2d-stage-status{min-height:1.55rem;margin:.5rem 0 0!important}
+}
+
+/* Clear section rhythm between the interactive stage and the two dossier cards. */
+.l2d-standalone + .character-detail-grid{margin-top:clamp(1rem,2vw,1.6rem);align-items:start}
+@media(max-width:700px){.l2d-standalone + .character-detail-grid{margin-top:1rem;margin-inline:.45rem}}

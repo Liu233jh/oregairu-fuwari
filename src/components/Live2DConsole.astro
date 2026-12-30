@@ -39,6 +39,7 @@ const cast = [
  {key:"iroha", image:iroha, en:"IROHA", role:"学生会长"},
 ] as const;
 const selected = cast.find(c=>c.key===key)!;
+const rolePages = [{key:"yukino",label:"雪乃",href:"/character/"},{key:"yui",label:"结衣",href:"/yui/"},{key:"iroha",label:"一色",href:"/iroha/"}] as const;
 const themeVars = [
 	`--c-char:${ch.theme.accent}`, `--c-char-dark:${ch.theme.accentDark}`,
 	`--c-char-soft:${ch.theme.accentSoft}`, `--stage-from:${ch.theme.stageFrom}`,
@@ -55,13 +56,19 @@ const transitionActions = [...ACTION_GROUPS.transition];
      standalone character pages retain their eager entry behavior. -->
 {!selectable && RUNTIME_SCRIPTS.map((src) => <link rel="preload" as="script" href={src} />)}
 {!selectable && <link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />}
-<div class:list={["l2d-console", {"l2d-unified":selectable}]} style={themeVars} data-selectable={String(selectable)} data-layout-preview={layoutPreview ? "true" : undefined} data-busy="false">
+<div class:list={["l2d-console", "l2d-unified", {"l2d-standalone":!selectable}]} style={themeVars} data-selectable={String(selectable)} data-layout-preview={layoutPreview ? "true" : undefined} data-busy="false">
 {selectable && <div id="character-tabs" class="l2d-cast-tabs" data-image-cohort aria-label="选择舞台角色">
   {cast.map(c=><button type="button" data-character={c.key} aria-pressed={c.key===key} style={`--tab-color:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>
    <Image src={c.image} width={240} alt="" loading="eager"/>
    <span><small>{c.en}</small><strong>{LIVE2D_CHARACTERS[c.key].name}</strong><em>{c.role}</em></span><i aria-hidden="true">●</i>
   </button>)}
 </div>}
+{!selectable && <nav class="l2d-role-nav" aria-label="角色快速切换">
+ <a class="l2d-role-return" href={url("/club/")}><Icon name="fa6-solid:arrow-left" /> 返回奉仕部</a>
+ <div class="l2d-role-links">
+  {rolePages.map(c=><a href={url(c.href)} aria-current={c.key===key?"page":undefined} style={`--role-accent:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>{c.label}</a>)}
+ </div>
+</nav>}
 <div class="l2d-workbench">
 <div class="l2d-display">
 <div class="l2d-stage mb-3" id="l2d-stage" data-character={key} data-poster={String(!layoutPreview)} data-error="false" aria-busy="false">
@@ -86,8 +93,8 @@ const transitionActions = [...ACTION_GROUPS.transition];
 </p>
 </div>
 
-{selectable && <aside class="l2d-exhibit-guide" aria-label="互动展厅导览">
- <div class="l2d-guide-heading"><small>EXHIBIT GUIDE / 互动指南</small><h3>放学后的三种相遇。</h3><p>从三位角色中任选一位入场，再亲自探索她的小动作与表情。</p></div>
+<aside class="l2d-exhibit-guide" aria-label="互动展厅导览">
+ <div class="l2d-guide-heading"><small>EXHIBIT GUIDE / 互动指南</small><h3>{selectable?"放学后的三种相遇。":ch.name+"的放学时光"}</h3><p>{selectable?"从三位角色中任选一位入场，再亲自探索她的小动作与表情。":"舞台准备完成后，可以探索她的表情、姿态和换装。也可在上方切换其他角色。"}</p></div>
  <div class="l2d-guide-features">
   <div><Icon name="fa6-solid:shirt" /><span><strong>换装与姿态</strong><small>2 套服装 · 3 种常驻姿态</small></span></div>
   <div><Icon name="fa6-solid:face-smile" /><span><strong>表情收藏</strong><small>14 种情绪变化</small></span></div>
@@ -95,13 +102,13 @@ const transitionActions = [...ACTION_GROUPS.transition];
   <div><Icon name="fa6-solid:eye" /><span><strong>实时互动</strong><small>目光跟随与口型演示</small></span></div>
  </div>
  <p class="l2d-guide-note"><Icon name="fa6-solid:circle-info" /> 角色准备完成后，此处将显示演出控制台。</p>
-</aside>}
+</aside>
 
-<!-- Desktop dock follows the left stage height; its own scroller absorbs expanded sections.
+<!-- Both desktop and mobile keep controls in a bounded, independent scroller;
      The actual fieldset still controls action availability during model loads. -->
 <div class="l2d-control-dock">
- {selectable && <header class="l2d-dock-header"><div><small>CONTROL ROOM / 演出控制</small><h3>互动控制台</h3></div><span class="l2d-dock-scroll-hint">向下滚动查看更多 ↓</span></header>}
- <div class="l2d-control-scroll" role={selectable?"region":undefined} aria-label={selectable?"互动控制台 · 可滚动":undefined} tabindex={selectable?0:undefined}>
+ <header class="l2d-dock-header"><div><small>CONTROL ROOM / 演出控制</small><h3>互动控制台</h3></div><span class="l2d-dock-scroll-hint">向下滚动查看更多 ↓</span><a class="l2d-mobile-stage-link" href="#l2d-stage" data-no-swup>回到舞台 ↑</a></header>
+ <div class="l2d-control-scroll" role="region" aria-label="互动控制台 · 可滚动" tabindex="0">
 <fieldset id="l2d-controls" class="l2d-controls" disabled={!layoutPreview}>
 <legend class="sr-only">角色互动控制</legend>
 <div class="l2d-control-grid grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">

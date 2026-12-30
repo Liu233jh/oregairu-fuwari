@@ -482,19 +482,12 @@ class StageSession {
 		if (!w || !h) return;
 		const mw = target.internalModel.width, mh = target.internalModel.height;
 		if (!mw || !mh) return;
-		if (this.selectable) {
-            const fitted = mobileStageFit(w,h,mw,mh);
-            if (fitted) {
-                target.scale.set(fitted.scale); target.anchor.set(.5,.5);
-                target.x=fitted.x; target.y=fitted.y;
-                return;
-            }
+        // All four routes use the same bounded workbench and grounded fit.
+        const fitted = mobileStageFit(w,h,mw,mh);
+        if (fitted) {
+            target.scale.set(fitted.scale); target.anchor.set(.5,.5);
+            target.x=fitted.x; target.y=fitted.y;
         }
-        const refH = this.selectable ? Math.max(h, Math.min(640, w * 1.16)) : Math.max(h, 640);
-		const scale = Math.min(w/mw, refH/mh) * .95;
-		target.scale.set(scale); target.anchor.set(.5, .5);
-		target.x = w / 2;
-		target.y = h / 2 + Math.max(0, mh * scale-h) * .38;
 	}
 	resize() {
 		if (!this.app || this.resizeFrame) return;
@@ -660,11 +653,22 @@ class StageSession {
 		const ok = await this.motion(target,"Action",i);
 		if (current() && !ok) this.announce("动作暂未加载，请重试");
 	}
+	/** Keep the active figure in view if a user reached a control while
+	 * the outer page (rather than the control pane) was partially scrolled. */
+	revealStage() {
+		if(this.stage.dataset.poster!=="false")return;
+		const stage=this.stage.getBoundingClientRect();
+		const nav=document.getElementById("navbar-wrapper")?.getBoundingClientRect();
+		const top=Math.max(0,Math.min(nav?.bottom||0, Math.max(0,nav?.height||0)));
+		const bottom=(window.visualViewport?.offsetTop||0)+(window.visualViewport?.height||window.innerHeight);
+		if(stage.top<top-12||stage.bottom>bottom+12)this.stage.scrollIntoView({block:"start",behavior:"instant"});
+	}
 	bind() {
 		const signal = this.events.signal;
 		this.root.addEventListener("click", e => {
 			const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
 			if (!b || b.disabled || b.closest("fieldset:disabled")) return;
+			if(b.closest("#l2d-controls"))this.revealStage();
 			if (b.id === "l2d-activate") { this.request(this.desired); return; }
 			if (b.dataset.character && b.closest("#character-tabs") && validKey(b.dataset.character)) {
 				const key = b.dataset.character;
@@ -681,6 +685,7 @@ class StageSession {
 		}, { signal });
 		this.root.addEventListener("change", e => {
 			const b = e.target as HTMLInputElement;
+			if(b.closest("#l2d-controls"))this.revealStage();
 			if (b.id === "opt-follow") { this.follow = b.checked; if (!this.follow) this.resetFocus(); this.announce(this.follow ? "目光跟随已开启" : "目光跟随已关闭"); }
 			if (b.id === "opt-speak") { this.speaking = b.checked; if (this.speaking) this.startLip(); else this.stopLip(); this.announce(this.speaking ? "正在演示说话口型…" : "口型演示已停止"); }
 		}, { signal });

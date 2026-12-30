@@ -15,7 +15,6 @@ let live2dMod:any=null;
 let quoteModule: Promise<typeof import("./quotes-page")> | null = null;
 import { initHeroWallpaper } from "./hero-wallpaper";
 import { initHeroTyping } from "./hero-typing";
-import { initImageCohorts } from "./image-cohorts";
 import { initHeroScroll } from "./hero-scroll";
 
 let scheduled = false;
@@ -28,7 +27,6 @@ async function dispatch() {
 	const main = document.querySelector<HTMLElement>("main");
 	if (main === initializedMain) return;
 	initializedMain = main;
-	initImageCohorts();
 	const version = ++dispatchVersion;
 	const root = document.querySelector('.l2d-console:not([data-layout-preview="true"])');
 	// Live2D owns the root; repeated Swup events for identical DOM must not

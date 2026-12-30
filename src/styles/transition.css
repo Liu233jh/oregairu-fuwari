@@ -47,3 +47,20 @@ html.is-animating .transition-swup-fade {
  .onload-animation { animation:none; opacity:1; transform:none; }
  html.is-changing .transition-swup-fade { transition:none; transform:none; opacity:1; }
 }
+
+/* Immediate feedback, then keep the old page readable until the new one is styled. */
+button, a[href] { touch-action: manipulation; }
+#navbar a[data-nav-active], #navbar-wrapper a[data-nav-active],
+html[data-nav-pending] #nav-menu-switch {
+ background-color: var(--btn-regular-bg-active);
+ color: var(--accent-ink);
+}
+a[data-nav-active] { outline: 2px solid var(--primary); outline-offset: -2px; }
+#nav-loading-status {
+ position:fixed; z-index:101; top:calc(env(safe-area-inset-top,0px) + 5rem);
+ left:50%; transform:translateX(-50%); pointer-events:none;
+ padding:.37rem .75rem; border-radius:99px; border:1px solid var(--line-divider);
+ background:var(--card-bg); color:var(--accent-ink);
+ font-size:.75rem; font-weight:700; white-space:nowrap;
+}
+#nav-loading-status[hidden] { display:none !important; }
