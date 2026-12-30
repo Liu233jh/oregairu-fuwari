@@ -21,22 +21,23 @@
  const topic=a=>categories[a.category]||'other';
  onMount(()=>{
   slug=new URLSearchParams(location.search).get('slug')||'';
-  let alive=true,epoch=0,controller,etag='',inFlight=false;
+  let alive=true,epoch=0,controller,etag='',revision='',inFlight=false;
   const refresh=async()=>{
    const id=++epoch;controller?.abort();controller=new AbortController();inFlight=true;
    try{
-    const r=await fetch(url('/api/articles'+(slug?'?slug='+encodeURIComponent(slug):'')),{cache:'no-store',signal:controller.signal,headers:etag?{'If-None-Match':etag}:{}});
+    const r=await fetch(url('/api/articles?'+new URLSearchParams({...slug?{slug}:{},...revision?{revision}:{}})),{cache:'no-store',signal:controller.signal,headers:etag?{'If-None-Match':etag}:{}});
     if(!alive||id!==epoch)return;
     if(r.status===304){error='';return;}
-    if(slug&&r.status===404){etag='';article=null;error='该文章不存在或已下架。';return;}
+    if(slug&&r.status===404){etag='';revision='';article=null;error='该文章不存在或已下架。';return;}
     if(!r.ok)throw Error('not available');
-    const d=await r.json();
+    const d=await r.json();if(!alive||id!==epoch)return;
+    if(d.unchanged){error='';return;}
     if(slug){
      if(!d.article)throw Error('invalid article');
      const Body=OnlineArticleBody||(await import('./OnlineArticleBody.svelte')).default;
      if(!alive||id!==epoch)return;OnlineArticleBody=Body;article=d.article;
     }else{if(!Array.isArray(d.articles))throw Error('invalid article list');articles=d.articles;}
-    etag=r.headers.get('etag')||'';error='';
+    etag=r.headers.get('etag')||'';revision=typeof d.revision==='string'?d.revision:'';error='';
    }catch{if(alive&&id===epoch)error=slug?'在线文章暂时无法更新，请稍后重试。':'在线文章暂时无法更新，已收录的专栏仍可阅读。';}
    finally{if(alive&&id===epoch){loading=false;inFlight=false;}}
   };

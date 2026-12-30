@@ -174,6 +174,8 @@ test('public article snapshots revalidate with 304; edit, publication and deleti
  assert.equal(initial.status,200);assert.match(initial.headers.get('etag'),/^"[a-f0-9]{64}"$/);
  assert.equal((await detail(initial.headers.get('etag'))).status,304);
  assert.equal((await list(listInitial.headers.get('etag'))).status,304);
+ const revision=(await listInitial.json()).revision;assert.match(revision,/^[a-f0-9]{64}$/);
+ const unchanged=await endpoint('/api/articles?revision='+revision)();assert.deepEqual(await unchanged.json(),{unchanged:true,revision});
  const updated=await edit(f,a,{status:'published',title:'新题目',content:'新正文'});assert.equal((await detail(initial.headers.get('etag'))).status,200);
  assert.equal((await list(listInitial.headers.get('etag'))).status,200);
  await edit(f,updated,{status:'draft'});assert.equal((await detail(initial.headers.get('etag'))).status,404);
