@@ -1,140 +1,195 @@
 <script>
  import TurnstileWidget from './TurnstileWidget.svelte';
- import {onMount} from 'svelte';
- let previewSite=false;
- let mode='password',password='',confirmation='',resetForUser=false;
- function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';password='';confirmation='';}
- function closePanel(){open=false;password='';confirmation='';if(resetForUser){resetForUser=false;changeEmail();mode='password';}}
- function togglePanel(){if(busy)return;if(open){closePanel();return}open=true;msg='';}
- function openReset(){if(busy)return;resetForUser=!!user;changeEmail();mode='password-reset';email=user?.email||email;open=true;}
- function cancelReset(){if(busy)return;resetForUser=false;changeEmail();mode='password';password='';confirmation='';}
- // A logged-in user already knows their own role; do not probe or expose
- // configured admin addresses in a logged-out registration/reset form.
- $: newPasswordMinimum=resetForUser&&user?.role==='admin'?15:12;
- const validNewPassword=()=>[...password].length>=newPasswordMinimum&&[...password].length<=128&&new TextEncoder().encode(password).length<=512;
- let root; let user=null,open=false,email='',code='',msg='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0;
- const notify=()=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}))};
- async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user}catch{}}
- function changeEmail(){if(busy)return;sent=false;resending=false;sentAt=0;code='';tsToken='';msg='';password='';confirmation='';}
- function startResend(){if(busy)return;if(Date.now()-sentAt<60000){msg='请等待1分钟再重新获取验证码';return}resending=true;tsToken='';msg=mode!=='register'?'请点击重新发送；已收到邮件可先尝试登录。':'请验证后重新发送；如果已收到上一封邮件，可先尝试登录。';}
+ import {onMount,tick} from 'svelte';
+ let previewSite=false,root,dialog,menuOpen=false,modalOpen=false,user=null;
+ let mode='password',email='',password='',confirmation='',code='',msg='',notice='',sent=false,busy=false,tsToken='',widget,resending=false,sentAt=0,now=Date.now(),showPassword=false,setPassword=true,resetForUser=false;
+ $: isRegistration=mode==='register';
+ $: isReset=mode==='password-reset';
+ $: wantsPassword=isReset||(isRegistration&&setPassword);
+ $: minimum=resetForUser&&user?.role==='admin'?10:8;
+ $: waitSeconds=Math.max(0,Math.ceil((sentAt+60000-now)/1000));
+ $: title=isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
+ $: description=isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
+ const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
+ async function load(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return false;user=(await r.json()).user??null;return true}catch{return false}}
+ function clearStep(){sent=false;resending=false;sentAt=0;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
+ async function focusEntry(){await tick();dialog?.querySelector('[data-focus]')?.focus()}
+ async function switchMode(value){if(busy)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
+ async function openAuth(value='password'){
+  if(busy)return;
+  menuOpen=false;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;
+  if(resetForUser)email=user.email;
+  modalOpen=true;await tick();
+  if(dialog&&!dialog.open)dialog.showModal();
+  await focusEntry();
+ }
+ function closeAuth(){if(busy)return;dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';}
+ function cancelDialog(e){e.preventDefault();closeAuth()}
+ function closeBackdrop(e){if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeAuth()}}
+ function togglePanel(){if(busy)return;if(user){menuOpen=!menuOpen;msg=''}else openAuth()}
+ function openReset(){openAuth('password-reset')}
+ function backToEmail(){if(busy)return;clearStep();focusEntry()}
+ function startResend(){if(busy||waitSeconds>0)return;resending=true;tsToken='';msg='';notice='';if(!isRegistration)sendCode();}
+ function cancelResend(){resending=false;tsToken='';msg='';notice='';focusEntry();}
+ const cleanEmail=()=>email.trim().toLowerCase();
+ const emailValid=()=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail());
+ function newPasswordValid(){const n=[...password].length;return n>=minimum&&n<=15&&password===confirmation}
  async function sendCode(){
   if(busy||mode==='password'||(sent&&!resending))return;
-  email=email.trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg='先填正确的邮箱';return}
-  if(mode==='register'&&!tsToken){msg='请先完成人机验证';return}
-  busy=true;msg='';let success=false;
+  email=cleanEmail();if(!emailValid()){msg='请输入正确的邮箱地址。';return;}
+  if(isRegistration&&!tsToken){msg='请先完成人机验证。';return;}
+  busy=true;msg='';notice='';let success=false;
   try{
    const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
    const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='register'?'验证码已发送，10分钟内有效，请使用最新邮件。':'若邮箱已在本站注册，请查收验证码（10分钟内有效）。首次访问请先注册；如刚获取过其他验证码，等待1分钟后重发。'}
-   else msg=d.error||'发送失败，请重试';
-  }catch{msg='网络不太顺，稍后再试'}
-  finally{tsToken='';if(!success)widget?.reset();busy=false}
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();now=sentAt;code='';notice=isRegistration?'验证码已发送，10 分钟内有效。':'若该邮箱已注册，验证码将发送至邮箱。请查收最新邮件。';}
+   else msg=d.error||'暂时无法发送，请重试。';
+  }catch{msg='网络连接异常，请稍后重试。';}
+  finally{tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
+ }
+ async function finishAuth(d){
+  const loaded=await load();
+  if(!loaded||!user||user.id!==d.user.id){msg='未能确认浏览器登录状态，请刷新后检查，必要时重新登录。';return false;}
+  dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';notify();return true;
  }
  async function loginPassword(){
-  if(busy)return;
-  email=email.trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!password){msg='请填写邮箱和密码';return}
+  if(busy)return;email=cleanEmail();if(!emailValid()||!password){msg='请填写邮箱与密码。';return;}
+  busy=true;msg='';
+  try{const r=await fetch('/api/auth/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();
+   if(!r.ok||!d.user){msg=d.error||'登录失败，请重试。';return;}
+   await finishAuth(d);
+  }catch{msg='网络连接异常，请稍后重试。';}finally{busy=false;password='';}
+ }
+ async function confirmCode(){
+  if(busy||!sent)return;code=code.trim();
+  if(!/^\d{6}$/.test(code)){msg='请输入 6 位数字验证码。';return;}
+  if(wantsPassword&&!newPasswordValid()){msg=password!==confirmation?'两次输入的密码不一致。':`请输入 ${minimum}–15 个字符的密码。`;return;}
   busy=true;msg='';
   try{
-   const r=await fetch('/api/auth/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});
-   const d=await r.json();
-   if(!r.ok||!d.user){msg=d.error||'登录失败，请重试';return}
-   user=d.user;await load();
-   if(!user){msg='浏览器未保存登录状态，请重新登录。';return}
-   closePanel();notify();
-  }catch{msg='网络不太顺，稍后再试'}finally{busy=false;password=''}
+   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code,...(wantsPassword?{password}:{})})});const d=await r.json();
+   if(!r.ok||!d.user){msg=d.error||'验证失败，请重试。';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（剩余 '+d.remaining+' 次）';return;}
+   await finishAuth(d);
+  }catch{msg='网络连接异常，请稍后重试。';}finally{busy=false;}
  }
- async function login(){
-  if(busy||!sent)return;
-  code=code.trim();
-  if(!/^\d{6}$/.test(code)){msg='请填写6位数字验证码';return}
-  if((mode==='password-reset'||(mode==='register'&&password))&&(!validNewPassword()||password!==confirmation)){msg=`请输入一致的${newPasswordMinimum}–128字符密码（管理员至少15字符）`;return}
-  busy=true;msg='';
-  try{
-   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code,...((mode==='password-reset'||mode==='register')&&password?{password}:{})})});
-   const d=await r.json();
-   if(!r.ok||!d.user){msg=d.error||'登录失败，请重试';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（还可尝试 '+d.remaining+' 次）';return}
-   code='';sent=false;resending=false;sentAt=0;tsToken='';user=d.user;await load();
-   if(!user){msg='验证码已通过，但浏览器未保存登录状态。请使用浏览器打开本站后重新获取验证码。';return}
-   resetForUser=false;mode='password';closePanel();notify();
-  }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
- }
- async function logout(){try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试';return}user=null;open=false;notify()}catch{msg='退出失败，请重试'}}
- onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const closeOutside=e=>{if(open&&!root?.contains(e.target)&&!busy)closePanel()};const closeEscape=e=>{if(e.key==='Escape'&&!busy)closePanel()};document.addEventListener('pointerdown',closeOutside);document.addEventListener('keydown',closeEscape);const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onReset=()=>openReset();const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);document.addEventListener('visibilitychange',onVisible);load();return()=>{document.removeEventListener('pointerdown',closeOutside);document.removeEventListener('keydown',closeEscape);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);document.removeEventListener('visibilitychange',onVisible)}});
-
+ async function logout(){if(busy)return;busy=true;msg='';try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试。';return}user=null;menuOpen=false;notify()}catch{msg='退出失败，请重试。'}finally{busy=false}}
+ onMount(()=>{
+  previewSite=window.location.hostname==='preview.oregairu.top';
+  const timer=setInterval(()=>{if(sent)now=Date.now()},1000);
+  const outside=e=>{if(menuOpen&&!root?.contains(e.target)&&!busy)menuOpen=false};
+  const escape=e=>{if(e.key==='Escape'&&menuOpen&&!busy)menuOpen=false};
+  const onAuth=e=>{user=e.detail?.user??null};
+  const onOpen=e=>{if(!user)openAuth(e.detail?.mode==='register'?'register':'password')};
+  const onReset=()=>openReset();
+  const onVisible=async()=>{if(document.hidden)return;const before=user?.id+':'+user?.role;if(await load()&&before!==user?.id+':'+user?.role)notify()};
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);document.addEventListener('visibilitychange',onVisible);
+  window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);load();
+  return()=>{clearInterval(timer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset)};
+ });
 </script>
+
 <div class="relative" bind:this={root}>
- <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={open} on:click={togglePanel}>{user?user.nickname:'游客 · 登录'}</button>
- {#if open}
- <div class="panel auth-panel card-base absolute right-0 top-12 w-80 max-w-[86vw] p-5 z-50">
-  {#if user&&!resetForUser}
-   <div class="flex items-center gap-3">
-    <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
-    <div class="min-w-0"><p class="font-bold truncate">{user.nickname}</p><p class="text-sm opacity-60 truncate">{user.email}</p></div>
-   </div>
-   {#if user.role==='admin'}<a class="menu" on:click={()=>open=false} href="/admin/panel/">❄ 站长后台</a><a class="menu" on:click={()=>open=false} href="/admin/">✎ 在线编辑器</a>{/if}
-   <a class="menu" on:click={()=>open=false} href="/me/">个人中心</a><a class="menu" on:click={()=>open=false} href="/articles/">春学专栏</a>
-   <button class="menu text-left w-full" on:click={openReset}>设置 / 修改密码</button>
-   <button class="menu text-left w-full" on:click={logout}>退出登录</button>
-  {:else}
-   <p class="font-bold text-lg">{mode==='password-reset'?'设置 / 重置密码':'欢迎回来'}</p>
-   <p class="text-sm opacity-60 mb-3">{mode==='password-reset'?'先验证原邮箱，然后设置新密码；重置后其他登录会话失效。':mode==='register'?'新用户完成邮箱与人机验证即可注册。':'邮箱密码和验证码都可以登录。'}</p>
-   {#if previewSite}<p class="text-xs opacity-75 mb-3">先行体验服：账号与正式服独立。首次来这里请先注册。</p>{/if}
-   {#if !sent&&mode!=='password-reset'}<div class="auth-modes" aria-label="认证方式">
-    <button type="button" class:chosen={mode==='password'} aria-pressed={mode==='password'} disabled={busy} on:click={()=>setMode('password')}>密码登录</button>
-    <button type="button" class:chosen={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>setMode('login')}>验证码登录</button>
-    <button type="button" class:chosen={mode==='register'} aria-pressed={mode==='register'} disabled={busy} on:click={()=>setMode('register')}>注册</button>
-   </div>{/if}
-   <input class="field" bind:value={email} type="email" autocomplete="email" aria-label="邮箱" disabled={busy||sent||resetForUser} placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&(mode==='password'?loginPassword():sendCode())}>
-   {#if mode==='password'}
-    <input class="field" type="password" bind:value={password} aria-label="密码" autocomplete="current-password" maxlength="256" placeholder="密码" disabled={busy} on:keydown={e=>e.key==='Enter'&&loginPassword()}>
-    <button class="primary" disabled={busy||!email||!password} on:click={loginPassword}>{busy?'登录中…':'登录'}</button>
-    <button class="reset-link" type="button" disabled={busy} on:click={openReset}>还没设置密码 / 忘记密码？</button>
-   {:else}
-    {#if !sent||resending}
-     {#if mode==='register'}<TurnstileWidget bind:token={tsToken} bind:this={widget} />{/if}
-     <button class="primary" disabled={busy||(mode==='register'&&!tsToken)} on:click={sendCode}>{busy?'发送中…':sent?'重新发送验证码':'发送验证码'}</button>
-    {/if}
-    {#if sent}
-     <input class="field code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" aria-label="6位验证码" maxlength="6" placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&mode==='login'&&login()}>
-     {#if mode==='password-reset'||mode==='register'}
-      <input class="field" type="password" bind:value={password} aria-label="新密码" autocomplete="new-password" maxlength="256" placeholder={mode==='register'?`设置密码（可选，至少${newPasswordMinimum}字符）`:`新密码（至少${newPasswordMinimum}字符）`} aria-describedby="password-policy-hint" disabled={busy}>
-      <p id="password-policy-hint" class="password-policy-hint">普通用户12–128字符，管理员15–128字符。推荐使用长口令。</p>
-      {#if password}<input class="field" type="password" bind:value={confirmation} aria-label="确认新密码" autocomplete="new-password" maxlength="256" placeholder="确认密码" disabled={busy} on:keydown={e=>e.key==='Enter'&&login()}>{/if}
-     {/if}
-     <button class="primary" disabled={busy} on:click={login}>{busy?'处理中…':mode==='password-reset'?'验证并设置密码':mode==='login'?'登录':'注册'}</button>
-     <div class="retry-actions">
-      {#if resending}<button disabled={busy} on:click={()=>{resending=false;tsToken='';msg='可直接输入已收到的验证码。'}}>取消重发</button>{:else}<button disabled={busy} on:click={startResend}>重新获取</button>{/if}
-      {#if !resetForUser}<button disabled={busy} on:click={changeEmail}>更换邮箱</button>{/if}
-     </div>
-    {/if}
-    {#if mode==='password-reset'}<button class="reset-link" type="button" disabled={busy} on:click={cancelReset}>返回{resetForUser?'个人菜单':'登录'}</button>{/if}
-   {/if}
-  {/if}
-  {#if msg}<p class="msg">{msg}</p>{/if}
+ <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={menuOpen||modalOpen} aria-haspopup={user?'true':'dialog'} on:click={togglePanel}>{user?user.nickname:'游客 · 登录'}</button>
+ {#if menuOpen&&user}
+ <div class="account-menu card-base absolute right-0 top-12 z-50">
+  <div class="identity"><span class="avatar">{user.nickname?.slice(0,1)||'雪'}</span><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{/if}</div></div>
+  {#if user.role==='admin'}<a class="menu" on:click={()=>menuOpen=false} href="/admin/panel/">❄　站长后台</a><a class="menu" on:click={()=>menuOpen=false} href="/admin/">✎　在线编辑器</a>{/if}
+  <a class="menu" on:click={()=>menuOpen=false} href="/me/">个人中心 ↗</a>
+  <button type="button" class="menu" on:click={openReset}>设置 / 修改密码</button>
+  <button type="button" class="menu logout" disabled={busy} on:click={logout}>退出当前设备</button>
+  {#if msg}<p class="feedback" role="alert">{msg}</p>{/if}
  </div>
+ {/if}
+ {#if modalOpen}
+ <dialog bind:this={dialog} class="auth-dialog" aria-labelledby="auth-title" on:cancel={cancelDialog} on:click={closeBackdrop}>
+  <header class="auth-heading">
+   <div class="auth-brand"><span class="brand-mark">奉</span><div><span>OREGAIRU / MEMBER</span><small>奉仕部 · 会员档案</small></div></div>
+   <button type="button" class="close" aria-label="关闭登录窗口" disabled={busy} on:click={closeAuth}>×</button>
+  </header>
+  <div class="auth-body">
+   {#if isRegistration||isReset}
+   <div class="steps" aria-label={sent?'第2步，共2步':'第1步，共2步'}><span class:active={!sent}><b>{sent?'✓':'1'}</b>邮箱验证</span><i></i><span class:active={sent}><b>2</b>{isReset?'设置密码':'完成注册'}</span></div>
+   {/if}
+   <h2 id="auth-title">{title}</h2><p class="intro">{description}</p>
+   {#if previewSite}<div class="environment-note"><span>体验服</span><p>账号与正式服独立，首次来访请注册。</p></div>{/if}
+   {#if !isRegistration&&!isReset&&!sent}
+   <div class="auth-tabs" aria-label="登录方式">
+    <button type="button" class:active={mode==='password'} aria-pressed={mode==='password'} disabled={busy} on:click={()=>switchMode('password')}>密码登录</button>
+    <button type="button" class:active={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>switchMode('login')}>邮箱验证码</button>
+   </div>
+   {/if}
+   {#if !sent}
+   <form on:submit|preventDefault={mode==='password'?loginPassword:sendCode} novalidate>
+    <label for="auth-email">邮箱</label>
+    <input id="auth-email" class="field" data-focus type="email" autocomplete="email" bind:value={email} disabled={busy||resetForUser} placeholder="name@example.com">
+    {#if mode==='password'}
+     <div class="field-label"><label for="auth-password">密码</label><button type="button" class="text-link" disabled={busy} on:click={openReset}>忘记密码？</button></div>
+     <div class="password-field"><input id="auth-password" class="field" type={showPassword?'text':'password'} bind:value={password} autocomplete="current-password" maxlength="256" placeholder="输入密码" disabled={busy}><button type="button" class="reveal" aria-label={showPassword?'隐藏密码':'显示密码'} on:click={()=>showPassword=!showPassword}>{showPassword?'隐藏':'显示'}</button></div>
+     <button type="submit" class="primary" disabled={busy||!email||!password}>{busy?'登录中…':'登录'}</button>
+    {:else}
+     {#if isRegistration}<div class="verification"><span class="field-hint">请完成安全验证后继续。</span><TurnstileWidget bind:token={tsToken} bind:this={widget}/></div>{/if}
+     <button type="submit" class="primary" disabled={busy||!email||(isRegistration&&!tsToken)}>{busy?'发送中…':'发送验证码'}</button>
+     {#if isReset}<p class="small-note">密码重置后，其他设备的登录会话将退出。</p>{/if}
+    {/if}
+   </form>
+   {:else if resending}
+   <div class="mail-summary"><span>发送至</span><strong>{email}</strong></div>
+   {#if isRegistration}<TurnstileWidget bind:token={tsToken} bind:this={widget}/>{/if}
+   <button type="button" class="primary" disabled={busy||(isRegistration&&!tsToken)} on:click={sendCode}>{busy?'发送中…':'重新发送验证码'}</button>
+   <button type="button" class="text-link back" disabled={busy} on:click={cancelResend}>返回输入已收到的验证码</button>
+   {:else}
+   <div class="mail-summary"><div><span>验证邮箱</span><strong>{email}</strong></div>{#if !resetForUser}<button type="button" class="text-link" disabled={busy} on:click={backToEmail}>更换</button>{/if}</div>
+   <form on:submit|preventDefault={confirmCode} novalidate>
+    <div class="field-label"><label for="auth-code">6 位验证码</label><button type="button" class="text-link" disabled={busy||waitSeconds>0} on:click={startResend}>{waitSeconds>0?waitSeconds+' 秒后重发':'重新发送'}</button></div>
+    <input id="auth-code" data-focus class="field otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} placeholder="000000" disabled={busy}>
+    {#if isRegistration}<label class="option"><input type="checkbox" bind:checked={setPassword} disabled={busy}>同时设置登录密码</label>{/if}
+    {#if wantsPassword}
+     <label for="auth-new-password">新密码</label>
+     <div class="password-field"><input id="auth-new-password" class="field" type={showPassword?'text':'password'} bind:value={password} autocomplete="new-password" maxlength="30" placeholder={minimum+'–15 个字符'} disabled={busy} aria-describedby="auth-password-rule"><button type="button" class="reveal" aria-label={showPassword?'隐藏密码':'显示密码'} on:click={()=>showPassword=!showPassword}>{showPassword?'隐藏':'显示'}</button></div>
+     <p class="field-hint" id="auth-password-rule">普通用户 8–15 字符，管理员 10–15 字符。不强制符号，请避免常见弱密码。</p>
+     <label for="auth-confirm">确认密码</label><input id="auth-confirm" class="field" type={showPassword?'text':'password'} bind:value={confirmation} autocomplete="new-password" maxlength="30" placeholder="再输入一次密码" disabled={busy}>
+    {:else if isRegistration}<p class="small-note">可直接使用邮箱验证码登录，稍后在个人中心设置密码。</p>{/if}
+    <button type="submit" class="primary" disabled={busy||code.length!==6}>{busy?'正在验证…':isRegistration?'完成注册':isReset?'验证并设置密码':'验证并登录'}</button>
+   </form>
+   {/if}
+   {#if msg}<div class="feedback" role="alert">{msg}</div>{:else if notice}<div class="notice" role="status">{notice}</div>{/if}
+   <footer class="auth-footer">
+    {#if isRegistration}<span>已有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('password')}>返回登录</button>
+    {:else if isReset}<button type="button" class="text-link" disabled={busy} on:click={resetForUser?closeAuth:()=>switchMode('password')}>← {resetForUser?'返回个人菜单':'返回登录'}</button>
+    {:else}<span>没有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('register')}>免费注册</button>{/if}
+   </footer>
+  </div>
+ </dialog>
  {/if}
 </div>
 <style>
- .auth-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin-bottom:.7rem;font-size:.84rem}
- .auth-modes button{padding:.45rem .2rem;border:1px solid transparent;border-radius:.5rem;line-height:1.5}
- .auth-modes button.chosen{border-color:var(--accent-ink);color:var(--accent-ink);font-weight:700}
-
- :global(#navbar) .auth-panel{background:var(--card-bg);max-height:calc(100dvh - 5rem);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line-divider)}
- .panel{border-radius:var(--r-xl);box-shadow:var(--sh-blue);animation:pop .18s ease-out}
- @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
- .avatar{width:2.75rem;height:2.75rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;color:var(--action-fg);background:var(--action-bg);flex:none}
- .menu{display:block;margin-top:.6rem;padding:.65rem .8rem;border-radius:var(--r-sm);font-weight:700;transition:.15s}
- .menu:hover{background:var(--btn-plain-bg-hover)}
- .field{width:100%;padding:.7rem .9rem;border-radius:var(--r-sm);margin-bottom:.6rem;background:var(--btn-regular-bg);outline:2px solid transparent;transition:.15s}
-  .field:focus{outline-color:var(--accent-ink)}
- .code{letter-spacing:.35em;text-align:center;font-weight:700}
- .primary{width:100%;padding:.7rem;border-radius:var(--r-sm);margin-bottom:.6rem;background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:.15s}
- .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.98)} .primary:disabled{opacity:.6}
- .retry-actions{display:flex;justify-content:space-between;gap:.65rem;margin-top:.5rem;font-size:.8rem;color:var(--accent-ink)}
- .retry-actions button:disabled{opacity:.5}
- .password-policy-hint{font-size:.73rem;line-height:1.5;opacity:.7;margin:-.25rem 0 .6rem}
- .reset-link{font-size:.8rem;color:var(--accent-ink);text-align:left;padding:.3rem 0}
- .msg{font-size:.85rem;margin-top:.4rem;color:var(--accent-ink)}
+ .account-menu{width:min(18.5rem,88vw);padding:.85rem;border-radius:1rem;border:1px solid var(--line-divider);background:var(--card-bg);box-shadow:0 12px 35px #14263b26}
+ .identity{display:flex;align-items:center;gap:.7rem;padding:.4rem .3rem .85rem;border-bottom:1px solid var(--line-divider);margin-bottom:.4rem}
+ .avatar{width:2.75rem;height:2.75rem;border-radius:.85rem;display:grid;place-items:center;font-weight:800;color:var(--action-fg);background:var(--action-bg);flex:none}
+ .account-email{display:block;color:var(--text-75);font-size:.76rem;overflow:hidden;text-overflow:ellipsis}.role{font-size:.68rem;color:var(--accent-ink)}
+ .menu{display:block;width:100%;padding:.7rem .75rem;text-align:left;border-radius:.55rem;font-size:.88rem;font-weight:650}.menu:hover{background:var(--btn-plain-bg-hover)}.logout{margin-top:.25rem;color:var(--accent-ink)}
+ .auth-dialog{position:fixed;inset:0;margin:auto;width:min(430px,calc(100vw - 28px));max-height:calc(100dvh - 24px);max-width:none;padding:0;border:1px solid var(--line-divider);border-radius:1.45rem;background:var(--card-bg);color:var(--text-90);overflow:auto;overscroll-behavior:contain;box-shadow:0 25px 85px #0b18354d;animation:auth-in .18s ease-out}
+ .auth-dialog::backdrop{background:#14203288;backdrop-filter:blur(5px)}
+ @keyframes auth-in{from{opacity:0;transform:translateY(8px) scale(.99)}}
+ .auth-heading{display:flex;align-items:center;justify-content:space-between;padding:1.05rem 1.25rem;background:linear-gradient(115deg,color-mix(in oklab,var(--action-bg) 11%,var(--card-bg)),var(--card-bg));border-bottom:1px solid var(--line-divider)}
+ .auth-brand{display:flex;align-items:center;gap:.75rem}.brand-mark{display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:.7rem;background:var(--action-bg);color:var(--action-fg);font-weight:800;font-family:serif;font-size:1.35rem}
+ .auth-brand span:not(.brand-mark){display:block;font-size:.67rem;font-weight:800;color:var(--accent-ink);letter-spacing:.1em}.auth-brand small{font-size:.79rem;font-weight:600;opacity:.72}
+ .close{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;font-size:1.45rem;opacity:.65;line-height:1}.close:hover{background:var(--btn-regular-bg);opacity:1}
+ .auth-body{padding:1.35rem 1.5rem 1.15rem}.auth-body h2{font-size:1.65rem;line-height:1.2;font-weight:850;margin-bottom:.38rem;letter-spacing:-.025em}.intro{font-size:.85rem;line-height:1.5;opacity:.72;margin-bottom:1.05rem}
+ .environment-note{display:flex;align-items:center;gap:.55rem;padding:.5rem .6rem;margin-bottom:1rem;border:1px solid var(--line-divider);border-radius:.55rem;font-size:.73rem;line-height:1.4;background:var(--btn-regular-bg)}.environment-note span{flex:none;color:var(--accent-ink);font-weight:800}
+ .auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--btn-regular-bg);border-radius:.7rem;padding:.23rem;margin-bottom:1.1rem;gap:.2rem}.auth-tabs button{padding:.54rem .35rem;border-radius:.48rem;font-size:.85rem;font-weight:600;opacity:.68}.auth-tabs button.active{background:var(--card-bg);box-shadow:0 1px 4px #122a461c;color:var(--accent-ink);opacity:1}
+ .steps{display:flex;align-items:center;gap:.45rem;margin-bottom:1rem;font-size:.75rem;opacity:.92}.steps span{display:flex;align-items:center;gap:.3rem;white-space:nowrap;opacity:.64}.steps span.active{opacity:1;color:var(--accent-ink);font-weight:750}.steps b{display:grid;place-items:center;width:1.32rem;height:1.32rem;border-radius:50%;background:var(--btn-regular-bg);font-size:.72rem}.steps .active b{background:var(--action-bg);color:var(--action-fg)}.steps i{height:1px;flex:1;background:var(--line-divider)}
+ .auth-body label{display:block;font-size:.79rem;font-weight:650;margin-bottom:.42rem}.field-label{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-bottom:.35rem}.field-label label{margin-bottom:0}
+ .field{display:block;width:100%;min-height:44px;border:1px solid var(--line-divider);border-radius:.68rem;padding:.65rem .85rem;margin-bottom:1rem;background:var(--btn-regular-bg);color:inherit;font-size:1rem;outline:none}.field:focus{border-color:var(--accent-ink);box-shadow:0 0 0 3px color-mix(in oklab,var(--action-bg) 16%,transparent)}
+ .password-field{position:relative}.password-field .field{padding-right:4rem}.reveal{position:absolute;right:.65rem;top:.78rem;font-size:.75rem;font-weight:650;color:var(--accent-ink)}
+ .primary{display:block;width:100%;min-height:46px;padding:.68rem .9rem;margin-top:.25rem;border-radius:.7rem;background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:filter .15s}.primary:hover:not(:disabled){filter:brightness(1.07)}.primary:disabled{opacity:.52;cursor:not-allowed}
+ .text-link{font-size:.76rem;color:var(--accent-ink);font-weight:700;white-space:nowrap;background:none;border:0}.text-link:disabled{opacity:.55;cursor:not-allowed}.text-link:hover:not(:disabled){text-decoration:underline}.back{margin-top:.75rem}
+ .auth-footer{display:flex;justify-content:center;gap:.35rem;align-items:center;font-size:.8rem;opacity:.95;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line-divider)}
+ .auth-footer .text-link{font-size:.83rem}
+ .mail-summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border:1px solid var(--line-divider);border-radius:.65rem;padding:.65rem .8rem;margin-bottom:1rem;overflow-wrap:anywhere;background:var(--btn-regular-bg)}.mail-summary span{display:block;font-size:.72rem;opacity:.74}.mail-summary strong{font-size:.9rem;font-weight:650}
+ .otp{font-size:1.25rem;letter-spacing:.43em;text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
+ .option{display:flex!important;gap:.5rem;align-items:center;margin:.75rem 0!important}.option input{accent-color:var(--action-bg);width:1rem;height:1rem}
+ .field-hint,.small-note{display:block;font-size:.74rem;line-height:1.5;opacity:.74;margin:-.65rem 0 .85rem}.small-note{margin:.7rem 0}.verification{border:1px solid var(--line-divider);border-radius:.68rem;padding:.7rem;margin-bottom:1rem}.verification .field-hint{margin:0 0 .5rem}
+ .feedback,.notice{font-size:.78rem;line-height:1.45;border-radius:.55rem;padding:.6rem .7rem;margin-top:.75rem;overflow-wrap:anywhere}.feedback{background:color-mix(in oklab,#e66f6c 13%,var(--card-bg));border:1px solid color-mix(in oklab,#da6666 35%,var(--line-divider));color:var(--text-90)}.notice{background:var(--btn-regular-bg);color:var(--text-90)}
+ @media(max-width:480px){.auth-dialog{width:calc(100vw - 24px);border-radius:1.2rem;max-height:calc(100dvh - 24px)}.auth-heading{padding:.85rem 1rem}.auth-body{padding:1.15rem 1.05rem 1rem}.auth-body h2{font-size:1.5rem}.field{font-size:16px}.auth-footer{margin-top:.9rem;padding-top:.8rem}}
+ @media(prefers-reduced-motion:reduce){.auth-dialog{animation:none}}
 </style>

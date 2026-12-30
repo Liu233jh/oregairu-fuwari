@@ -1,6 +1,6 @@
 import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser, configuredSecret } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
-import { validPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
+import { validPassword, validNewPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
@@ -12,7 +12,7 @@ export async function onRequestPost({ request, env }) {
   const createPassword = reset || (!existingOnly && newPassword !== undefined && newPassword !== '');
   // The preliminary limit and error are identical for every email. Only a
   // live, purpose-bound OTP may reach the role-dependent password check.
-  if (createPassword && !validPassword(newPassword)) return json({error:PASSWORD_POLICY_MESSAGE},400);
+  if (createPassword && !validNewPassword(newPassword)) return json({error:PASSWORD_POLICY_MESSAGE},400);
   const shortForAdmin = createPassword && !validPassword(newPassword,ADMIN_PASSWORD_MIN);
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);

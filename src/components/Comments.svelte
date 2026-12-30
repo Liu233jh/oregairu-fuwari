@@ -1,47 +1,15 @@
 <script>
- import TurnstileWidget from './TurnstileWidget.svelte';
  import {onMount} from 'svelte';
  import {sharedRead} from '../scripts/shared-read';
  let loadEpoch=0;
  let previewSite=false;
- let mode='login';
- function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';}
  export let slug='';
  let user=null,comments=[],likes=0,favorites=0,liked=false,favorited=false;
- let email='',code='',text='',msg='',busy=false,sent=false,loading=true,tsToken='',widget,resending=false,sentAt=0;
+ let text='',msg='',busy=false,loading=true;
+ function openAuth(mode='password'){window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode}}))}
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');const now=new Date();const sameDay=d.toDateString()===now.toDateString();return (sameDay?'':`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} `)+`${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(fresh=false){const id=++loadEpoch;try{const [me,d]=await Promise.all([sharedRead("/api/me",fresh),sharedRead("/api/comments?slug="+encodeURIComponent(slug),fresh)]);if(id!==loadEpoch)return;user=me.user;comments=d.comments||[];likes=d.likes||0;favorites=d.favorites||0;liked=!!d.liked;favorited=!!d.favorited}catch{}if(id===loadEpoch)loading=false}
 
- function changeEmail(){if(busy)return;sent=false;resending=false;sentAt=0;code='';tsToken='';msg='';}
- function startResend(){if(busy)return;if(Date.now()-sentAt<60000){msg='请等待1分钟再重新获取验证码';return}resending=true;tsToken='';msg=mode==='login'?'请点击重新发送；已收到邮件可先尝试登录。':'请验证后重新发送；如果已收到上一封邮件，可先尝试登录。';}
- async function sendCode(){
-  if(busy||(sent&&!resending))return;
-  email=email.trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg='先填正确的邮箱';return}
-  if(mode==='register'&&!tsToken){msg='请先完成人机验证';return}
-  busy=true;msg='';let success=false;
-  try{
-   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
-   const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='login'?'若邮箱已注册，请查收验证码（10分钟内有效）。新用户请选择注册。':'验证码已发送，10分钟内有效，请使用最新一封邮件的6位数字。'}
-   else msg=d.error||'发送失败，请重试';
-  }catch{msg='网络不太顺，稍后再试'}
-  finally{tsToken='';if(!success)widget?.reset();busy=false}
- }
- async function login(){
-  if(busy||!sent)return;
-  code=code.trim();
-  if(!/^\d{6}$/.test(code)){msg='请填写6位数字验证码';return}
-  busy=true;msg='';
-  try{
-   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code})});
-   const d=await r.json();
-   if(!r.ok||!d.user){msg=d.error||'登录失败，请重试';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（还可尝试 '+d.remaining+' 次）';return}
-   code='';sent=false;resending=false;sentAt=0;tsToken='';user=d.user;await load(true);
-   if(!user){msg='验证码已通过，但浏览器未保存登录状态。请使用浏览器打开本站后重新获取验证码。';return}
-   window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
-  }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
- }
  async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load(true)}catch{msg='发表失败，稍后再试'}busy=false}
  async function react(type){if(busy)return;if(!user){msg='登录后才能点赞收藏';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}busy=true;try{const d=await(await fetch('/api/react',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,type})})).json();if(d.error)msg=d.error;else if(type==='like'){liked=!!d.active;if(typeof d.likes==='number')likes=d.likes;window.dispatchEvent(new CustomEvent('oregairu:react',{detail:{slug,likes,liked}}))}else{favorited=!!d.active;if(typeof d.favorites==='number')favorites=d.favorites}}catch{msg='操作失败，稍后再试'}busy=false}
  async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load(true)}catch{msg='删除失败'}busy=false}
@@ -68,26 +36,10 @@
    </div>
   </div>
  {:else}
-  <div class="loginbox">
-   <p class="font-bold leading-tight">登录后参与讨论</p>
-   <p class="text-sm opacity-60 mt-1 mb-3">已有账号直接用邮箱登录，新用户注册需人机验证。</p>
-   {#if previewSite}<p class="text-xs opacity-75 mb-3">体验服与正式服账号独立，首次来这里请先注册。</p>{/if}
-   {#if !sent}<div class="auth-modes" aria-label="登录或注册">
-    <button type="button" class:chosen={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>setMode('login')}>已有账号 · 登录</button>
-    <button type="button" class:chosen={mode==='register'} aria-pressed={mode==='register'} disabled={busy} on:click={()=>setMode('register')}>新用户 · 注册</button>
-   </div>{/if}
-   <input class="field" type="email" autocomplete="email" disabled={busy||sent} bind:value={email} placeholder="邮箱" on:keydown={e=>e.key==='Enter'&&sendCode()}>
-   {#if !sent||resending}
-    {#if mode==='register'}<TurnstileWidget bind:token={tsToken} bind:this={widget} />{/if}
-    <button class="primary" disabled={busy||(mode==='register'&&!tsToken)} on:click={sendCode}>{busy?'发送中…':sent?'重新发送':'发送验证码'}</button>
-   {/if}
-   {#if sent}<div class="formrow mt-2">
-    <input class="field code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} placeholder="6 位验证码" on:keydown={e=>e.key==='Enter'&&login()}>
-    <button class="primary" disabled={busy} on:click={login}>{busy?'登录中…':mode==='login'?'登录':'注册'}</button>
-   </div><div class="retry-actions">
-    {#if resending}<button disabled={busy} on:click={()=>{resending=false;tsToken='';msg='可直接输入已收到的验证码。'}}>取消重发</button>{:else}<button disabled={busy} on:click={startResend}>重新获取</button>{/if}
-    <button disabled={busy} on:click={changeEmail}>更换邮箱</button>
-   </div>{/if}
+  <div class="loginbox unified-login">
+   <div><p class="font-bold leading-tight">登录后参与讨论</p>
+    <p class="text-sm opacity-70 mt-2">登录后可以发表评论、点赞和收藏。{#if previewSite}体验服与正式服账号独立。{/if}</p></div>
+   <div class="login-actions"><button type="button" class="primary" on:click={()=>openAuth()}>登录</button><button type="button" class="chip" on:click={()=>openAuth('register')}>注册账号</button></div>
   </div>
  {/if}
  {#if msg}<p class="msg" role="status">{msg}</p>{/if}
@@ -110,6 +62,10 @@
  </div>
 </section>
 <style>
+ .unified-login{display:flex;align-items:center;justify-content:space-between;gap:.9rem;flex-wrap:wrap}
+ .login-actions{display:flex;align-items:center;gap:.5rem;flex:none}
+ .login-actions button{min-height:44px}
+ @media(max-width:480px){.unified-login{align-items:stretch}.login-actions{width:100%}.login-actions button{flex:1}}
  .auth-modes{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;margin-bottom:.7rem;font-size:.84rem}
  .auth-modes button{padding:.5rem;border:1px solid transparent;border-radius:.5rem;line-height:1.5}
  .auth-modes button.chosen{border-color:var(--accent-ink);color:var(--accent-ink);font-weight:700}

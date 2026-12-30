@@ -266,7 +266,7 @@ test('existing-account email requests enforce cooldown and hourly rate limits',a
 test('password registration stores unique peppered hashes, password login and OTP both work',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const password='fixture-correct horse battery staple', email='pw@example.invalid';
+ const password='FixtureBlue8', email='pw@example.invalid';
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password:'short'},null,400);
  const {d}=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
@@ -292,7 +292,7 @@ test('password registration stores unique peppered hashes, password login and OT
 test('old account sets and resets password through purpose-bound OTP, preserving role and revoking older sessions',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const email='owner@example.invalid',password='first password is long enough',next='second password is long enough';
+ const email='owner@example.invalid',password='First-Sakura8',next='Next-Sakura99';
  const old=await login(env,email);
  await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
@@ -316,7 +316,7 @@ test('old account sets and resets password through purpose-bound OTP, preserving
 
 test('reset cannot create users, cannot change password with login or registration code, and never accepts a reused code',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
- const email='victim@example.invalid',password='never set unauthorized password';
+ const email='victim@example.invalid',password='NeverSet8';
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
  assert.equal(sends,0);
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code:'123456',password},null,400);
@@ -336,7 +336,7 @@ test('parallel password reset admits only one new session and one password',asyn
  const email='parallelreset@example.invalid';await login(env,email);
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
- const rs=await Promise.all(['candidate password one','candidate password two'].map(password=>verify({env,request:request('/api/auth/verify','POST',{email,mode:'password-reset',code,password})})));
+ const rs=await Promise.all(['CandidateOne8','CandidateTwo8'].map(password=>verify({env,request:request('/api/auth/verify','POST',{email,mode:'password-reset',code,password})})));
  assert.deepEqual(rs.map(r=>r.status).sort(),[200,400]);
  assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,1);
 });
@@ -354,30 +354,30 @@ test('password-login cap is independent of OTP and fails closed for wrong or mis
  await call(passwordLogin,{...env,CODE_PEPPER:undefined},'/api/auth/password','POST',{email,password},null,503);
 });
 
-test('ordinary passwords accept exactly 12 Unicode characters; registration, reset and login share the range',async t=>{
+test('ordinary passwords accept exactly 8 Unicode characters; new registration and reset enforce the requested range',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const email='ordinary-min@example.invalid',password='🌸'.repeat(12),replacement='new-password';
+ const email='ordinary-min@example.invalid',password='🌸雪春物青春🍵猫',replacement='new-password';
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  const value=code;
- await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'🌸'.repeat(11)},null,400);
- await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'a'.repeat(129)},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'🌸雪春物青春🍵'},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'LongerThan15!123'},null,400);
  assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
  const created=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password});
  assert.equal(created.d.user.role,'user');
  await call(passwordLogin,env,'/api/auth/password','POST',{email,password});
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
- await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'x'.repeat(11)},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'snow123'},null,400);
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:replacement});
  await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
  await call(passwordLogin,env,'/api/auth/password','POST',{email,password:replacement});
 });
 
-test('configured admin registration and reset require 15 characters only after live OTP, without leaking an address',async t=>{
+test('configured admin registration and reset require 10 characters only after live OTP, without leaking an address',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const email='owner@example.invalid',ordinary='private@example.invalid',short='a'.repeat(14),long='b'.repeat(15);
+ const email='owner@example.invalid',ordinary='private@example.invalid',short='BlueSnow8',long='BlueSnow88';
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  const adminCode=code,adminWrong=code==='000000'?'000001':'000000';
  const adminError=(await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminWrong,password:short},null,400)).d;
@@ -386,7 +386,7 @@ test('configured admin registration and reset require 15 characters only after l
  const ordinaryError=(await call(verify,env,'/api/auth/verify','POST',{email:ordinary,mode:'register',code:ordinaryWrong,password:short},null,400)).d;
  assert.deepEqual(adminError,ordinaryError);
  const rejected=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminCode,password:short},null,400);
- assert.match(rejected.d.error,/12–128.*15/);assert.ok(!JSON.stringify(rejected.d).includes(email));
+ assert.match(rejected.d.error,/8–15.*10–15/);assert.ok(!JSON.stringify(rejected.d).includes(email));
  assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,1);
  assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
  assert.equal((await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminCode,password:long})).d.user.role,'admin');
@@ -394,14 +394,14 @@ test('configured admin registration and reset require 15 characters only after l
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:short},null,400);
- await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'c'.repeat(15)});
- await call(passwordLogin,env,'/api/auth/password','POST',{email,password:'c'.repeat(15)});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'SpringMoon88'});
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:'SpringMoon88'});
 });
 
 test('subsequently configured administrators cannot create sessions using a short ordinary password; OTP recovery stays available',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const email='promoted@example.invalid',password='a'.repeat(12);
+ const email='promoted@example.invalid',password='SnowMoon8';
  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
  assert.equal((await call(passwordLogin,env,'/api/auth/password','POST',{email,password})).d.user.role,'user');
@@ -415,14 +415,14 @@ test('subsequently configured administrators cannot create sessions using a shor
  assert.equal((await call(verify,promoted,'/api/auth/verify','POST',{email,mode:'login',code})).d.user.role,'admin');
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
  await call(send,promoted,'/api/auth/request-code','POST',{email,mode:'password-reset'});
- await call(verify,promoted,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'a'.repeat(15)});
- assert.equal((await call(passwordLogin,promoted,'/api/auth/password','POST',{email,password:'a'.repeat(15)})).d.user.role,'admin');
+ await call(verify,promoted,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'SnowMoon123'});
+ assert.equal((await call(passwordLogin,promoted,'/api/auth/password','POST',{email,password:'SnowMoon123'})).d.user.role,'admin');
 });
 
 test('unconfigured admin fallback is checked transactionally, but explicitly configured revocation stays authoritative',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
- const email='fallback-role@example.invalid',password='x'.repeat(12),fallback={...env,ADMIN_EMAIL:undefined};
+ const email='fallback-role@example.invalid',password='BlueRain8',fallback={...env,ADMIN_EMAIL:undefined};
  await call(send,fallback,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
  await call(verify,fallback,'/api/auth/verify','POST',{email,mode:'register',code,password});
  const oldHash=db.prepare('SELECT password_hash FROM users WHERE email=?').get(email).password_hash;
@@ -432,15 +432,15 @@ test('unconfigured admin fallback is checked transactionally, but explicitly con
    db.prepare("UPDATE users SET role='admin' WHERE email=?").run(email);
    return fallback.DB.batch(stmts);
  }}};
- await call(verify,promotedDuringReset,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)},null,400);
+ await call(verify,promotedDuringReset,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'BlueRain9'},null,400);
  assert.equal(db.prepare('SELECT password_hash FROM users WHERE email=?').get(email).password_hash,oldHash);
  assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,0);
- await call(verify,fallback,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)},null,400);
+ await call(verify,fallback,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'BlueRain9'},null,400);
  // Explicit empty ADMIN_EMAIL revokes even a database admin role.
  const revoked={...fallback,ADMIN_EMAIL:''};
- assert.equal((await call(verify,revoked,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)})).d.user.role,'user');
- assert.equal((await call(passwordLogin,revoked,'/api/auth/password','POST',{email,password:'y'.repeat(12)})).d.user.role,'user');
- await call(passwordLogin,fallback,'/api/auth/password','POST',{email,password:'y'.repeat(12)},null,401);
+ assert.equal((await call(verify,revoked,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'BlueRain9'})).d.user.role,'user');
+ assert.equal((await call(passwordLogin,revoked,'/api/auth/password','POST',{email,password:'BlueRain9'})).d.user.role,'user');
+ await call(passwordLogin,fallback,'/api/auth/password','POST',{email,password:'BlueRain9'},null,401);
  // Simulate promotion between the password account read and session INSERT.
  db.prepare("UPDATE users SET role='user' WHERE email=?").run(email);
  const before=db.prepare('SELECT count(*) n FROM sessions').get().n;
@@ -448,7 +448,7 @@ test('unconfigured admin fallback is checked transactionally, but explicitly con
    if(sql.startsWith("INSERT INTO sessions"))db.prepare("UPDATE users SET role='admin' WHERE email=?").run(email);
    return fallback.DB.prepare(sql);
  }}};
- await call(passwordLogin,promotedDuringLogin,'/api/auth/password','POST',{email,password:'y'.repeat(12)},null,401);
+ await call(passwordLogin,promotedDuringLogin,'/api/auth/password','POST',{email,password:'BlueRain9'},null,401);
  assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,before);
 });
 
@@ -501,7 +501,7 @@ test('preview registration, password login and session cannot affect or access p
  const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
  const mock=globalThis.fetch;let subject='';
  globalThis.fetch=async(url,opts)=>{if(String(url)==='https://api.resend.com/emails')subject=JSON.parse(opts.body).subject;return mock(url,opts)};
- const email='isolation@example.invalid',password='a test password for preview';
+ const email='isolation@example.invalid',password='Preview-Blue8';
  const fromPreview=(path,body)=>new Request('https://preview.oregairu.top'+path,{method:'POST',headers:{'content-type':'application/json',origin:'https://preview.oregairu.top','cf-connecting-ip':'192.0.2.9'},body:JSON.stringify(body)});
  const sent=await send({env:preview.env,request:fromPreview('/api/auth/request-code',{email,mode:'register',turnstile:'preview-valid'})});
  assert.equal(sent.status,200);assert.match(subject,/^【体验服】/);
@@ -514,4 +514,34 @@ test('preview registration, password login and session cannot affect or access p
  await call(passwordLogin,prod.env,'/api/auth/password','POST',{email,password},null,401);
  assert.equal(prod.db.prepare('SELECT count(*) n FROM users').get().n,0);
  assert.equal(preview.db.prepare('SELECT count(*) n FROM users').get().n,1);
+});
+
+test('new passwords enforce 8–15, reject common weak values and preserve old long password login',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const {hashPassword}=await import('../functions/api/auth/_password.js');
+ const email='range@example.invalid';
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ for(const password of ['12345678','password123','AAAAAAAA','LongerThan15!123','short67'])await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password:'BlueSakura2026!'});
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:'BlueSakura2026!'});
+ const legacy='legacy password longer than fifteen';
+ db.prepare('INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)').run('legacy@example.invalid',await hashPassword(legacy,env.CODE_PEPPER),'Legacy');
+ await call(passwordLogin,env,'/api/auth/password','POST',{email:'legacy@example.invalid',password:legacy});
+});
+test('ordinary and administrator PC/mobile sessions coexist; logout current device leaves the other signed in',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ for(const [email,password,role] of [['devices@example.invalid','BlueMoon9','user'],['owner@example.invalid','SpringTea2026','admin']]){
+  await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+  const reg=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
+  const mobile=reg.r.headers.get('set-cookie').split(';')[0];
+  const pc=(await call(passwordLogin,env,'/api/auth/password','POST',{email,password})).r.headers.get('set-cookie').split(';')[0];
+  assert.notEqual(mobile,pc);
+  assert.equal((await call(me,env,'/api/me','GET',undefined,mobile)).d.user.role,role);
+  assert.equal((await call(me,env,'/api/me','GET',undefined,pc)).d.user.role,role);
+  await call(logout,env,'/api/auth/logout','POST',undefined,mobile);
+  assert.equal((await call(me,env,'/api/me','GET',undefined,mobile)).d.user,null);
+  assert.equal((await call(me,env,'/api/me','GET',undefined,pc)).d.user.role,role);
+ }
 });
