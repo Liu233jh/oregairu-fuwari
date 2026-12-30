@@ -1,5 +1,6 @@
 <script>
  import {onMount} from 'svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
  let user=null,data=null,loading=true,msg='',updated='',epoch=0;
  let guestbook=null,commissions=null;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -21,7 +22,7 @@
   if(id===epoch&&user?.role==='admin'){guestbook=g;commissions=c}
  }
  async function delComment(c){if(!confirm('删除这条评论？'))return;try{const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok){msg='删除失败，请重试。';return}await load()}catch{msg='删除失败，请重试。'}}
- onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null}load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
+ onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null}load()};const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};load()}};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)}})
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],
@@ -41,10 +42,7 @@
 {:else if data}
  <section class="card-base p-5 md:p-8" style="border-radius:var(--radius-large)">
   <div class="flex items-center justify-between flex-wrap gap-3">
-   <div>
-    <h1 class="text-2xl md:text-3xl font-bold">站长后台</h1>
-    <p class="opacity-60 mt-1 text-sm">{user.email} · 管理员{#if updated} · 更新于 {updated}{/if}</p>
-   </div>
+   <div class="admin-ident"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="3.3rem" eager={true}/><div><h1 class="text-2xl md:text-3xl font-bold">站长后台</h1><p class="opacity-60 mt-1 text-sm">{user.email} · 管理员{#if updated} · 更新于 {updated}{/if}</p></div></div>
    <div class="flex gap-2">
     <a class="ghost" href="/admin/">✎ 写文章</a>
     <button class="primary" on:click={load}>刷新</button>
@@ -72,7 +70,7 @@
   {#each data.recentComments as c (c.id)}
    <div class="row items-start">
     <span class="min-w-0">
-     <b>{c.nickname||'访客'}</b> <small class="opacity-50">{fmt(c.created_at)} · {c.slug}</small>
+     <span class="admin-author"><MemberAvatar avatarUrl={c.avatarUrl} nickname={c.nickname} size="1.6rem"/><b>{c.nickname||'访客'}</b></span> <small class="opacity-50">{fmt(c.created_at)} · {c.slug}</small>
      <span class="block mt-0.5 break-words">{c.content}</span>
     </span>
     <button class="ghost small danger flex-none" on:click={()=>delComment(c)}>删除</button>
@@ -92,7 +90,7 @@
   <h2 class="h">最近用户 <span class="sub">{data.recentUsers.length} 人</span></h2>
   {#each data.recentUsers as u (u.id)}
    <div class="row">
-    <span class="min-w-0 truncate"><b>{u.nickname||'访客'}</b> <small class="opacity-50">{u.email}</small></span>
+    <div class="admin-user"><MemberAvatar avatarUrl={u.avatarUrl} nickname={u.nickname} size="2rem"/><span class="min-w-0"><b>{u.nickname||'访客'}</b> <small class="opacity-50">{u.email}</small></span></div>
     {#if u.role==='admin'}<span class="badge">管理员</span>{/if}
    </div>
   {/each}
@@ -101,6 +99,7 @@
  <section class="card-base p-8 text-center"><h1 class="text-xl font-bold">站长后台暂不可读</h1><p class="msg">{msg||'暂时无法读取站长数据。'}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {/if}
 <style>
+ .admin-ident,.admin-user,.admin-author{display:flex;align-items:center;gap:.5rem;min-width:0}.admin-ident p,.admin-user span,.admin-author b{overflow-wrap:anywhere}.admin-author{display:inline-flex;vertical-align:middle}.admin-user small{display:block}
  .management-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
  .management-links a{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border:1px solid var(--line-divider);border-radius:var(--r-lg);padding:.85rem;background:color-mix(in oklab,var(--primary) 5%,var(--card-bg))}
  .management-links a:hover{border-color:var(--primary)}.management-links strong{display:block}.management-links small{display:block;opacity:.7;font-size:.72rem}

@@ -1,12 +1,13 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
  import {url} from '../utils/url-utils';
  export let admin=false;
  type Status='pending'|'replied'|'resolved'|'withdrawn'|'spam';
  type Category='suggestion'|'help'|'correction'|'other';
- type Ticket={id:string;category:Category;title:string;status:Status;created_at:number;updated_at:number;nickname?:string;unread:boolean;lastIncoming:number};
+ type Ticket={id:string;category:Category;title:string;status:Status;created_at:number;updated_at:number;nickname?:string;avatarUrl?:string;unread:boolean;lastIncoming:number};
  type Message={id:number;sender_role:'owner'|'admin';body:string;created_at:number};
- type User={id:number;nickname:string;role:string};
+ type User={id:number;nickname:string;role:string;avatarUrl?:string};
  type Summary={total:number;unread:number;pending:number};
  const categories:Record<Category,string>={suggestion:'站点建议',help:'想找人聊聊',correction:'资料纠错',other:'其他来信'};
  const states:Record<Status,string>={pending:'等待回复',replied:'已有回复',resolved:'已结案',withdrawn:'已撤回',spam:'已标记为不当来信'};
@@ -126,9 +127,10 @@
  onMount(()=>{
   mounted=true;void syncAccount();
   const auth=()=>void syncAccount(true);
+  const profile=(event:Event)=>{const next=(event as CustomEvent).detail?.user;if(user&&next?.id===user.id)user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};};
   const visible=()=>{if(!document.hidden&&!busy)void syncAccount()};
-  window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);
-  return()=>{mounted=false;++accountEpoch;++listEpoch;++detailEpoch;window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)};
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);
+  return()=>{mounted=false;++accountEpoch;++listEpoch;++detailEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)};
  });
 </script>
 
@@ -175,7 +177,7 @@
       <button class="mail-row" class:chosen={selectedId===ticket.id} disabled={busy} aria-current={selectedId===ticket.id?'true':undefined} on:click={()=>loadDetail(ticket.id)}>
        <span class="row-line"><span>{categories[ticket.category]}</span>{#if ticket.unread}<span class="unread-dot">未读</span>{/if}<time>{fmt(ticket.updated_at)}</time></span>
        <strong>{ticket.title}</strong>
-       <span class="row-line"><span class="status-chip {ticket.status}">{states[ticket.status]}</span>{#if admin&&ticket.nickname}<span class="nickname">{ticket.nickname}</span>{/if}</span>
+       <span class="row-line"><span class="status-chip {ticket.status}">{states[ticket.status]}</span>{#if admin&&ticket.nickname}<span class="nickname"><MemberAvatar avatarUrl={ticket.avatarUrl} nickname={ticket.nickname} size="1.2rem"/>{ticket.nickname}</span>{/if}</span>
       </button>
      {/each}
      {#if page>1||hasMore}<div class="pagination"><button disabled={page===1||busy} class="secondary" on:click={()=>loadList(page-1)}>上一页</button><span>第 {page} 页</span><button disabled={!hasMore||busy} class="secondary" on:click={()=>loadList(page+1)}>下一页</button></div>{/if}
@@ -198,13 +200,13 @@
     {:else if detailError&&!selected}
      <div class="desk-empty"><p role="alert">{detailError}</p><button class="secondary" on:click={()=>loadDetail(selectedId)}>重新打开信件</button></div>
     {:else if selected}
-     <div class="desk-heading"><div class="letter-meta"><p class="eyebrow">{categories[selected.category]} · {fmt(selected.created_at)}</p><span class="status-chip {selected.status}">{states[selected.status]}</span></div><h2>{selected.title}</h2>{#if admin}<p>来信者：{selected.nickname||'奉仕部访客'}</p>{:else}<p>这封信只留给你和站长。</p>{/if}</div>
+     <div class="desk-heading"><div class="letter-meta"><p class="eyebrow">{categories[selected.category]} · {fmt(selected.created_at)}</p><span class="status-chip {selected.status}">{states[selected.status]}</span></div><h2>{selected.title}</h2>{#if admin}<p class="sender-profile"><MemberAvatar avatarUrl={selected.avatarUrl} nickname={selected.nickname} size="1.9rem"/>来信者：{selected.nickname||'奉仕部访客'}</p>{:else}<p>这封信只留给你和站长。</p>{/if}</div>
      {#if nextBefore!==null}<button class="secondary previous" disabled={olderLoading} on:click={older}>{olderLoading?'加载中…':'查看较早来信 ↑'}</button>{/if}
      {#if detailError}<p class="inline-error" role="alert">{detailError}</p>{/if}
      <div class="thread" aria-label="通信记录">
       {#each messages as m (m.id)}
        <article class="letter-message" class:staff-note={m.sender_role==='admin'}>
-        <header><span class="seal" aria-hidden="true">{m.sender_role==='admin'?'奉':'信'}</span><strong>{m.sender_role==='admin'?'站长':admin?'委托人':'我'}</strong><time>{fmt(m.created_at)}</time></header>
+        <header><MemberAvatar avatarUrl={m.sender_role==='admin'?(admin?user.avatarUrl:'/avatars/club.webp'):(admin?selected.avatarUrl:user.avatarUrl)} nickname={m.sender_role==='admin'?'站长':admin?selected.nickname:user.nickname} size="1.65rem"/><strong>{m.sender_role==='admin'?'站长':admin?'委托人':'我'}</strong><time>{fmt(m.created_at)}</time></header>
         <p>{m.body}</p>
        </article>
       {/each}
@@ -287,7 +289,7 @@
  .thread{display:flex;flex-direction:column;gap:.8rem;min-width:0}
  .letter-message{position:relative;padding:.85rem 1rem;background:var(--card-bg);border:1px solid var(--edge);border-left:3px solid #d5b77e;border-radius:.65rem;min-width:0}.letter-message.staff-note{border-left-color:var(--primary);background:color-mix(in oklab,var(--card-bg) 96%,var(--primary))}
  .letter-message header{display:flex;align-items:center;gap:.45rem;font-size:.78rem}.letter-message time{margin-left:auto;font-size:.7rem;opacity:.66}
- .seal{display:grid;place-items:center;flex:none;width:1.65rem;height:1.65rem;border-radius:50%;border:1px solid var(--edge);background:var(--btn-regular-bg);color:var(--ink);font-weight:700}
+ .sender-profile{display:flex;align-items:center;gap:.45rem}.nickname{display:flex;align-items:center;gap:.25rem}
  .letter-message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem;line-height:1.8;margin:.65rem 0 .15rem}
  .previous{margin:0 0 .7rem;width:100%}
  .reply-form{padding-top:1rem;margin-top:1rem;border-top:1px dashed var(--edge)}

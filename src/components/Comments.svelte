@@ -1,5 +1,6 @@
 <script>
  import {onMount} from 'svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
  import {sharedRead} from '../scripts/shared-read';
  let loadEpoch=0;
  let previewSite=false;
@@ -12,7 +13,7 @@
 
  async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load(true)}catch{msg='发表失败，稍后再试'}busy=false}
  async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load(true)}catch{msg='删除失败'}busy=false}
- onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const onAuth=e=>{user=e.detail?.user??null;load()};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);document.removeEventListener('visibilitychange',onVisible)}});
+ onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const onAuth=e=>{const next=e.detail?.user??null;if(user?.id!==next?.id){text='';msg=''}user=next;load(true)};const onProfile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};comments=comments.map(c=>c.user_id===user.id?{...c,nickname:next.nickname,avatarUrl:next.avatarUrl}:c);load(true)}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
 <section class="card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">
@@ -22,7 +23,7 @@
  </div>
  {#if user}
   <div class="row mt-5">
-   <div class="avatar" aria-hidden="true">{user.nickname?.slice(0,1)||'雪'}</div>
+   <MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.6rem" eager={true}/>
    <div class="min-w-0">
     <textarea class="field" rows="3" bind:value={text} maxlength="500" placeholder="说说你的想法…（Ctrl+Enter 发表）" on:keydown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')comment()}}></textarea>
     <div class="flex items-center justify-between gap-3 mt-2">
@@ -42,7 +43,7 @@
  <div class="mt-6 space-y-4">
   {#each comments as c (c.id)}
    <article class="row">
-    <div class="avatar small" aria-hidden="true">{c.nickname?.slice(0,1)||'访'}</div>
+    <div class="avatar-small"><MemberAvatar avatarUrl={c.avatarUrl} nickname={c.nickname} size="2.2rem"/></div>
     <div class="bubble">
      <div class="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
       <b class="leading-tight break-all">{c.nickname||'访客'}</b>
@@ -72,8 +73,7 @@
  .chip{padding:.45rem .9rem;border-radius:9999px;font-weight:700;line-height:1;background:var(--btn-regular-bg);transition:.15s}
  .chip:hover{color:var(--accent-ink);transform:translateY(-1px)} .chip:active{transform:scale(.95)} .chip:disabled{opacity:.6}
  .chip.active{background:var(--action-bg);color:var(--action-fg)}
- .avatar{width:2.6rem;height:2.6rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;color:var(--action-fg);background:var(--action-bg)}
- .avatar.small{width:2.2rem;height:2.2rem;margin:.15rem auto 0;font-size:.85rem}
+ .avatar-small{margin:.15rem auto 0}
  .field{box-sizing:border-box;width:100%;min-width:0;padding:.7rem .9rem;border-radius:var(--r-sm);background:var(--btn-regular-bg);outline:2px solid transparent;transition:.15s}
  .field:focus{outline-color:var(--accent-ink)}
  .field.code{letter-spacing:.35em;text-align:center;font-weight:700}

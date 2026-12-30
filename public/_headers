@@ -6,6 +6,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /favicon/*
   Cache-Control: public, max-age=2592000
+/avatars/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /pagefind/*
   Cache-Control: public, max-age=86400
 /api/*

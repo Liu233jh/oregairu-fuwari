@@ -1,5 +1,6 @@
 import {json,currentUser,sameOrigin,readJson} from './_lib.js';
 import {rateLimit} from './_rate.js';
+import {avatarMap,avatarFields,displayNickname} from './_profiles.js';
 
 const reasons = new Set(['spam','abuse','privacy','spoiler','other']);
 const errors = (error,status) => json({error},status);
@@ -10,14 +11,13 @@ async function verifiedUser(env,request){
  return result?.email_verified===1?user:null;
 }
 const validId = value => Number.isSafeInteger(value) && value>0;
-const cleanName = n => typeof n==='string' && n.trim() && !n.includes('@') ? n.trim().slice(0,60) : '部室访客';
 const publicVisibility = "e.status='visible' AND (e.parent_id IS NULL OR EXISTS(SELECT 1 FROM guestbook_entries root WHERE root.id=e.parent_id AND root.parent_id IS NULL AND root.status='visible'))";
 const limit = 16;
-function sanitize(row,admin=false){
- return {id:row.id,parent_id:row.parent_id,content:row.body,nickname:cleanName(row.nickname),created_at:row.created_at,pinned:!!row.pinned,featured:!!row.featured,liked:!!row.liked,owns:!!row.owns,likes:row.likes||0,replies:row.replies||0,reported:!!row.reported,...(admin?{status:row.status,reports:row.reports||0}: {})};
+function sanitize(row,admin=false,avatars=new Map()){
+ return {id:row.id,parent_id:row.parent_id,content:row.body,nickname:displayNickname(row.nickname),...(avatars.get(row.owner_id)||avatarFields(row.owner_id,null)),created_at:row.created_at,pinned:!!row.pinned,featured:!!row.featured,liked:!!row.liked,owns:!!row.owns,likes:row.likes||0,replies:row.replies||0,reported:!!row.reported,...(admin?{status:row.status,reports:row.reports||0}: {})};
 }
 function selectEntries(){
- return `SELECT e.id,e.parent_id,e.body,e.created_at,e.status,e.pinned,e.featured,u.name nickname,
+ return `SELECT e.id,e.user_id AS owner_id,e.parent_id,e.body,e.created_at,e.status,e.pinned,e.featured,u.name nickname,
   CASE WHEN e.user_id=? THEN 1 ELSE 0 END owns,
   EXISTS(SELECT 1 FROM guestbook_likes gl WHERE gl.entry_id=e.id AND gl.user_id=?) liked,
   EXISTS(SELECT 1 FROM guestbook_reports gr WHERE gr.entry_id=e.id AND gr.user_id=?) reported,
@@ -57,14 +57,15 @@ async function get({request,env}){
   where="EXISTS(SELECT 1 FROM guestbook_reports gr WHERE gr.entry_id=e.id AND gr.status='open')";order='e.id DESC';
  }else{where="e.status<>'deleted'";order='e.id DESC'}
  const {results}=await env.DB.prepare(`${selectEntries()} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(id,id,id,...bind,limit+1,(page-1)*limit).all();
- const entries=results.slice(0,limit).map(r=>({...sanitize(r,admin),...(mode==='mine'?{status:r.status}: {})}));
+ const avatars=await avatarMap(env,[...results.slice(0,limit).map(r=>r.owner_id),...(user?[user.id]:[])]);
+ const entries=results.slice(0,limit).map(r=>({...sanitize(r,admin,avatars),...(mode==='mine'?{status:r.status}: {})}));
  if(mode==='reports'){
   for(const entry of entries){
    const {results:summary}=await env.DB.prepare("SELECT reason,COUNT(*) count FROM guestbook_reports WHERE entry_id=? AND status='open' GROUP BY reason").bind(entry.id).all();
    entry.reportReasons=summary;
   }
  }
- return json({entries,hasMore:results.length>limit&&page<500,page,viewer:user?{signedIn:true,admin}:null});
+ return json({entries,hasMore:results.length>limit&&page<500,page,viewer:user?{signedIn:true,admin,id:user.id,nickname:displayNickname(user.nickname),...(avatars.get(user.id)||avatarFields(user.id,null))}:null});
 }
 
 async function post({request,env}){

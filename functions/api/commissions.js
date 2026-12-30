@@ -1,6 +1,7 @@
 // Private correspondence. Never expose through public article/guestbook feeds.
 import {json,currentUser,sameOrigin,rand} from './_lib.js';
 import {rateLimit} from './_rate.js';
+import {avatarMap,avatarFields,displayNickname} from './_profiles.js';
 
 const CATEGORIES=new Set(['suggestion','help','correction','other']);
 const STATUSES=new Set(['pending','replied','resolved','withdrawn','spam']);
@@ -31,10 +32,11 @@ function summarySql(admin){return `SELECT COUNT(*) AS total,
  FROM commissions${admin?'': ' WHERE user_id=?'}`;}
 function accessQuery(env,id,u,admin){
  const cols='c.id,c.category,c.title,c.status,c.created_at,c.updated_at,c.last_owner_message,c.last_admin_message,c.owner_read_through,c.admin_read_through';
- return env.DB.prepare(`SELECT ${cols}${admin?',u.name AS nickname':''} FROM commissions c${admin?' JOIN users u ON u.id=c.user_id':''} WHERE c.id=?${admin?'':' AND c.user_id=?'}`).bind(id,...(admin?[]:[u.id]));
+ return env.DB.prepare(`SELECT ${cols}${admin?',u.name AS nickname,c.user_id AS profile_id':''} FROM commissions c${admin?' JOIN users u ON u.id=c.user_id':''} WHERE c.id=?${admin?'':' AND c.user_id=?'}`).bind(id,...(admin?[]:[u.id]));
 }
-function present(row,admin){
- const {last_owner_message,last_admin_message,owner_read_through,admin_read_through,...safe}=row;
+function present(row,admin,avatars=new Map()){
+ const {last_owner_message,last_admin_message,owner_read_through,admin_read_through,profile_id,...safe}=row;
+ if(admin){safe.nickname=displayNickname(safe.nickname);Object.assign(safe,avatars.get(profile_id)||avatarFields(profile_id,null))}
  const lastIncoming=admin?last_owner_message:last_admin_message;
  const readThrough=admin?admin_read_through:owner_read_through;
  return {...safe,unread:lastIncoming>readThrough,lastIncoming};
@@ -55,7 +57,8 @@ async function get({request,env}){
   if(!row)return json(ERR_NOT_FOUND,404);
   const {results}=await env.DB.prepare(`SELECT id,sender_role,body,created_at FROM commission_messages WHERE commission_id=?${before===null?'':' AND id<?'} ORDER BY id DESC LIMIT ?`).bind(id,...(before===null?[]:[Number(before)]),MESSAGE_SIZE+1).all();
   const hasMore=results.length>MESSAGE_SIZE, messages=results.slice(0,MESSAGE_SIZE).reverse();
-  return json({ticket:present(row,admin),messages,nextBefore:hasMore?messages[0].id:null});
+  const avatars=admin?await avatarMap(env,[row.profile_id]):new Map();
+  return json({ticket:present(row,admin,avatars),messages,nextBefore:hasMore?messages[0].id:null});
  }
  const page=safePage(p.get('page'));
  if(page===null)return json({error:'分页参数错误'},400);
@@ -64,8 +67,9 @@ async function get({request,env}){
  const where=[...(admin?[]:['c.user_id=?']),...(filter==='all'?[]:['c.status=?'])];
  const cols='c.id,c.category,c.title,c.status,c.created_at,c.updated_at,c.last_owner_message,c.last_admin_message,c.owner_read_through,c.admin_read_through';
  const args=[...(admin?[]:[u.id]),...(filter==='all'?[]:[filter])];
- const {results}=await env.DB.prepare(`SELECT ${cols}${admin?',u.name AS nickname':''} FROM commissions c${admin?' JOIN users u ON u.id=c.user_id':''}${where.length?' WHERE '+where.join(' AND '):''} ORDER BY c.updated_at DESC,MAX(c.last_owner_message,c.last_admin_message) DESC,c.id DESC LIMIT ? OFFSET ?`).bind(...args,PAGE_SIZE+1,(page-1)*PAGE_SIZE).all();
- return json({tickets:results.slice(0,PAGE_SIZE).map(row=>present(row,admin)),hasMore:results.length>PAGE_SIZE,page});
+ const {results}=await env.DB.prepare(`SELECT ${cols}${admin?',u.name AS nickname,c.user_id AS profile_id':''} FROM commissions c${admin?' JOIN users u ON u.id=c.user_id':''}${where.length?' WHERE '+where.join(' AND '):''} ORDER BY c.updated_at DESC,MAX(c.last_owner_message,c.last_admin_message) DESC,c.id DESC LIMIT ? OFFSET ?`).bind(...args,PAGE_SIZE+1,(page-1)*PAGE_SIZE).all();
+ const avatars=admin?await avatarMap(env,results.slice(0,PAGE_SIZE).map(r=>r.profile_id)):new Map();
+ return json({tickets:results.slice(0,PAGE_SIZE).map(row=>present(row,admin,avatars)),hasMore:results.length>PAGE_SIZE,page});
 }
 async function readBoundedJson(request){
  if(!(request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return {response:json({error:'请求格式不正确。'},400)};

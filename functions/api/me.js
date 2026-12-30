@@ -1,2 +1,3 @@
 import{json,currentUser}from'./_lib.js';
-export async function onRequestGet({request,env}){return json({user:await currentUser(env,request)})}
+import {enrichUser} from './_profiles.js';
+export async function onRequestGet({request,env}){return json({user:await enrichUser(env,await currentUser(env,request))})}

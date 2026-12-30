@@ -93,7 +93,7 @@ test('production physical OTP column order: send binds explicit columns, not pos
 test('OTP atomic use, canonical email, resend cooldown and logout',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const u=await login(env,'  TEST@EXAMPLE.INVALID ');
- assert.equal(u.user.email,'test@example.invalid');assert.equal(sends,1);
+ assert.equal(u.user.email,'test@example.invalid');assert.match(u.user.nickname,/^部员-[0-9A-F]{6}$/);assert.equal(sends,1);
  await call(verify,env,'/api/auth/verify','POST',{email:'test@example.invalid',code:u.code},null,400);
  await call(send,env,'/api/auth/request-code','POST',{email:'test@example.invalid',turnstile:'valid'},null,429);
  assert.equal((await call(me,env,'/api/me','GET',undefined,u.cookie)).d.user.role,'user');

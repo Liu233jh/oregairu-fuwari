@@ -146,6 +146,11 @@ for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map
  assert.doesNotMatch(html,/<link\b[^>]*\brel=["'](?:stylesheet|preload|preconnect|dns-prefetch|modulepreload)["'][^>]*\bhref=["'](?:https?:)?\/\//i,'Remote resource hint: '+path);
 }
 
+for(const key of ['club','yukino','yui','iroha','hachiman','komachi','hiratsuka','haruno','hayama','totsuka','miura','ebina','kawasaki']){
+ const path='avatars/'+key+'.webp';const image=readFileSync(join(root,path));
+ assert.equal(image.toString('ascii',8,12),'WEBP',path+' must use local WebP');
+ assert.ok(image.length<65_536,path+' default avatar too large');
+}
 const mathCss=read('vendor/katex/0.16.27/katex.min.css');
 assert.ok(existsSync(join(root,'vendor/katex/0.16.27/LICENSE')));
 for(const [,font] of mathCss.matchAll(/url\((fonts\/[^)]+)\)/g))

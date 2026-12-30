@@ -33,7 +33,7 @@ test('guest reading and canonical admin role, verified session required for writ
  const b=await call('POST','bob',{action:'create',content:'Bob note'},'',201);
  const publicResult=await call('GET',null);
  assert.equal(publicResult.entries.length,2);assert.ok(publicResult.entries.find(e=>e.id===a.id).content.includes('<script>'));
- assert.equal(publicResult.entries.find(e=>e.id===b.id).nickname,'部室访客');
+ assert.equal(publicResult.entries.find(e=>e.id===b.id).nickname,'部室成员');
  const encoded=JSON.stringify(publicResult);assert.doesNotMatch(encoded,/example\.invalid|user_id|password|email/);
  await call('GET','alice',undefined,'?view=moderation',403);
  await call('POST','alice',{action:'hide',id:b.id},'',403);

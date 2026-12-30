@@ -1,4 +1,5 @@
 import{json,currentUser,sameOrigin}from'./_lib.js';
+import {avatarMap,avatarFields,displayNickname} from './_profiles.js';
 import{publicTarget}from'./_targets.js';
 export async function onRequestGet({request,env}){
  const slug=new URL(request.url).searchParams.get('slug')||'';
@@ -12,7 +13,9 @@ export async function onRequestGet({request,env}){
   liked=!!await env.DB.prepare('SELECT 1 FROM likes WHERE post_slug=? AND user_id=?').bind(slug,user.id).first();
   favorited=!!await env.DB.prepare("SELECT 1 FROM favorites WHERE target_type='post' AND target_id=? AND user_id=?").bind(slug,user.id).first().catch(()=>null);
  }
- return json({comments:results,likes:likes.n,favorites:favs?.n||0,liked,favorited});
+ const avatars=await avatarMap(env,results.map(c=>c.user_id));
+ const comments=results.map(c=>({...c,nickname:displayNickname(c.nickname),...(avatars.get(c.user_id)||avatarFields(c.user_id,null))}));
+ return json({comments,likes:likes.n,favorites:favs?.n||0,liked,favorited});
 }
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);

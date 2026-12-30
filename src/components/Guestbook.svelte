@@ -1,5 +1,6 @@
 <script>
  import {onMount} from 'svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
  export let heroImage='';
  const reasonOptions=[['spam','垃圾广告 / 刷屏'],['abuse','攻击或不友善言论'],['privacy','泄露个人隐私'],['spoiler','恶意剧透'],['other','其他']];
  const reasonLabels=Object.fromEntries(reasonOptions);
@@ -89,8 +90,9 @@
     if(requested==='mine'&&viewer||['reports','moderation'].includes(requested)&&viewer?.admin)choose(requested);
    }catch(e){if(!destroyed&&token===epoch){failed=e.message||'暂时无法读取留言';loading=false}}
   };
-  const auth=()=>{++epoch;viewer=null;entries=[];threads={};replyId=null;reportId=null;view='public';page=1;loading=true;failed='';initial()};
-  window.addEventListener('oregairu:auth',auth);initial();return()=>{destroyed=true;++epoch;window.removeEventListener('oregairu:auth',auth)}
+  const auth=e=>{if(!viewer||viewer.id===undefined||viewer.id!==e.detail?.user?.id){content='';replyText='';}++epoch;viewer=null;entries=[];threads={};replyId=null;reportId=null;view='public';page=1;loading=true;failed='';initial()};
+  const profile=async()=>{if(!viewer||destroyed)return;const expanded=Object.entries(threads).map(([id,thread])=>[Number(id),thread.page||1]);await load();if(destroyed||!viewer)return;for(const [id,p] of expanded){if(threads[id]&&entries.some(e=>e.id===id))void loadThread(id,p);}};
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);initial();return()=>{destroyed=true;++epoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile)}
  })
 </script>
 
@@ -145,7 +147,7 @@
      <article class="note" class:featured={e.featured} id={'gb-entry-'+e.id}>
       <div class="note-id" aria-hidden="true"><span>NOTE</span><b>{String(e.id).padStart(3,'0')}</b></div>
       <div class="note-main">
-       <div class="note-meta"><div class="avatar" aria-hidden="true">{e.nickname?.slice(0,1)||'奉'}</div><strong>{e.nickname}</strong><time datetime={e.created_at}>{fmt(e.created_at)}</time>
+       <div class="note-meta"><MemberAvatar avatarUrl={e.avatarUrl} nickname={e.nickname} size="1.85rem"/><strong>{e.nickname}</strong><time datetime={e.created_at}>{fmt(e.created_at)}</time>
         {#if e.pinned}<span class="badge">置顶</span>{/if}{#if e.featured}<span class="badge special">精选</span>{/if}
         {#if e.status&&view!=='public'}<span class="badge">{statusLabel[e.status]||e.status}</span>{/if}
         {#if e.parent_id}<span class="badge">回复 #{e.parent_id}</span>{/if}
@@ -182,7 +184,7 @@
           {#if !threads[e.id].items?.length}<p class="muted">还没有回复，聊聊你的看法吧。</p>{/if}
           {#each threads[e.id].items||[] as r (r.id)}
            <article class="reply">
-            <div class="note-meta"><strong>{r.nickname}</strong><time datetime={r.created_at}>{fmt(r.created_at)}</time></div>
+            <div class="note-meta"><MemberAvatar avatarUrl={r.avatarUrl} nickname={r.nickname} size="1.55rem"/><strong>{r.nickname}</strong><time datetime={r.created_at}>{fmt(r.created_at)}</time></div>
             <p class="body">{r.content}</p>
             <div class="note-actions">
              <button class:active={r.liked} aria-pressed={r.liked} disabled={busy} on:click={()=>viewer?like(r):openAuth()}>{r.liked?'♥ 已赞':'♡ 点赞'} <span>{r.likes}</span></button>
@@ -229,7 +231,7 @@
  .board-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid var(--line);flex-wrap:wrap}.tabs{display:flex;flex-wrap:wrap;gap:.8rem}.tabs button{padding:.65rem 0;border-bottom:2px solid transparent;font-size:.79rem;font-weight:700;opacity:.72}.tabs button.chosen{color:var(--ink);border-color:var(--ink);opacity:1}.page-label{font-size:.65rem;color:var(--ink);margin-bottom:.45rem}
  .blank{min-height:10rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;text-align:center;color:var(--text-75);font-size:.85rem}.blank h3{font-weight:800;font-size:1.03rem}.blank-icon{font-size:1.9rem;color:var(--ink)}.blank .chip{margin-top:.5rem}
  .note{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:clamp(.65rem,2vw,1.3rem);padding:1.1rem 0;border-bottom:1px solid var(--line);scroll-margin-top:5rem}.note.featured{background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 5%,transparent),transparent)}.note-id{font-size:.62rem;letter-spacing:.1em;font-weight:750;color:var(--ink);padding-top:.1rem;text-align:left}.note-id b{display:block;font-size:1.3rem;letter-spacing:0;font-variant-numeric:tabular-nums;font-weight:800}.note-main{min-width:0}
- .note-meta{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;font-size:.82rem;line-height:1.4}.note-meta strong{overflow-wrap:anywhere}.avatar{width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--ink);font-weight:800;flex:none}.note-meta time{font-size:.66rem;color:var(--text-50);font-variant-numeric:tabular-nums}
+ .note-meta{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;font-size:.82rem;line-height:1.4}.note-meta strong{overflow-wrap:anywhere}.note-meta time{font-size:.66rem;color:var(--text-50);font-variant-numeric:tabular-nums}
  .badge{padding:.16rem .4rem;background:var(--soft);border-radius:.25rem;font-size:.65rem;color:var(--ink);font-weight:750}.badge.special{background:#eadcb5;color:#694810}.body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.78;margin:.5rem 0;font-size:.9rem}
  .note-actions{display:flex;gap:.2rem .7rem;flex-wrap:wrap;align-items:center;margin-top:.45rem}.note-actions button{font-size:.74rem;color:var(--ink);font-weight:650;min-height:34px;padding:.15rem 0}.note-actions button.active{color:#c65e89}.note-actions button:hover{text-decoration:underline}.note-actions button span{font-variant-numeric:tabular-nums}.quiet-danger{opacity:.78}.muted{font-size:.76rem;opacity:.68}.thread{border-left:2px solid var(--line);padding:.6rem 0 .1rem .85rem;margin:.65rem 0 .2rem}.reply{padding:.5rem 0;border-bottom:1px dashed var(--line)}.reply .body{font-size:.83rem}.reply-trigger{margin-top:.6rem}.thread form{margin-top:.8rem}
  .report-form{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.6rem 0;padding:.6rem;background:var(--soft);border-radius:.5rem}.report-form label{margin:0}.report-form select{width:auto;min-width:8rem;max-width:100%;flex:1}.report-info{font-size:.75rem;color:var(--ink)}.feedback{padding:.65rem .8rem;margin:.7rem 0;border-radius:.45rem;color:var(--ink);background:var(--soft);font-size:.8rem}.pager{display:flex;align-items:center;justify-content:center;gap:.7rem;margin-top:.8rem;font-size:.72rem}

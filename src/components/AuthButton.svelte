@@ -1,7 +1,9 @@
 <script>
  import TurnstileWidget from './TurnstileWidget.svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
  import {onMount,tick} from 'svelte';
  let previewSite=false,root,dialog,menuOpen=false,modalOpen=false,user=null;
+ let profileGeneration=0,identityGeneration=0;
  let accountHint='',authFeedback='',feedbackTimer;
  let mode='password',email='',password='',confirmation='',code='',msg='',notice='',sent=false,busy=false,tsToken='',widget,resending=false,retryAt=0,retryEmail='',now=Date.now(),showPassword=false,setPassword=true,resetForUser=false;
  $: isRegistration=mode==='register';
@@ -14,7 +16,8 @@
  $: title=isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
  $: description=isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
  const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
- async function load(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return false;user=(await r.json()).user??null;return true}catch{return false}}
+ function profileFields(next){return {nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}
+ async function load(){const identityVersion=identityGeneration,profileVersion=profileGeneration;try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return false;const next=(await r.json()).user??null;if(identityVersion!==identityGeneration)return false;user=next&&user?.id===next.id&&profileVersion!==profileGeneration?{...next,...profileFields(user)}:next;return true}catch{return false}}
  function clearStep(){accountHint='';sent=false;resending=false;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
  async function focusEntry(){await tick();dialog?.querySelector('[data-focus]')?.focus()}
  async function switchMode(value){if(busy)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
@@ -84,22 +87,23 @@
   const timer=setInterval(()=>{if(retryAt>0)now=Date.now()},1000);
   const outside=e=>{if(menuOpen&&!root?.contains(e.target)&&!busy)menuOpen=false};
   const escape=e=>{if(e.key==='Escape'&&menuOpen&&!busy)menuOpen=false};
-  const onAuth=e=>{user=e.detail?.user??null};
+  const onAuth=e=>{identityGeneration++;user=e.detail?.user??null};
+  const onProfile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){profileGeneration++;user={...user,...profileFields(next)};}};
   const onOpen=e=>{if(!user)openAuth(e.detail?.mode==='register'?'register':'password')};
   const onReset=()=>openReset();
-  const onVisible=async()=>{if(document.hidden)return;const before=user?.id+':'+user?.role;if(await load()&&before!==user?.id+':'+user?.role)notify()};
+  const onVisible=async()=>{if(document.hidden)return;const old=user,before=old?.id+':'+old?.role;if(!await load())return;if(before!==user?.id+':'+user?.role)notify();else if(user&&(old?.nickname!==user.nickname||old?.avatarUrl!==user.avatarUrl))window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user}}));};
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);document.addEventListener('visibilitychange',onVisible);
-  window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);load();
-  return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset)};
+  window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);load();
+  return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset)};
  });
 </script>
 
 <div class="relative" bind:this={root}>
  {#if authFeedback}<p class="auth-success" role="status">{authFeedback}</p>{/if}
- <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={menuOpen||modalOpen} aria-haspopup={user?'true':'dialog'} on:click={togglePanel}>{user?user.nickname:'游客 · 登录'}</button>
+ <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={menuOpen||modalOpen} aria-haspopup={user?'true':'dialog'} on:click={togglePanel}>{#if user}<span class="nav-member"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="1.65rem" eager={true}/><span>{user.nickname}</span></span>{:else}游客 · 登录{/if}</button>
  {#if menuOpen&&user}
  <div class="account-menu card-base absolute right-0 top-12 z-50">
-  <div class="identity"><span class="avatar">{user.nickname?.slice(0,1)||'雪'}</span><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{/if}</div></div>
+  <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{/if}</div></div>
   {#if user.role==='admin'}<a class="menu" on:click={()=>menuOpen=false} href="/admin/panel/">❄　站长后台</a><a class="menu" on:click={()=>menuOpen=false} href="/admin/">✎　在线编辑器</a>{/if}
   <a class="menu" on:click={()=>menuOpen=false} href="/me/">个人中心 ↗</a>
   <button type="button" class="menu" on:click={openReset}>设置 / 修改密码</button>
@@ -175,7 +179,7 @@
 <style>
  .account-menu{width:min(18.5rem,88vw);padding:.85rem;border-radius:1rem;border:1px solid var(--line-divider);background:var(--card-bg);box-shadow:0 12px 35px #14263b26}
  .identity{display:flex;align-items:center;gap:.7rem;padding:.4rem .3rem .85rem;border-bottom:1px solid var(--line-divider);margin-bottom:.4rem}
- .avatar{width:2.75rem;height:2.75rem;border-radius:.85rem;display:grid;place-items:center;font-weight:800;color:var(--action-fg);background:var(--action-bg);flex:none}
+ .nav-member{max-width:100%;display:flex;gap:.38rem;align-items:center;justify-content:flex-start;min-width:0}.nav-member>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
  .account-email{display:block;color:var(--text-75);font-size:.76rem;overflow:hidden;text-overflow:ellipsis}.role{font-size:.68rem;color:var(--accent-ink)}
  .menu{display:block;width:100%;padding:.7rem .75rem;text-align:left;border-radius:.55rem;font-size:.88rem;font-weight:650}.menu:hover{background:var(--btn-plain-bg-hover)}.logout{margin-top:.25rem;color:var(--accent-ink)}
  .auth-dialog{position:fixed;inset:0;margin:auto;width:min(430px,calc(100vw - 28px));max-height:calc(100dvh - 24px);max-width:none;padding:0;border:1px solid var(--line-divider);border-radius:1.45rem;background:var(--card-bg);color:var(--text-90);overflow:auto;overscroll-behavior:contain;box-shadow:0 25px 85px #0b18354d;animation:auth-in .18s ease-out}

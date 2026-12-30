@@ -1,24 +1,31 @@
 <script>
  import {onMount} from "svelte";
+ import MemberAvatar from "./MemberAvatar.svelte";
+ import ProfileEditor from "./ProfileEditor.svelte";
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
  import {isCuratedQuoteId} from "../scripts/quote-curation";
  let removing='',removeError='';
  let mailSummary=null;
- let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false;
+ let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false,profileGeneration=0;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(){
-  const epoch=++loadEpoch;
-  loading=true;loadError=false;user=null;mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;
+ function clearActivities(){mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;}
+ async function load(preserve=false){
+  const epoch=++loadEpoch,profileVersion=profileGeneration;
+  if(preserve!==true||!user){loading=true;user=null;clearActivities();}
+  loadError=false;
   try{
    const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();
    if(epoch!==loadEpoch)return;
    if(r.ok){
-    user=d.user;
+    const next=d.user;
+    if(!next||user?.id!==next.id){clearActivities();user=next;}
+    else if(profileVersion===profileGeneration){user=next;}
     void loadMail(epoch);
     comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
     quotesError=d.quoteFavoritesUnavailable===true;
     const ids=Array.isArray(d.quoteFavorites)?d.quoteFavorites:[];
+    quoteFavorites=[];
     if(ids.length){
      try{
       const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
@@ -28,8 +35,8 @@
       quoteFavorites=ids.map(id=>({id,item:items.get(id)||null}));
      }catch{if(epoch!==loadEpoch)return;quotesError=true;}
     }
-   }else if(r.status!==401)loadError=true;
-  }catch{if(epoch===loadEpoch)loadError=true;}
+   }else {user=null;clearActivities();if(r.status!==401)loadError=true;}
+  }catch{if(epoch===loadEpoch){user=null;clearActivities();loadError=true;}}
   if(epoch===loadEpoch)loading=false;
  }
  async function loadMail(epoch){try{
@@ -38,12 +45,14 @@
   }catch{/* Personal activities stay usable without mail summary. */}}
  async function removeArchived(id){
   if(!user||removing)return;removing=id;removeError='';
-  try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:user.id})});if(!r.ok)throw new Error('remove failed');await load();}catch{removeError='取消收藏失败，请重试。'}finally{removing='';}
+  try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:user.id})});if(!r.ok)throw new Error('remove failed');await load(true);}catch{removeError='取消收藏失败，请重试。'}finally{removing='';}
  }
  onMount(()=>{
-  const visible=()=>{if(!document.hidden)void load()};
-  window.addEventListener('oregairu:auth',load);document.addEventListener('visibilitychange',visible);void load();
-  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',load);document.removeEventListener('visibilitychange',visible)};
+  const visible=()=>{if(!document.hidden)void load(true)};
+  const auth=()=>void load();
+  const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){profileGeneration++;user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}};
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);void load();
+  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)};
  });
 </script>
 <section class="card-base p-5 md:p-7" style="border-radius:var(--radius-large)">
@@ -55,9 +64,10 @@
   <button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录 / 注册</button>
  {:else}
   <div class="flex items-center gap-4">
-   <div class="avatar">{user.nickname?.slice(0,1)||'雪'}</div>
+   <MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="3.5rem" eager={true}/>
    <div class="min-w-0"><h1 class="text-2xl font-bold truncate">{user.nickname}{#if user.role==='admin'} <span class="badge">❄ 站长</span>{/if}</h1><p class="text-sm opacity-60 truncate">{user.email}</p></div>
   </div>
+  {#key user.id}<ProfileEditor {user}/>{/key}
   <button class="account-security" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:password-reset'))}>设置 / 修改登录密码</button>
   <div class="correspondence-shortcuts" aria-label="我的部室通信">
    <a href={url('/guestbook/?view=mine')}><span class="shortcut-icon" aria-hidden="true">✎</span><div><strong>我的留言</strong><small>查看在部室留下的话</small></div><span aria-hidden="true">↗</span></a>
@@ -98,7 +108,6 @@
  {/if}
 </section>
 <style>
- .avatar{width:3.5rem;height:3.5rem;border-radius:9999px;display:grid;place-items:center;font-weight:800;font-size:1.4rem;color:var(--action-fg);background:var(--action-bg);flex:none}
  .badge{font-size:.75rem;padding:.15rem .5rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--accent-ink);vertical-align:middle}
  .primary{margin-top:1rem;padding:.7rem 1.4rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800}
  .account-security{margin-top:.8rem;font-size:.85rem;color:var(--accent-ink);font-weight:700}

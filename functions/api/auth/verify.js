@@ -1,5 +1,6 @@
 import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser, configuredSecret } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
+import { validateNickname } from '../_profiles.js';
 import { validPassword, validNewPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
@@ -25,7 +26,8 @@ export async function onRequestPost({ request, env }) {
       return json({error:'验证请求较多，约 '+Math.ceil(retryAfter/60)+' 分钟后可再试。'+(existingOnly&&!reset?'也可以使用密码登录。':''),reason:'verify_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
     }
     const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
-    const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
+    // Display names are independent of email. Existing names never change at login.
+    const nickname = validateNickname(body?.nickname) || '部员-' + rand(3).toUpperCase();
     const token = rand(32), sessionHash = await sha256(token);
     const eligible = 'email=? AND code_hash=? AND expires_at>? AND attempts<?';
     const args = [email, hash, now, MAX_CODE_ATTEMPTS];
@@ -53,7 +55,7 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare(`INSERT OR IGNORE INTO users(email,password_hash,name,email_verified)
         SELECT ?,?,?,1 WHERE ?=0 AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
         AND NOT EXISTS(SELECT 1 FROM users WHERE lower(email)=?)`)
-        .bind(email,reset?'':passwordHash,nickname||email.split('@')[0],existingOnly?1:0,...args,email),
+        .bind(email,reset?'':passwordHash,nickname,existingOnly?1:0,...args,email),
       env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
         SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
         AND (SELECT count(*) FROM users WHERE lower(email)=?)=1

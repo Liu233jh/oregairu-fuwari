@@ -1,5 +1,6 @@
 import {json,currentUser} from './_lib.js';
 import {quoteFavorites} from './quote-favorites.js';
+import {enrichUser} from './_profiles.js';
 import {validPostSlug} from './_post-ids.js';
 export async function onRequestGet({request,env}) {
   let user;
@@ -23,5 +24,5 @@ export async function onRequestGet({request,env}) {
   let ids=[],quoteFavoritesUnavailable=false;
   try { ids=await quoteFavorites(env,user.id); }
   catch { quoteFavoritesUnavailable=true; }
-  return json({user,comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link),quoteFavorites:ids,quoteFavoritesUnavailable});
+  return json({user:await enrichUser(env,user),comments:comments.map(link),likes:likes.map(link),favorites:favorites.map(link),quoteFavorites:ids,quoteFavoritesUnavailable});
 }
