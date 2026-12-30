@@ -12,3 +12,8 @@
 # The fixed preview alias is not a production indexing target.
 https://preview.oregairu.top/*
   X-Robots-Tag: noindex, nofollow
+
+# The moving preview alias must revalidate hashed assets during deployment propagation.
+https://preview.oregairu.top/_astro/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

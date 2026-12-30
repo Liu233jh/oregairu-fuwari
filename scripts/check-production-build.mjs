@@ -64,6 +64,8 @@ if(previewBuild){
  assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
  assert.ok(!existsSync(join(root,'qa/mobile/390/index.html')),'Mobile QA must not publish to production');
 }
+assert.ok(existsSync(join(root,'_astro/404.html')),'Missing assets must return 404, not the homepage');
+assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/_astro\/\*\s+! Cache-Control\s+Cache-Control: public, max-age=0, must-revalidate/,'Preview assets must revalidate');
 assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/\*\s+X-Robots-Tag: noindex, nofollow/,'Preview custom domain header missing');
 const next=home.indexOf('id="home-next"');
 const welcome=home.indexOf('class="foyer-welcome"');
