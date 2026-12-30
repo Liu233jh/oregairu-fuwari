@@ -75,6 +75,7 @@ async function post({request,env}){
  if(!user)return errors('请先登录',401);
  if(Number(request.headers.get('content-length')||0)>16000)return errors('内容过长',413);
  const data=await readJson(request); if(!data)return errors('无效的请求内容',400);
+ if(data.userId!==user.id)return json({error:'登录状态已变化，请重新确认。',reason:'identity_changed'},409);
  const action=data.action;
  if(!['create','like','report','delete','hide','restore','pin','feature','resolve'].includes(action))return errors('未知操作',400);
  const admin=user.role==='admin', mod=['hide','restore','pin','feature','resolve'].includes(action);

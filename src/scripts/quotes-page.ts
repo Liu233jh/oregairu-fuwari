@@ -1,3 +1,4 @@
+import {publishActivityChange} from "./shared-read";
 import {getSpoilerMode,getSpoilerProgress,isSpoilerVisible,quoteSpoilerRequirement,quoteRelatedLinks,SPOILER_CHANGE_EVENT} from "./spoiler-mode";
 import {quoteShareMarkup,bindQuoteSharing} from "./quote-share";
 let revealedQuote="";
@@ -30,20 +31,21 @@ let favoriteEpoch = 0;
 let favoriteNotice = "";
 function isQuotePage() { return !!grid?.isConnected && document.getElementById("quote-grid")===grid; }
 function setFavoriteNotice(value: string){ favoriteNotice=value; if(isQuotePage()) render(); }
-async function refreshFavorites(){
- const epoch=++favoriteEpoch;
- favoriteUser=null;favoriteIds.clear();busyIds.clear();favoriteState="loading";favoriteNotice="";
- if(isQuotePage()) render();
+let favoriteRefreshPending=false;
+async function refreshFavorites(preserve=false){
+ if(preserve&&busyIds.size){favoriteRefreshPending=true;return;}
+ favoriteRefreshPending=false;const epoch=++favoriteEpoch;
+ if(!preserve){favoriteUser=null;favoriteIds.clear();busyIds.clear();favoriteState="loading";favoriteNotice="";if(isQuotePage()) render();}
  try{
   const response=await fetch("/api/quote-favorites",{cache:"no-store"});
   const data=await response.json();
   if(epoch!==favoriteEpoch)return;
-  if(response.status===401){favoriteState="guest";}
+  if(response.status===401){favoriteUser=null;favoriteIds.clear();favoriteState="guest";}
   else if(response.ok && typeof data.userId==="number" && Array.isArray(data.ids)){
-   favoriteUser=data.userId; data.ids.forEach((id: unknown)=>{if(typeof id==="string")favoriteIds.add(id)});
+   favoriteUser=data.userId;favoriteIds.clear(); data.ids.forEach((id: unknown)=>{if(typeof id==="string")favoriteIds.add(id)});
    favoriteState="ready";
-  }else favoriteState="error";
- }catch{if(epoch!==favoriteEpoch)return;favoriteState="error";}
+  }else {favoriteState="error";favoriteUser=null;favoriteIds.clear();}
+ }catch{if(epoch!==favoriteEpoch)return;favoriteState="error";favoriteUser=null;favoriteIds.clear();}
  if(isQuotePage())render();
 }
 async function favoriteQuote(id: string) {
@@ -54,18 +56,17 @@ async function favoriteQuote(id: string) {
  if(favoriteState==="error"){void refreshFavorites();return;}
  if(favoriteState!=="ready"||!favoriteUser||busyIds.has(id)||!allItems.some(q=>q.id===id))return;
  const epoch=favoriteEpoch,user=favoriteUser,active=!favoriteIds.has(id);
- busyIds.add(id); if(isQuotePage())render();
+ busyIds.add(id);if(active)favoriteIds.add(id);else favoriteIds.delete(id); if(isQuotePage())render();
  try{
   const response=await fetch("/api/quote-favorites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,active,userId:user})});
   const data=await response.json();
   if(epoch!==favoriteEpoch)return;
   if(response.status===401||response.status===409||(data.userId!==user && response.ok)){void refreshFavorites();return;}
   if(!response.ok||data.id!==id||data.active!==active)throw Error("save failed");
-  if(active)favoriteIds.add(id);else favoriteIds.delete(id);
-  window.dispatchEvent(new CustomEvent("oregairu:activity-changed"));
+  publishActivityChange();
   favoriteNotice=active?"已收藏 · 已同步至账户":"已取消收藏";
- }catch{if(epoch===favoriteEpoch)favoriteNotice="收藏操作未能确认，请稍后刷新重试。";}
- finally{if(epoch===favoriteEpoch){busyIds.delete(id);if(isQuotePage())render();}}
+ }catch{if(epoch===favoriteEpoch){if(active)favoriteIds.delete(id);else favoriteIds.add(id);favoriteNotice="收藏操作未确认，正在核对收藏状态。";favoriteRefreshPending=true;}}
+ finally{if(epoch===favoriteEpoch){busyIds.delete(id);if(isQuotePage())render();if(!busyIds.size&&favoriteRefreshPending)void refreshFavorites(true);}}
 }
 const PAGE_SIZE = 24;
 
@@ -171,7 +172,7 @@ function cardMarkup(it:QuoteItem,kw:string,open=false){
 }
 function favoriteMarkup(it:QuoteItem){
  const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
- return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(busy?"☆ 收藏":active?"★ 已收藏":"☆ 收藏")+'</button>';
+ return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(active?"★ 已收藏":"☆ 收藏")+'</button>';
 }
 function render() {
 	if (!grid?.isConnected) return;
@@ -326,7 +327,8 @@ export async function initQuotes() {
    state.quote="";state.page=1;writeURL();render();
   });
   window.addEventListener("oregairu:auth",()=>{if(isQuotePage())void refreshFavorites();else{++favoriteEpoch;favoriteIds.clear();favoriteUser=null;}});
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isQuotePage()&&!busyIds.size)void refreshFavorites();});
+  window.addEventListener("oregairu:activity-changed",()=>{if(isQuotePage())void refreshFavorites(true)});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isQuotePage())void refreshFavorites(true);});
   document.addEventListener("click",e=>{
    const fav=(e.target as HTMLElement).closest<HTMLButtonElement>("[data-qfav]");
    if(fav&&!fav.disabled&&isQuotePage())void favoriteQuote(fav.dataset.qfav||"");

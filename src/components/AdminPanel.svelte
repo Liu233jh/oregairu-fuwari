@@ -1,28 +1,83 @@
 <script>
  import {onMount} from 'svelte';
+ import AdminUsers from './AdminUsers.svelte';
  import MemberAvatar from './MemberAvatar.svelte';
+ import {sharedRead,publishActivityChange} from '../scripts/shared-read';
  let user=null,data=null,loading=true,msg='',updated='',epoch=0;
- let guestbook=null,commissions=null;
+ let guestbook=null,commissions=null,mutationMsg='',authGeneration=0;
+ let pendingComments=new Set(),deletedComments=new Set(),publishingLocal=false;
+ function clearPrivate(){data=null;guestbook=null;commissions=null;updated='';mutationMsg='';pendingComments=new Set();deletedComments=new Set()}
+ function adoptUser(next){
+  if(user?.id!==next?.id||user?.role!==next?.role){++authGeneration;clearPrivate()}
+  user=next??null;
+ }
+ const stillActor=(who,generation)=>generation===authGeneration&&user?.id===who&&user?.role==='admin';
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(){
+ async function load(options={}){
   const id=++epoch;
   try{
-   const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('session unavailable');
-   const identity=await me.json();if(id!==epoch)return;user=identity.user;
-   if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null;msg='';return}
-   void loadCorrespondence(id);
-   const r=await fetch('/api/admin/overview',{cache:'no-store'});const d=await r.json();if(id!==epoch)return;
-   if(!r.ok||d.error){data=null;msg=d.error||'后台暂时无法读取'}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
-  }catch{if(id===epoch){msg='加载失败，稍后再试';data=null}}
+   // Only the in-flight /me read is shared with the navigation. Never cache private dashboard data.
+   const identity=await sharedRead('/api/me');if(id!==epoch)return;
+   if(!identity||!('user' in identity))throw Error('session unavailable');
+   adoptUser(identity.user);
+   if(!user||user.role!=='admin'){msg='';return}
+   const who=user.id;
+   if(!options.skipCorrespondence)void loadCorrespondence(id,who);
+   const r=await fetch('/api/admin/overview',{cache:'no-store'});if(id!==epoch)return;
+   if(r.status===401||r.status===403){++epoch;adoptUser(null);loading=false;msg='登录状态已变化，请重新核对站长权限。';return}
+   const d=await r.json();if(id!==epoch)return;
+   if(!r.ok||d.error){msg=d.error||'后台暂时无法读取';return}
+   if(d.viewerId!==who){++epoch;adoptUser(null);loading=false;msg='登录状态已变化，请刷新后重试。';return}
+   // A previously started request may contain a just-deleted comment. Never revive it.
+   const recentComments=d.recentComments.filter(c=>!deletedComments.has(c.id));
+   const removed=d.recentComments.length-recentComments.length;
+   data={...d,recentComments,stats:{...d.stats,comments:Math.max(0,d.stats.comments-removed)}};
+   msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  }catch{if(id===epoch)msg='暂时无法刷新，稍后再试'}
   finally{if(id===epoch)loading=false}
  }
- async function loadCorrespondence(id){
+ async function loadCorrespondence(id,who){
   const read=async(path)=>{try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}};
   const [g,c]=await Promise.all([read('/api/guestbook?summary=1'),read('/api/commissions?summary=1&admin=1')]);
-  if(id===epoch&&user?.role==='admin'){guestbook=g;commissions=c}
+  if(id===epoch&&user?.role==='admin'&&user?.id===who){
+   if(g)guestbook=g;
+   if(c)commissions=c;
+  }
  }
- async function delComment(c){if(!confirm('删除这条评论？'))return;try{const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok){msg='删除失败，请重试。';return}await load()}catch{msg='删除失败，请重试。'}}
- onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null}load()};const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};load()}};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)}})
+ async function delComment(c){
+  if(user?.role!=='admin'||pendingComments.has(c.id)||deletedComments.has(c.id)||!confirm('删除这条评论？'))return;
+  const who=user.id,generation=authGeneration;
+  pendingComments=new Set([...pendingComments,c.id]);mutationMsg='';
+  try{
+   const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id,userId:who})});
+   if(!stillActor(who,generation))return;
+   if(!r.ok){mutationMsg=r.status===409?'登录状态已变化，请刷新后重试。':'删除失败，请重试。';if(r.status===401||r.status===403||r.status===409)void load();return}
+   ++epoch;
+   deletedComments=new Set([...deletedComments,c.id]);
+   if(data){
+    const had=data.recentComments.some(x=>x.id===c.id);
+    data={...data,recentComments:data.recentComments.filter(x=>x.id!==c.id),stats:{...data.stats,comments:Math.max(0,data.stats.comments-(had?1:0))}};
+   }
+   mutationMsg='';
+   // Invalidate other tabs and personal activity as soon as the server confirms.
+   // The local event must not start a second refresh for this mutation.
+   publishingLocal=true;try{publishActivityChange()}catch{}finally{publishingLocal=false}
+   void load({skipCorrespondence:true});
+  }catch{if(stillActor(who,generation))mutationMsg='删除失败，请重试。'}
+  finally{
+   if(stillActor(who,generation)){const next=new Set(pendingComments);next.delete(c.id);pendingComments=next}
+  }
+ }
+ onMount(()=>{
+  const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);
+  const auth=e=>{++epoch;adoptUser(e.detail?.user??null);load()};
+  const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};load()}};
+  const visible=()=>{if(!document.hidden)load()};
+  const activity=()=>{if(!publishingLocal&&!document.hidden&&user?.role==='admin')void load()};
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);window.addEventListener('oregairu:activity-changed',activity);
+  document.addEventListener('visibilitychange',visible);load();
+  return()=>{++epoch;++authGeneration;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);window.removeEventListener('oregairu:activity-changed',activity);document.removeEventListener('visibilitychange',visible)};
+ });
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],
@@ -50,7 +105,8 @@
     <button class="primary" on:click={load}>刷新</button>
    </div>
   </div>
-  {#if msg}<p class="msg">{msg}</p>{/if}
+  {#if msg}<p class="msg" role="alert">{msg}</p>{/if}
+  {#if mutationMsg}<p class="msg" role="alert">{mutationMsg}</p>{/if}
   <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mt-6">
    {#each cards as [label,n,icon]}
     <div class="stat"><span class="icon">{icon}</span><b>{n}</b><small>{label}</small></div>
@@ -75,7 +131,7 @@
      <span class="admin-author"><MemberAvatar avatarUrl={c.avatarUrl} nickname={c.nickname} size="1.6rem"/><b>{c.nickname||'访客'}</b></span> <small class="opacity-50">{fmt(c.created_at)} · {c.slug}</small>
      <span class="block mt-0.5 break-words">{c.content}</span>
     </span>
-    <button class="ghost small danger flex-none" on:click={()=>delComment(c)}>删除</button>
+    <button class="ghost small danger flex-none" disabled={pendingComments.has(c.id)} aria-busy={pendingComments.has(c.id)} on:click={()=>delComment(c)}>{pendingComments.has(c.id)?'删除中…':'删除'}</button>
    </div>
   {/each}
   {#if !data.recentComments.length}<p class="empty">还没有评论</p>{/if}
@@ -89,13 +145,13 @@
   {/each}
   {#if !data.articles.length}<p class="empty">还没有在线文章</p>{/if}
 
-  <h2 class="h">最近用户 <span class="sub">{data.recentUsers.length} 人</span></h2>
-  {#each data.recentUsers as u (u.id)}
-   <div class="row">
-    <div class="admin-user"><MemberAvatar avatarUrl={u.avatarUrl} nickname={u.nickname} size="2rem"/><span class="min-w-0"><b>{u.nickname||'访客'}</b> <small class="opacity-50">{u.email}</small></span></div>
-    {#if u.role==='admin'}<span class="badge">管理员</span>{/if}
-   </div>
-  {/each}
+  {#key user.id}
+   <AdminUsers actorId={user.id} on:deleted={()=>{
+    if(data)data={...data,stats:{...data.stats,users:Math.max(0,data.stats.users-1)}};
+    publishingLocal=true;try{publishActivityChange()}finally{publishingLocal=false}
+    void load();
+   }}/>
+  {/key}
  </section>
 {:else}
  <section class="card-base p-8 text-center"><h1 class="text-xl font-bold">站长后台暂不可读</h1><p class="msg">{msg||'暂时无法读取站长数据。'}</p><button class="primary mt-4" on:click={load}>重试</button></section>
@@ -113,7 +169,7 @@
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)}
  .ghost{padding:.6rem 1.1rem;border-radius:var(--r-sm);font-weight:700;background:var(--btn-regular-bg);transition:.15s;display:inline-block}
  .ghost:hover{color:var(--accent-ink)}
- .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:var(--c-pink-dark)}
+ .ghost:disabled{opacity:.55;cursor:wait}.ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:var(--c-pink-dark)}
  .msg{color:var(--c-pink-dark);font-size:.9rem;margin-top:.6rem}
  .stat{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:1.1rem .5rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);transition:.18s}
  .stat:hover{transform:translateY(-2px);box-shadow:var(--sh-blue-sm)}

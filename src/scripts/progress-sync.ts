@@ -1,7 +1,8 @@
 // Guest history stays on this browser, never silently enters an account.
 // Account history is memory-only and discarded on identity changes/visibility loss.
 export const PROGRESS_EVENT='oregairu:progress-change';
-const AUTH_SIGNAL="oregairu:progress-auth-change";
+const AUTH_SIGNAL="oregairu:progress-auth-change",PROGRESS_SIGNAL="oregairu:account-progress-change";
+let pendingRefresh=false;
 const WATCH='oregairu:watch-progress:v1', READ='oregairu:reading-footprints:v1';
 export type Footprint={slug:string,percent:number,updatedAt:string};
 export type ProgressState={userId:number|null,enabled:boolean,checked:string[],reading:Footprint[],loading:boolean,error:string,busy:boolean};
@@ -26,7 +27,7 @@ function init(){
  if(started||typeof window==='undefined')return;started=true;
  window.addEventListener('oregairu:auth',()=>{invalidate();void refreshProgress()});
  window.addEventListener('oregairu:account-deleted',()=>{invalidate();void refreshProgress()});
- window.addEventListener('storage',e=>{if(e.key===AUTH_SIGNAL){invalidate();void refreshProgress()}else if(e.key===WATCH||e.key===READ||e.key===null)notify()});
+ window.addEventListener('storage',e=>{if(e.key===AUTH_SIGNAL){invalidate();void refreshProgress()}else if(e.key===PROGRESS_SIGNAL){if(state.busy)pendingRefresh=true;else {request=null;++epoch;void refreshProgress()}}else if(e.key===WATCH||e.key===READ||e.key===null)notify()});
  const refresh=()=>{if(!document.hidden&&!state.busy){invalidate();void refreshProgress()}};
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!state.busy)invalidate();else refresh()});
  window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
@@ -42,7 +43,7 @@ async function mutate(action:string,extra:Record<string,unknown>={}){
  const e=epoch,id=state.userId;state={...state,busy:true,error:''};notify();
  try{const r=await fetch('/api/me/progress',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({action,userId:id,...extra})});const d=await r.json();if(e!==epoch)return false;
   if(r.status===401||r.status===409){invalidate();await refreshProgress();return false}
-  if(!r.ok||d.userId!==id)throw Error('同步失败');apply(d);return true;
+  if(!r.ok||d.userId!==id)throw Error('同步失败');apply(d);try{localStorage.setItem(PROGRESS_SIGNAL,String(Date.now())+Math.random())}catch{}if(pendingRefresh){pendingRefresh=false;void refreshProgress()}return true;
  }catch{if(e===epoch){state={...state,busy:false,error:'未确认同步结果，请重试读取账号进度。'};notify()}return false}
 }
 export function enableProgress(importGuest=false){return mutate('enable',importGuest?guest():{checked:[],reading:[]})}

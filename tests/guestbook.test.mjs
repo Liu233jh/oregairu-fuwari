@@ -17,7 +17,7 @@ async function fixture(t){
   const token=String(id).repeat(64);db.prepare("INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,datetime('now','+1 day'))").run(await sha256(token),id);cookies[key]='session='+token;
  }
  const call=async(method,user,payload,query='',status=200,origin=base)=>{
-  const req=new Request(base+'/api/guestbook'+query,{method,headers:{'content-type':'application/json',origin,...(cookies[user]?{cookie:cookies[user]}:{})},...(payload===undefined?{}:{body:JSON.stringify(payload)})});
+  const req=new Request(base+'/api/guestbook'+query,{method,headers:{'content-type':'application/json',origin,...(cookies[user]?{cookie:cookies[user]}:{})},...(payload===undefined?{}:{body:JSON.stringify({userId:{alice:1,bob:2,owner:3,unverified:4}[user],...payload})})});
   const r=await (method==='GET'?get:post)({env,request:req}), d=await r.json();assert.equal(r.status,status,JSON.stringify(d));assert.match(r.headers.get('cache-control'),/no-store/);return d;
  };
  return {call,db,env};
@@ -87,3 +87,5 @@ test('bounded length, invalid values, pagination and anti-flood counters',async 
  assert.equal(p1.entries.length,16);assert.equal(p1.hasMore,true);assert.equal(p2.entries.length,6);assert.equal(p2.hasMore,false);
  assert.equal(new Set([...p1.entries,...p2.entries].map(x=>x.id)).size,22);
 });
+
+test('stale guestbook account cannot create, like, or moderate under a different cookie',async t=>{const {call,db}=await fixture(t);const root=await call('POST','alice',{action:'create',content:'safe'},'',201);for(const payload of [{action:'create',content:'stale'},{action:'like',id:root.id,value:true},{action:'hide',id:root.id}]){const d=await call('POST','owner',{...payload,userId:1},'',409);assert.equal(d.reason,'identity_changed');}assert.equal(db.prepare('SELECT count(*) n FROM guestbook_entries').get().n,1);assert.equal(db.prepare('SELECT count(*) n FROM guestbook_likes').get().n,0);assert.equal(db.prepare('SELECT status FROM guestbook_entries').get().status,'visible');});

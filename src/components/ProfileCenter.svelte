@@ -5,7 +5,7 @@
  import DeleteAccountCard from "./DeleteAccountCard.svelte";
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
- import {sharedRead} from "../scripts/shared-read";
+ import {sharedRead,publishActivityChange} from "../scripts/shared-read";
  let activeQuoteIds=new Set();
  const isCuratedQuoteId=id=>activeQuoteIds.has(id);
  let removing='',removeError='';
@@ -64,16 +64,18 @@
    const d=await r.json();if(epoch===loadEpoch&&user&&Number.isInteger(d.total)&&Number.isInteger(d.unread))mailSummary=d;
   }catch{/* Personal activities stay usable without mail summary. */}}
  async function removeArchived(id){
-  if(!user||removing)return;removing=id;removeError='';
-  try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:user.id})});if(!r.ok)throw new Error('remove failed');await load(true);}catch{removeError='取消收藏失败，请重试。'}finally{removing='';}
+  if(!user||removing)return;const uid=user.id;removing=id;removeError='';
+  const oldIds=quoteIds,oldFavorites=quoteFavorites;quoteIds=quoteIds.filter(x=>x!==id);quoteFavorites=quoteFavorites.filter(x=>x.id!==id);
+  try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:uid})});if(user?.id!==uid)return;if(!r.ok)throw new Error('remove failed');publishActivityChange();}catch{if(user?.id===uid){quoteIds=oldIds;quoteFavorites=oldFavorites;removeError='取消收藏未确认，正在核对收藏状态。'}}finally{removing='';if(user?.id===uid)void load(true);}
  }
  onMount(()=>{
   const visible=()=>{if(!document.hidden)void load(true)};
-  const auth=e=>{if(e.detail?.user)deletionNotice=false;void load();};
+  const auth=e=>{removing='';removeError='';if(e.detail?.user)deletionNotice=false;void load();};
+  const activity=()=>{if(user&&!removing)void load(true)};
   const deleted=()=>{deletionNotice=true;};
   const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){profileGeneration++;user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}};
-  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);window.addEventListener('oregairu:account-deleted',deleted);document.addEventListener('visibilitychange',visible);void load();
-  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);window.removeEventListener('oregairu:account-deleted',deleted);document.removeEventListener('visibilitychange',visible)};
+  window.addEventListener('oregairu:activity-changed',activity);window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);window.addEventListener('oregairu:account-deleted',deleted);document.addEventListener('visibilitychange',visible);void load();
+  return()=>{++loadEpoch;window.removeEventListener('oregairu:activity-changed',activity);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);window.removeEventListener('oregairu:account-deleted',deleted);document.removeEventListener('visibilitychange',visible)};
  });
 </script>
 <section class="member-center" aria-label="个人中心">

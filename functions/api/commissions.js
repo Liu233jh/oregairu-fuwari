@@ -96,6 +96,7 @@ async function post({request,env}){
  const admin=data.admin===true;
  const {u,response}=await identity(env,request,admin);
  if(response)return response;
+ if(data.userId!==u.id)return json({error:'登录状态已变化，请重新确认。',reason:'identity_changed'},409);
  const action=data.action;
  if(action==='create'){
   if(admin)return json({error:'请从个人委托箱提交来信。'},400);

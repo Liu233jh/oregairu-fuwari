@@ -1,10 +1,12 @@
 <script>
  import {onMount} from 'svelte';
+ import {publishActivityChange} from '../scripts/shared-read';
  import MemberAvatar from './MemberAvatar.svelte';
  export let heroImage='';
  const reasonOptions=[['spam','垃圾广告 / 刷屏'],['abuse','攻击或不友善言论'],['privacy','泄露个人隐私'],['spoiler','恶意剧透'],['other','其他']];
  const reasonLabels=Object.fromEntries(reasonOptions);
  let entries=[], viewer=null, view='public', page=1, hasMore=false, loading=true, failed='', feedback='', busy=false, epoch=0;
+ let identityEpoch=0;
  let content='', replyId=null, replyText='', reportId=null, reportReason='spam', threads={};
  const openAuth=(mode='password')=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode}}));
  const fmt=t=>{const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));return isNaN(d)?String(t||''):d.toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})};
@@ -13,13 +15,13 @@
   const r=await fetch('/api/guestbook'+query,{cache:'no-store'});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'读取失败');return d;
  }
- async function load(){
-  const token=++epoch;loading=true;failed='';
+ async function load(preserve=false){
+  const token=++epoch;loading=!preserve;failed='';
   try{
    const d=await getData('?view='+view+'&page='+page);
    if(token!==epoch)return;
-   entries=d.entries||[];viewer=d.viewer;hasMore=!!d.hasMore;
-  }catch(e){if(token===epoch){entries=[];hasMore=false;failed=e.message||'暂时无法读取留言'}}
+   if(viewer?.id!==d.viewer?.id){++identityEpoch;busy=false;content='';replyText='';replyId=null;reportId=null;threads={};}entries=d.entries||[];viewer=d.viewer;hasMore=!!d.hasMore;
+  }catch(e){if(token===epoch){if(!preserve){entries=[];hasMore=false;}failed=e.message||'暂时无法读取留言'}}
   finally{if(token===epoch)loading=false}
  }
  function choose(next,keepFeedback=false){
@@ -45,17 +47,21 @@
  async function write(action, payload,success,refreshThread=null){
   if(busy)return false;
   if(!viewer){openAuth();return false}
+  const uid=viewer.id, generation=identityEpoch;const before=entries,oldThreads=threads;
+  const patch=list=>action==='delete'?list.filter(e=>e.id!==payload.id):list.map(e=>e.id===payload.id&&action==='like'?{...e,liked:payload.value,likes:Math.max(0,e.likes+(payload.value?1:-1))}:e);
+  if(action==='like'||action==='delete'){entries=patch(entries);threads=Object.fromEntries(Object.entries(threads).map(([id,t])=>[id,{...t,items:patch(t.items||[])}]));}
   busy=true;feedback='';
   try{
-   const r=await fetch('/api/guestbook',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,...payload})});
+   const r=await fetch('/api/guestbook',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,...payload,userId:uid})});
    const d=await r.json();
-   if(!r.ok){feedback=d.error||'操作失败，稍后再试';if(r.status===401)openAuth();return false}
-   feedback=success;
-   await load();
+   if(generation!==identityEpoch||uid!==viewer?.id)return false;
+   if(!r.ok){entries=before;threads=oldThreads;feedback=d.error||'操作失败，稍后再试';if(r.status===401||r.status===409)void load(true);return false}
+   feedback=success;publishActivityChange();
+   await load(true);
    if(refreshThread&&view==='public'&&entries.some(e=>e.id===refreshThread))await loadThread(refreshThread,threads[refreshThread]?.page||1);
-   return true;
-  }catch{feedback='网络暂时不通，内容不会被清空，请稍后重试';return false}
-  finally{busy=false}
+   return generation===identityEpoch&&uid===viewer?.id;
+  }catch{if(generation===identityEpoch){entries=before;threads=oldThreads;feedback='网络异常，操作未确认，正在核对；请检查后再操作。';void load(true);}return false}
+  finally{if(generation===identityEpoch)busy=false}
  }
  async function publish(){
   if(!content.trim())return;
@@ -90,9 +96,11 @@
     if(requested==='mine'&&viewer||['reports','moderation'].includes(requested)&&viewer?.admin)choose(requested);
    }catch(e){if(!destroyed&&token===epoch){failed=e.message||'暂时无法读取留言';loading=false}}
   };
-  const auth=e=>{if(!viewer||viewer.id===undefined||viewer.id!==e.detail?.user?.id){content='';replyText='';}++epoch;viewer=null;entries=[];threads={};replyId=null;reportId=null;view='public';page=1;loading=true;failed='';initial()};
-  const profile=async()=>{if(!viewer||destroyed)return;const expanded=Object.entries(threads).map(([id,thread])=>[Number(id),thread.page||1]);await load();if(destroyed||!viewer)return;for(const [id,p] of expanded){if(threads[id]&&entries.some(e=>e.id===id))void loadThread(id,p);}};
-  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);initial();return()=>{destroyed=true;++epoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile)}
+  const auth=e=>{++identityEpoch;busy=false;if(!viewer||viewer.id===undefined||viewer.id!==e.detail?.user?.id){content='';replyText='';}++epoch;viewer=null;entries=[];threads={};replyId=null;reportId=null;view='public';page=1;loading=true;failed='';initial()};
+  const profile=async()=>{if(destroyed||busy)return;const expanded=Object.entries(threads).map(([id,thread])=>[Number(id),thread.page||1]);await load(true);if(destroyed)return;for(const [id,p] of expanded){if(threads[id]&&entries.some(e=>e.id===id))void loadThread(id,p);}};
+  const activity=()=>{if(!busy&&!document.hidden)void profile()};
+  document.addEventListener('visibilitychange',activity);window.addEventListener('oregairu:activity-changed',activity);
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);initial();return()=>{destroyed=true;++epoch;++identityEpoch;document.removeEventListener('visibilitychange',activity);window.removeEventListener('oregairu:activity-changed',activity);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile)}
  })
 </script>
 
