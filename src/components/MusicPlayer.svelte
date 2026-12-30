@@ -769,5 +769,6 @@
 	.privacy-note{opacity:.6;margin:.65rem 0 0}
 	.status{color:var(--music-accent);background:var(--btn-regular-bg);border-radius:.5rem;padding:.45rem .6rem;margin:.55rem 0 0}
 	@media(max-width:700px){.music-panel{padding:.8rem}.capsule{width:min(13.3rem,calc(100vw - 2rem));height:3.5rem}.ball-record,.quick-play{width:2.55rem;height:2.55rem}}
+ @media(max-width:640px){:global(body:has(.club-page)) .capsule{width:min(12rem,calc(100vw - 2rem));height:3.1rem;gap:.3rem;padding:.22rem .35rem .32rem .3rem}:global(body:has(.club-page)) .ball-record,:global(body:has(.club-page)) .quick-play{width:2.15rem;height:2.15rem}:global(body:has(.club-page)) .capsule-copy strong{font-size:.73rem}:global(body:has(.club-page)) .capsule-copy small{font-size:.56rem}}
 	@media(prefers-reduced-motion:reduce){.record,.loader{animation:none}.mini-progress span{transition:none}}
 </style>

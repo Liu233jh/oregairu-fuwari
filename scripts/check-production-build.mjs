@@ -24,9 +24,11 @@ const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&pr
 if(previewBuild){
  assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');
  assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
+ for(const w of [360,390,430])assert.ok(existsSync(join(root,'qa/mobile',String(w),'index.html')),'Missing preview mobile QA viewport '+w);
 }else{
  assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
  assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
+ assert.ok(!existsSync(join(root,'qa/mobile/390/index.html')),'Mobile QA must not publish to production');
 }
 assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/\*\s+X-Robots-Tag: noindex, nofollow/,'Preview custom domain header missing');
 const next=home.indexOf('id="home-next"');

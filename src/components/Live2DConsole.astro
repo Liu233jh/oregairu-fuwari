@@ -55,8 +55,8 @@ const transitionActions = [...ACTION_GROUPS.transition];
 {!selectable && <link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />}
 <div class:list={["l2d-console", {"l2d-unified":selectable}]} style={themeVars} data-selectable={String(selectable)} data-busy="false">
 {selectable && <div id="character-tabs" class="l2d-cast-tabs" aria-label="选择舞台角色">
-  {cast.map(c=><button type="button" data-character={c.key} aria-pressed={String(c.key===key)} style={`--tab-color:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>
-   <Image src={c.image} width={96} alt="" loading="eager"/>
+  {cast.map(c=><button type="button" data-character={c.key} aria-pressed={c.key===key} style={`--tab-color:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>
+   <Image src={c.image} width={240} alt="" loading="eager"/>
    <span><small>{c.en}</small><strong>{LIVE2D_CHARACTERS[c.key].name}</strong><em>{c.role}</em></span><i aria-hidden="true">●</i>
   </button>)}
 </div>}
@@ -119,7 +119,7 @@ const transitionActions = [...ACTION_GROUPS.transition];
 		<h3 class="mt-4"><Icon name="fa6-solid:gear" class="mr-1" />互动演示</h3>
 		<label class="flex items-center gap-2 text-sm cursor-pointer text-90 mb-2">
 			<input type="checkbox" id="opt-follow" checked class="accent-[var(--c-pink)]" />
-			目光跟随鼠标
+			目光跟随触摸 / 鼠标
 		</label>
 		<label class="flex items-center gap-2 text-sm cursor-pointer text-90">
 			<input type="checkbox" id="opt-speak" class="accent-[var(--c-pink)]" />

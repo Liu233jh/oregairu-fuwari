@@ -1,3 +1,4 @@
+import { mobileStageFit } from "./live2d-stage-fit";
 /**
  * One active renderer for either the clubroom or a legacy character page.
  * The current DOM root owns all listeners/timers; loading never commits stale intent.
@@ -421,7 +422,15 @@ class StageSession {
 		if (!w || !h) return;
 		const mw = target.internalModel.width, mh = target.internalModel.height;
 		if (!mw || !mh) return;
-		const refH = this.selectable ? Math.max(h, Math.min(640, w * 1.16)) : Math.max(h, 640);
+		if (this.selectable && matchMedia("(max-width: 900px)").matches) {
+            const fitted = mobileStageFit(w,h,mw,mh);
+            if (fitted) {
+                target.scale.set(fitted.scale); target.anchor.set(.5,.5);
+                target.x=fitted.x; target.y=fitted.y;
+                return;
+            }
+        }
+        const refH = this.selectable ? Math.max(h, Math.min(640, w * 1.16)) : Math.max(h, 640);
 		const scale = Math.min(w/mw, refH/mh) * .95;
 		target.scale.set(scale); target.anchor.set(.5, .5);
 		target.x = w / 2;
