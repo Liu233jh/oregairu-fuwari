@@ -166,3 +166,18 @@ test('shared Markdown renderer keeps old heading anchors, formats writing, and b
  for(const source of [read('src/components/AdminEditor.svelte'),read('src/components/ArticleView.svelte')])assert.match(source,/<OnlineArticleBody|<svelte:component this=\{OnlineArticleBody\}/);
  const editor=read('src/components/AdminEditor.svelte');assert.doesNotMatch(editor,/localStorage|sessionStorage/);assert.match(editor,/beforeunload/);assert.match(editor,/expectedDraftRevision/);assert.match(editor,/expectedRevision/);
 });
+test('public article snapshots revalidate with 304; edit, publication and deletion invalidate prior ETags',async t=>{
+ const f=await fixture(t),a=await create(f,{status:'published',content:'初版'});
+ const endpoint=path=>async(tag)=>await publicArticles.onRequestGet({request:new Request(origin+path,{headers:tag?{'if-none-match':tag}:{}}),env:f.env});
+ const detail=endpoint('/api/articles?slug='+a.slug),list=endpoint('/api/articles');
+ const initial=await detail(),listInitial=await list();
+ assert.equal(initial.status,200);assert.match(initial.headers.get('etag'),/^"[a-f0-9]{64}"$/);
+ assert.equal((await detail(initial.headers.get('etag'))).status,304);
+ assert.equal((await list(listInitial.headers.get('etag'))).status,304);
+ const updated=await edit(f,a,{status:'published',title:'新题目',content:'新正文'});assert.equal((await detail(initial.headers.get('etag'))).status,200);
+ assert.equal((await list(listInitial.headers.get('etag'))).status,200);
+ await edit(f,updated,{status:'draft'});assert.equal((await detail(initial.headers.get('etag'))).status,404);
+ const next=await create(f,{slug:'another',title:'新文章',status:'published'});
+ assert.equal((await list(listInitial.headers.get('etag'))).status,200);
+ await remove(f,next);assert.equal((await list()).status,200);
+});
