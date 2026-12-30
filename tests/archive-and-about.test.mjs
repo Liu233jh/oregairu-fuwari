@@ -41,3 +41,17 @@ test('about preserves historical source record, credits and links; changelog is 
  assert.deepEqual(log.map(e=>e.date+'T'+e.time),log.map(e=>e.date+'T'+e.time).sort().reverse());
  assert.match(read('src/pages/changelog.astro'),/此页不是线上部署证明/);
 });
+test('about directory removes only generated hash labels and keeps chapter anchors with responsive navigation',()=>{
+ const page=read('src/pages/about.astro');
+ assert.match(page,/slug:h.slug,label:h.text.replace\(\/\\s\*#\\s\*\$\/,\s*""\)\.trim\(\)/);
+ assert.match(page,/<details class="about-mobile-toc">/);
+ assert.match(page,/href=\{"#"\+section.slug\}/);
+ assert.match(page,/slug:"wallpaper-credits"/);
+ assert.match(page,/id="wallpaper-credits"/);
+ assert.match(page,/about-toc\{position:sticky/);
+ assert.match(page,/#main-grid > main:has\(\.about-museum\).*overflow:clip/);
+ assert.match(page,/about-overview\{display:grid/);
+ assert.match(page,/about-toc\{display:none\}/);
+ assert.match(page,/about-mobile-toc\{display:block/);
+ assert.match(page,/<Markdown class="about-markdown"><Content \/><\/Markdown>/);
+});

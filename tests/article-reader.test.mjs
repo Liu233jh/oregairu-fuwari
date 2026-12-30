@@ -41,3 +41,11 @@ test('tools are shared by static and online articles; no global site or music co
  assert.match(tools,/aria-current=\{i===active\?'location'/);
  assert.doesNotMatch(tools,/localStorage|fetch\(|music-player|\.play\(/);
 });
+
+test('reading toolbar is the only frosted layer with an opaque reduced-transparency fallback',()=>{
+ const css=readFileSync(new URL('../src/styles/article-reading.css',import.meta.url),'utf8');
+ assert.match(css,/@supports[^\n]+backdrop-filter:blur\(8px\)/);
+ assert.match(css,/background:color-mix\(in srgb,var\(--reader-surface\) 80%,transparent\)/);
+ assert.match(css,/@media\(prefers-reduced-transparency:reduce\)[\s\S]*?background:var\(--reader-surface\);-webkit-backdrop-filter:none;backdrop-filter:none/);
+ assert.match(css,/\.spring-reader \.reader-toc \{[\s\S]*?background:var\(--reader-surface\)/);
+});

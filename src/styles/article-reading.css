@@ -22,6 +22,20 @@ html:has([data-reader-shell]) #toc-wrapper { display:none!important; }
  border:1px solid var(--reader-line); border-radius:.65rem;
  background:var(--reader-surface); box-shadow:0 3px 13px rgba(26,48,65,.075);
 }
+/* Frosted, single-layer toolbar. Preserve the opaque surface on browsers
+ * that lack blur or prefer reduced transparency; no animation or persistent
+ * compositor promotion, and the long TOC remains solid for readability. */
+@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){
+ .spring-reader .reader-panel{
+  background:color-mix(in srgb,var(--reader-surface) 80%,transparent);
+  -webkit-backdrop-filter:blur(10px) saturate(115%);
+  backdrop-filter:blur(10px) saturate(115%);
+ }
+ @media(max-width:600px){.spring-reader .reader-panel{-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}}
+}
+@media(prefers-reduced-transparency:reduce){
+ .spring-reader .reader-panel{background:var(--reader-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 .spring-reader .reader-status{display:flex;align-items:center;gap:.6rem;flex:1;min-width:0;}
 .spring-reader .reader-kicker{font-size:.71rem;letter-spacing:.035em;white-space:nowrap;font-weight:750;color:var(--reader-ink)}
 .spring-reader .reader-meter{height:3px;flex:1;min-width:.9rem;max-width:9rem;overflow:hidden;background:var(--reader-line);border-radius:8px}

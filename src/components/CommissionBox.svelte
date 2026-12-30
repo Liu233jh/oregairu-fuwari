@@ -165,7 +165,7 @@
     <button class="secondary" disabled={listLoading||busy} on:click={()=>{void loadList();if(selectedId)void loadDetail(selectedId,false);}}>刷新</button>
    </div>
   </div>
-  <div class="mail-workbench">
+  <div class="mail-workbench" class:compact-inbox={!composing&&!selected&&!detailLoading&&!detailError&&!tickets.length&&!listLoading&&!listError}>
    <aside class="mail-list" aria-labelledby="mail-list-title">
     <div class="list-heading"><span class="eyebrow">INBOX / {admin?'ALL LETTERS':'MY LETTERS'}</span><h2 id="mail-list-title">{admin?'委托收件台':'我的来信'}</h2></div>
     <label class="filter-label">状态筛选 <select bind:value={filter} disabled={busy} on:change={()=>chooseFilter(filter)}>{#each filters as f}<option value={f.value}>{f.label}</option>{/each}</select></label>
@@ -278,6 +278,8 @@
  .unread-dot{font-weight:bold;color:#b64e3d}.unread-dot:before{content:'● ';font-size:.55rem}.status-chip{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:999px;font-weight:700;font-size:.66rem;padding:.17rem .45rem;background:var(--btn-regular-bg);color:var(--ink);white-space:nowrap}.status-chip.pending{background:color-mix(in oklab,var(--card-bg) 87%,#e2b362);color:color-mix(in oklab,var(--ink) 46%,#ae6b24)}.status-chip.resolved{background:color-mix(in oklab,var(--card-bg) 87%,#76bc9c);color:color-mix(in oklab,var(--ink) 52%,#4b926d)}.status-chip.withdrawn,.status-chip.spam{opacity:.8}
  .pagination{display:flex;align-items:center;justify-content:space-between;gap:.3rem;padding-top:.7rem;font-size:.72rem}.pagination .secondary{font-size:.7rem;padding:.4rem}
  .list-empty{font-size:.82rem;opacity:.7;line-height:1.6;padding:.9rem .15rem}.retry{margin-top:.2rem}
+ /* The empty inbox should not require a full-height letter reader. Keep the desk spacious only when a letter or composer is actually present. */
+ .compact-inbox .mail-desk{min-height:0}.compact-inbox .desk-empty{min-height:0;padding:1rem .7rem;gap:.5rem}
  .mail-desk{min-width:0;padding:clamp(1rem,3vw,1.7rem);scroll-margin-top:5.5rem;min-height:24rem;background:linear-gradient(125deg,var(--paper),var(--card-bg) 45%)}
  .desk-heading{padding-bottom:.8rem;border-bottom:1px dashed var(--edge);margin-bottom:1.1rem}.desk-heading>p:not(.eyebrow){font-size:.83rem;line-height:1.65;opacity:.75;margin-top:.45rem}
  .letter-meta{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap}.letter-meta .eyebrow{margin:0}
