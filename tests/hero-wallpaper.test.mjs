@@ -27,3 +27,22 @@ test('SSR uses one loading image and deferred thumbnail URLs',()=>{
  assert.match(component,/data-hero-scroll/);
  assert.match(component,/id="home-next"/);
 });
+
+test('motion assets are opt-in, local and narrowly budgeted', async()=>{
+ const {wallpaperMotionAllowed}=await import('../src/scripts/hero-wallpaper.ts');
+ const active=data.filter(x=>x.motion);
+ assert.deepEqual(active.map(x=>x.id),['rain','bridge']);
+ for(const x of active){
+  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion\.mp4$/);
+  assert.ok(statSync('public'+x.motion).size<2_000_000,x.id);
+ }
+ const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
+ assert.equal(wallpaperMotionAllowed(base),true);
+ for(const [key,value] of Object.entries(base))assert.equal(wallpaperMotionAllowed({...base,[key]:!value}),false,key);
+ const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8'), html=readFileSync('src/components/HomeHero.astro','utf8');
+ assert.match(js,/pref\.motion === true/);
+ assert.match(js,/muted=true;current\.defaultMuted=true;current\.playsInline=true;current\.loop=true/);
+ assert.match(js,/suspendMotion\(true\)/);
+ assert.match(html,/data-wallpaper-motion aria-pressed="false"/);
+ assert.doesNotMatch(html,/<video/);
+});

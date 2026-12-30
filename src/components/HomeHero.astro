@@ -137,7 +137,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 		<div class="hero-wallpaper-panel" id="hero-wallpaper-panel" data-wallpaper-panel hidden>
 			<div class="hero-wallpaper-heading"><div><small>OREGAIRU / FILM COLLECTION</small><strong>青春的六个瞬间</strong></div><button type="button" data-wallpaper-close aria-label="关闭壁纸展柜">×</button></div>
 			<div class="hero-wallpaper-grid">
-			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}</span></button>)}
+			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}{scene.motion && <em class="hero-wallpaper-motion-badge">动态</em>}</span></button>)}
 			</div>
 			<div class="hero-wallpaper-current">
 				<button type="button" data-wallpaper-prev aria-label="上一张壁纸"><Icon name="fa6-solid:chevron-left" /></button>
@@ -148,6 +148,8 @@ const PETALS = Array.from({ length: 26 }, () => {
 				<button type="button" data-wallpaper-auto aria-pressed="false"><Icon name="fa6-solid:play" /> 自动轮播</button>
 				<button type="button" data-wallpaper-focus aria-pressed="false"><Icon name="fa6-solid:expand" /> 壁纸纯享</button>
 			</div>
+			<button type="button" class="hero-wallpaper-motion-toggle" data-wallpaper-motion aria-pressed="false"><span><Icon name="fa6-solid:film" /> 动态壁纸 <small>体验功能 · 无声</small></span><i aria-hidden="true"></i></button>
+			<p data-wallpaper-motion-hint class="hero-wallpaper-motion-hint">默认静态；开启后播放带「动态」标记的壁纸。</p>
 			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
 		</div>
 		<div class="hero-wallpaper-rail">

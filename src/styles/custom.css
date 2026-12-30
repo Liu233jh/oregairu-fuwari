@@ -1537,3 +1537,23 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .hero-wallpaper-rail .hero-wallpaper-open{min-height:44px;padding:.3rem .65rem;gap:.36rem}
  .hero-wallpaper-panel{max-height:64svh}
 }
+
+/* Silent, opt-in motion layer; the existing decoded still always remains underneath. */
+.hero-wallpaper-motion{position:absolute;inset:0;width:100%;height:100%;z-index:2;object-fit:cover;object-position:center;pointer-events:none;opacity:0;transition:opacity .55s ease}
+.hero-wallpaper-motion.is-playing{opacity:1}
+.hero-full[data-wallpaper-focus=true] .hero-wallpaper-motion{object-fit:contain}
+.hero-wallpaper-grid .hero-wallpaper-motion-badge{float:right;font-style:normal;font-size:.59rem;font-weight:700;border:1px solid #9ed8ff80;border-radius:.25rem;padding:0 .22rem;color:#bce3fd;margin-left:.2rem}
+.hero-wallpaper-motion-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;padding:.5rem .65rem;margin-top:.6rem;min-height:44px;border:1px solid #ffffff30;border-radius:.65rem;color:#fff;text-align:left}
+.hero-wallpaper-motion-toggle>span{display:flex;align-items:center;gap:.38rem}
+.hero-wallpaper-motion-toggle small{font-size:.6rem;color:#b2d6ef;font-weight:400}
+.hero-wallpaper-motion-toggle i{width:1.9rem;height:1.05rem;padding:2px;border-radius:99px;background:#ffffff35;flex-shrink:0;transition:background .2s ease}
+.hero-wallpaper-motion-toggle i::before{content:"";display:block;width:.8rem;height:.8rem;border-radius:50%;background:#fff;transition:transform .2s ease}
+.hero-wallpaper-motion-toggle[aria-pressed=true]{border-color:#9ed8ff;background:#9ed8ff16}
+.hero-wallpaper-motion-toggle[aria-pressed=true] i{background:#3d87b9}
+.hero-wallpaper-motion-toggle[aria-pressed=true] i::before{transform:translateX(.84rem)}
+.hero-wallpaper-motion-hint{font-size:.65rem;line-height:1.45;color:#bed1e0;margin:.35rem .15rem 0}
+@media(max-width:768px) and (orientation:portrait){
+ .hero-wallpaper-motion[data-scene=bridge]{object-fit:contain}
+ .hero-full[data-wallpaper-focus=true] .hero-wallpaper-motion[data-scene=rain]{object-fit:cover}
+}
+@media(prefers-reduced-motion:reduce){.hero-wallpaper-motion{display:none;transition:none}}

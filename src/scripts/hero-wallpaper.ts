@@ -1,9 +1,14 @@
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string };
+type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string };
 const KEY = "spring-hero-wallpaper-v1";
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
 export function wallpaperAutoAllowed({ visible, hidden, panel, reduced, saveData, online, enabled }: {visible:boolean;hidden:boolean;panel:boolean;reduced:boolean;saveData:boolean;online:boolean;enabled:boolean}) {
 	return enabled && visible && !hidden && !panel && !reduced && !saveData && online;
+}
+export function wallpaperMotionAllowed({ visible, hidden, panel, reduced, saveData, online, enabled, busy, hasMotion }: {
+ visible:boolean;hidden:boolean;panel:boolean;reduced:boolean;saveData:boolean;online:boolean;enabled:boolean;busy:boolean;hasMotion:boolean
+}) {
+ return enabled && hasMotion && visible && !busy && !hidden && !panel && !reduced && !saveData && online;
 }
 let activeRoot: HTMLElement | null = null;
 let teardown: (() => void) | undefined;
@@ -17,13 +22,16 @@ export function initHeroWallpaper() {
 	if (scenes.length < 2 || frames.length !== 2) return;
 	const $ = <T extends HTMLElement = HTMLElement>(sel:string) => root.querySelector<T>(sel)!;
 	const controls=$("[data-wallpaper-controls]"), panel=$("[data-wallpaper-panel]"), open=$("[data-wallpaper-open]"), auto=$("[data-wallpaper-auto]"), focus=$("[data-wallpaper-focus]"), exit=$("[data-wallpaper-exit]"), status=$("[data-wallpaper-status]");
+	const motionToggle=$("[data-wallpaper-motion]"), motionHint=$("[data-wallpaper-motion-hint]"), stack=$(".hero-wallpaper-stack");
 	const mobile = matchMedia("(max-width:768px) and (orientation:portrait)");
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-	const connection = (navigator as Navigator & {connection?: {saveData?:boolean;effectiveType?:string}}).connection;
+	const connection = (navigator as Navigator & {connection?: EventTarget & {saveData?:boolean;effectiveType?:string}}).connection;
 	const restrained = () => Boolean(connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || ""));
-	let pref: {auto?:boolean; fixed?:string} = {};
+	const motionRestrained=()=>restrained() || connection?.effectiveType==="3g";
+	let pref: {auto?:boolean; fixed?:string; motion?:boolean} = {};
 	try { pref = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch {}
 	let enabled = pref.auto ?? !mobile.matches;
+	let motionEnabled = pref.motion === true;
 	let idx=0, desired=0, front=0, generation=0, visible=false, disposed=false, focused=false, busy=false;
 	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined, warmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -32,6 +40,49 @@ export function initHeroWallpaper() {
 	const source = (s:Scene) => mobile.matches ? s.mobile : (window.innerWidth*devicePixelRatio > 1500 ? s.large : s.desktop);
 	const canAuto = () => !disposed && !busy && wallpaperAutoAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:restrained(),online:navigator.onLine,enabled});
 	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);};
+ let video: HTMLVideoElement | undefined, videoScene="", failedScene="";
+ let motionTimer: ReturnType<typeof setTimeout> | undefined;
+ const canMotion=()=>!disposed && failedScene!==scenes[idx].id && wallpaperMotionAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:motionRestrained(),online:navigator.onLine,enabled:motionEnabled,busy,hasMotion:!!scenes[idx].motion});
+ function renderMotion(){
+  motionToggle.setAttribute("aria-pressed",String(motionEnabled));
+  motionHint.textContent=!motionEnabled?"默认静态；开启后播放带「动态」标记的壁纸。":reduced.matches||motionRestrained()?"当前为减少动态效果或省流量模式，保留静态画面。":!scenes[idx].motion?"已启用。请选择带「动态」标记的壁纸。":failedScene===scenes[idx].id?"动态加载失败，已保留静态原图；关闭再开启可重试。":"关闭展柜后自动无声播放；离开首屏即暂停。";
+ }
+ function suspendMotion(release=false){
+  clearTimeout(motionTimer);
+  if(!video)return;
+  video.classList.remove("is-playing");
+  video.pause();
+  if(release){video.removeAttribute("src");video.load();video.remove();video=undefined;videoScene="";}
+ }
+ function startMotion(){
+  clearTimeout(motionTimer);
+  renderMotion();
+  if(!canMotion()){suspendMotion(videoScene!==scenes[idx].id || !motionEnabled || reduced.matches || motionRestrained());return;}
+  const scene=scenes[idx];
+  if(video && videoScene!==scene.id)suspendMotion(true);
+  if(video && videoScene===scene.id){
+   const current=video;
+   void current.play().catch((error)=>{if(error?.name!=="AbortError" && video===current && canMotion()){failedScene=scene.id;suspendMotion(true);renderMotion();}});
+   return;
+  }
+  // No video URL is assigned until visibility, opt-in and a decoded static image permit it.
+  motionTimer=setTimeout(()=>{
+   if(!canMotion() || scenes[idx].id!==scene.id)return;
+   const current=document.createElement("video");
+   current.className="hero-wallpaper-motion";
+   current.dataset.scene=scene.id;
+   current.setAttribute("aria-hidden","true");
+   current.muted=true;current.defaultMuted=true;current.playsInline=true;current.loop=true;
+   current.preload="none";current.disablePictureInPicture=true;
+   video=current;videoScene=scene.id;
+   const fail=()=>{if(video!==current)return;failedScene=scene.id;suspendMotion(true);renderMotion();};
+   on(current,"playing",()=>{if(video!==current || !canMotion())return;current.classList.add("is-playing");});
+   on(current,"error",fail);
+   stack.append(current);
+   current.src=scene.motion!;
+   void current.play().catch((error)=>{if(error?.name!=="AbortError" && video===current && canMotion())fail();});
+  },900);
+ }
 	let warm: {url:string;image:HTMLImageElement;promise:Promise<HTMLImageElement>} | undefined;
 	function preload(url:string, priority:"high"|"low" = "low") {
 		if(warm?.url===url) return warm.promise;
@@ -41,16 +92,16 @@ export function initHeroWallpaper() {
 		promise.catch(()=>{if(warm?.image===image) warm=undefined;});
 		return promise;
 	}
-	function save() { try { localStorage.setItem(KEY,JSON.stringify({auto:enabled,fixed:enabled?undefined:scenes[idx].id})); } catch {} }
+	function save() { try { localStorage.setItem(KEY,JSON.stringify({auto:enabled,fixed:enabled?undefined:scenes[idx].id,motion:motionEnabled})); } catch {} }
 	function renderAuto(){
 		auto.setAttribute("aria-pressed",String(enabled && !reduced.matches && !restrained()));
 		auto.title = reduced.matches || restrained() ? "减少动态效果或省流量模式下仅可手动切换" : "";
 	}
 	function schedule() {
-		stop(); renderAuto();
+		stop(); renderAuto(); startMotion();
 		if(!canAuto())return;
 		warmTimer=setTimeout(()=>{if(canAuto())preload(source(scenes[wrapWallpaper(idx+1,scenes.length)])).catch(()=>{});},2500);
-		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},INTERVAL);
+		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},motionEnabled && scenes[idx].motion && !reduced.matches && !motionRestrained()? Math.max(INTERVAL,26000):INTERVAL);
 	}
 	function renderSelection(){
 		root.dataset.wallpaperScene=scenes[idx].id;
@@ -65,7 +116,7 @@ export function initHeroWallpaper() {
 		if(manual){enabled=false;renderAuto();}
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
-		busy=true;
+		busy=true; suspendMotion(true); failedScene="";
 		try {
 			const image=await preload(source(scenes[next]),manual?"high":"low");
 			if(disposed || token!==generation)return;
@@ -106,7 +157,7 @@ export function initHeroWallpaper() {
 	}
 	on(open,"click",()=>{
 		if(!panel.hidden){closePanel();return;}
-		stop();alignHero();panel.hidden=false;open.setAttribute("aria-expanded","true");
+		stop();suspendMotion();alignHero();panel.hidden=false;open.setAttribute("aria-expanded","true");
 		panel.querySelectorAll<HTMLImageElement>("img[data-src]").forEach(img=>{img.src=img.dataset.src!;delete img.dataset.src;});
 	});
 	on($("[data-wallpaper-close]"),"click",()=>{closePanel();open.focus()});
@@ -114,18 +165,24 @@ export function initHeroWallpaper() {
 	on($("[data-wallpaper-next]"),"click",()=>void switchTo(desired+1,true));
 	root.querySelectorAll<HTMLButtonElement>("[data-wallpaper-select]").forEach((btn,i)=>on(btn,"click",()=>{void switchTo(i,true);closePanel();open.focus();}));
 	on(auto,"click",()=>{if(reduced.matches||restrained()){status.textContent="当前系统启用了减少动态效果或省流量模式，可手动切换。";return;} enabled=!enabled;save();schedule();status.textContent=enabled?"自动轮播已开启":"自动轮播已暂停";});
-	on(focus,"click",()=>setFocus(!focused));
+	on(motionToggle,"click",()=>{
+  motionEnabled=!motionEnabled;failedScene="";save();renderMotion();
+  if(!motionEnabled)suspendMotion(true);
+  status.textContent=motionEnabled?"动态壁纸已开启":"动态壁纸已关闭";
+ });
+ on(focus,"click",()=>setFocus(!focused));
 	on(exit,"click",()=>{setFocus(false);open.focus()});
 	on(document,"keydown",((e:KeyboardEvent)=>{if(focused&&panel.hidden&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();void switchTo(desired+(e.key==="ArrowRight"?1:-1),true);return;}if(e.key!=="Escape")return;if(focused){setFocus(false);open.focus();}else if(!panel.hidden){closePanel();open.focus();}}) as EventListener);
 	on(document,"pointerdown",((e:PointerEvent)=>{if(!panel.hidden && !controls.contains(e.target as Node))closePanel();}) as EventListener);
 	on(document,"visibilitychange",schedule);
 	on(window,"online",schedule);on(window,"offline",schedule);
 	on(reduced,"change",schedule);
+	if(connection && "addEventListener" in connection)on(connection,"change",schedule);
 	on(mobile,"change",()=>{warm=undefined;void switchTo(idx,false,true);});
 	const observer=new IntersectionObserver(entries=>{visible=entries[0]?.intersectionRatio>=.35;if(!visible){if(focused)setFocus(false);if(!panel.hidden)closePanel();}schedule();},{threshold:[0,.35]});
 	observer.observe(root);
 	controls.hidden=false;
-	renderAuto();
+	renderAuto();renderMotion();
 	if(!enabled && pref.fixed){const selected=scenes.findIndex(s=>s.id===pref.fixed);if(selected>0)void switchTo(selected,false);}
-	teardown=()=>{disposed=true;stop();clearTimeout(fadeTimer);generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
+	teardown=()=>{disposed=true;stop();suspendMotion(true);clearTimeout(fadeTimer);generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
 }
