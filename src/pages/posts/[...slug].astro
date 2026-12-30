@@ -14,7 +14,7 @@ import PostMetadata from "../../components/PostMeta.astro";
 import Comments from "../../components/Comments.svelte";
 import ArticleActions from "../../components/LikeButton.svelte";
 import ReadingTools from "../../components/ReadingTools.svelte";
-import { profileConfig, siteConfig } from "../../config";
+import { siteEditorConfig, siteConfig } from "../../config";
 import { formatDateToYYYYMMDD } from "../../utils/date-utils";
 
 export async function getStaticPaths() {
@@ -36,9 +36,10 @@ const jsonLd = {
 	keywords: entry.data.tags,
 	author: {
 		"@type": "Person",
-		name: profileConfig.name,
-		url: Astro.site,
+		name: siteEditorConfig.name,
+		url: new URL(siteEditorConfig.about, Astro.site).href,
 	},
+	publisher: {"@type":"Organization",name:siteConfig.title,url:Astro.site},
 	datePublished: formatDateToYYYYMMDD(entry.data.published),
 	inLanguage: entry.data.lang
 		? entry.data.lang.replace("_", "-")

@@ -12,7 +12,8 @@ interface Props {
 const className = Astro.props.class;
 ---
 <div id="sidebar" class:list={[className, "w-full"]}>
-    <!-- Legacy article/archive profile; exhibition pages hide the sidebar using the SSR main marker. -->
+    <!-- Contextual club guide belongs in reading/index routes only. On small screens
+         the entire sidebar remains in row 2, after the article rather than above it. -->
     <div id="sidebar-profile" class="flex flex-col w-full gap-4 mb-4">
         <Profile></Profile>
     </div>

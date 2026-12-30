@@ -27,11 +27,11 @@ for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.h
 const home=read('index.html');
 // The main route marker must exist before the legacy sidebar is parsed.
 // This is a first-paint invariant, independent of client JS.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','posts/core-concepts/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html','posts/core-concepts/index.html']){
  const html=read(path);
  const start=html.match(/<main\b[^>]*id="swup-container"[^>]*>/)?.[0];
  assert.ok(start,path+' missing Swup main');
- const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html'].includes(path);
+ const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html'].includes(path);
  assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
  assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
  const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
@@ -39,13 +39,16 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
 }
 // Performance invariants: exhibits omit the hidden historical profile entirely,
  // and a visitor who is only browsing does not eagerly import Pagefind.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html']){
  const html=read(path);
- assert.doesNotMatch(html,/Profile Image of the Author/,'Hidden sidebar transferred on '+path);
+ assert.doesNotMatch(html,/Profile Image of the Author|id="club-guide-heading"/,'Hidden sidebar transferred on '+path);
  assert.doesNotMatch(html,/DOMContentLoaded[^<]{0,30}loadPagefind|const pagefind = await import\(scriptUrl\)/,'Eager pagefind init on '+path);
  assert.match(html,/<div id="sidebar" hidden[^>]*>/,'Swup sidebar placeholder missing '+path);
 }
-assert.match(read('posts/core-concepts/index.html'),/Profile Image of the Author/,'Article sidebar must remain');
+assert.match(read('posts/core-concepts/index.html'),/id="club-guide-heading"[^>]*>奉仕部导览/,'Article contextual guide must remain');
+assert.match(read('posts/core-concepts/index.html'),/name="author" content="Abyss探险者"/,'Fictional guide must not be the site author');
+assert.match(read('quotes/index.html'),/id="char-filter"/,'Role-led quote browser missing');
+assert.doesNotMatch(read('quotes/index.html'),/class="q-evidence"/,'Audit tiers must not dominate reader view');
 const worksHead=read('works/index.html').split('</head>')[0];
 assert.doesNotMatch(worksHead,/(?:covers\.openlibrary\.org|archive\.org)/,'Bookshelf makes an unnecessary external connection');
 const covers=JSON.parse(readFileSync('src/data/novel-covers.json','utf8'));
@@ -70,7 +73,7 @@ assert.doesNotMatch(cssAssets,/#e4ebf3|#243752|mobile-qa-shell\{margin:0/,'QA ha
 for(const token of ['--text-90','--text-75','--action-bg','--action-fg','--accent-ink','--positive-ink'])
  assert.ok(cssAssets.includes(token+':'),token+' missing in production stylesheet');
 assert.match(cssAssets,/:root\.dark\s*\{[^}]*color-scheme:dark/,'Dark native controls scheme is missing');
-assert.match(cssAssets+read('quotes/index.html'),/\.archive-quotes\s+\.q-source-badge\s*\{/,'Dynamic quote evidence badge style not compiled');
+assert.match(cssAssets+read('quotes/index.html'),/\.archive-quotes\s+\.q-source\s*\{/,'Dynamic quote disclosure style not compiled');
 
 const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
 if(previewBuild){

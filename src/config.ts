@@ -54,27 +54,29 @@ export const navBarConfig: NavBarConfig = {
  ],
 };
 
+// The owner/editor is distinct from the fictional exhibit guide.
+export const siteEditorConfig = { name: "Abyss探险者", about: "/about/", bilibili: "https://space.bilibili.com/543388364" } as const;
+
 export const profileConfig: ProfileConfig = {
 	avatar: "assets/images/avatar.webp", // Relative to the /src directory. Relative to the /public directory if it starts with '/'
-	// 这个卡片是「角色人设」，保留雪乃 —— 真实作者信息在下面 links 和 /about/ 页
+	// 这是馆员角色设定，不是文章作者；真实站长信息独立配置。
 	name: "雪之下雪乃",
 	bio: "总武高中二年级 · 奉仕部部长",
 	links: [
 		{
-			name: "语录",
+			name: "雪乃语录",
 			icon: "fa6-solid:quote-left", // Visit https://icones.js.org/ for icon codes
-			url: "/quotes/",
+			url: "/quotes/?char=yukino",
 		},
 		{
-			name: "雪乃",
+			name: "角色档案",
 			icon: "fa6-solid:user",
 			url: "/character/",
 		},
-		// 作者 Abyss探险者 的 B 站
 		{
-			name: "B站",
-			icon: "fa6-brands:bilibili",
-			url: "https://space.bilibili.com/543388364",
+			name: "部室互动",
+			icon: "fa6-solid:door-open",
+			url: "/club/?character=yukino",
 		},
 	],
 };

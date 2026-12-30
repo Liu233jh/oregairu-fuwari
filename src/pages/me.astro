@@ -2,4 +2,4 @@
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import ProfileCenter from "../components/ProfileCenter.svelte";
 ---
-<MainGridLayout title="个人中心"><ProfileCenter client:load /></MainGridLayout>
+<MainGridLayout exhibit={true} title="个人中心"><div class="mx-auto w-full max-w-[58rem] px-3 md:px-0"><ProfileCenter client:load /></div></MainGridLayout>

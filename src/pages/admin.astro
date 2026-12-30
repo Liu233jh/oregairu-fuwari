@@ -2,4 +2,4 @@
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import AdminEditor from "../components/AdminEditor.svelte";
 ---
-<MainGridLayout title="在线编辑器"><AdminEditor client:only="svelte" /></MainGridLayout>
+<MainGridLayout exhibit={true} title="在线编辑器"><div class="mx-auto w-full max-w-[70rem] px-3 md:px-0"><AdminEditor client:only="svelte" /></div></MainGridLayout>
