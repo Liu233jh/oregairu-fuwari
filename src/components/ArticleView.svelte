@@ -3,7 +3,7 @@
  import { url } from '../utils/url-utils';
  import {articleDate,articleSortTime} from '../scripts/article-date';
  import Comments from './Comments.svelte';
- import LikeButton from './LikeButton.svelte';
+ import ArticleActions from './LikeButton.svelte';
  export let staticPosts=[];
  export let journalImage="",featureImage="";
  let articles=[],article=null,loading=true,error='',slug='',keyword='',filter='all';
@@ -32,7 +32,7 @@
   <div class="flex flex-wrap gap-2 mb-6">{#each tagList(article.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div>
   <div class="body">{#each article.content.split(/\n\n+/) as p}{#if p.startsWith('## ')||p.startsWith('# ')}<h2>{p.replace(/^#+\s/,'')}</h2>{:else}<p>{p}</p>{/if}{/each}</div>
  </article>
- <LikeButton slug={'article:'+article.slug} />
+ <ArticleActions slug={'article:'+article.slug} />
  <Comments slug={'article:'+article.slug} />
  {:else}<section class="card-base p-8"><h1 class="text-xl font-bold">{error}</h1><a class="exhibit-link" href={url('/articles/')} data-no-swup>← 返回专栏</a></section>{/if}
 {:else}

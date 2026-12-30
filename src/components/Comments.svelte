@@ -4,25 +4,21 @@
  let loadEpoch=0;
  let previewSite=false;
  export let slug='';
- let user=null,comments=[],likes=0,favorites=0,liked=false,favorited=false;
+ let user=null,comments=[];
  let text='',msg='',busy=false,loading=true;
  function openAuth(mode='password'){window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode}}))}
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');const now=new Date();const sameDay=d.toDateString()===now.toDateString();return (sameDay?'':`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} `)+`${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(fresh=false){const id=++loadEpoch;try{const [me,d]=await Promise.all([sharedRead("/api/me",fresh),sharedRead("/api/comments?slug="+encodeURIComponent(slug),fresh)]);if(id!==loadEpoch)return;user=me.user;comments=d.comments||[];likes=d.likes||0;favorites=d.favorites||0;liked=!!d.liked;favorited=!!d.favorited}catch{}if(id===loadEpoch)loading=false}
+ async function load(fresh=false){const id=++loadEpoch;try{const [me,d]=await Promise.all([sharedRead("/api/me",fresh),sharedRead("/api/comments?slug="+encodeURIComponent(slug),fresh)]);if(id!==loadEpoch)return;user=me.user;comments=d.comments||[]}catch{}if(id===loadEpoch)loading=false}
 
  async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load(true)}catch{msg='发表失败，稍后再试'}busy=false}
- async function react(type){if(busy)return;if(!user){msg='登录后才能点赞收藏';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}busy=true;try{const d=await(await fetch('/api/react',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,type})})).json();if(d.error)msg=d.error;else if(type==='like'){liked=!!d.active;if(typeof d.likes==='number')likes=d.likes;window.dispatchEvent(new CustomEvent('oregairu:react',{detail:{slug,likes,liked}}))}else{favorited=!!d.active;if(typeof d.favorites==='number')favorites=d.favorites}}catch{msg='操作失败，稍后再试'}busy=false}
  async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load(true)}catch{msg='删除失败'}busy=false}
- onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:react',onReact);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:react',onReact);document.removeEventListener('visibilitychange',onVisible)}});
+ onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const onAuth=e=>{user=e.detail?.user??null;load()};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
 <section class="card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">
  <div class="flex items-center justify-between flex-wrap gap-3">
   <h2 class="text-xl font-bold leading-none">评论 <span class="text-sm font-normal opacity-50">{comments.length} 条</span></h2>
-  <div class="flex gap-2">
-   <button class="chip" class:active={liked} disabled={busy} aria-pressed={liked} on:click={()=>react('like')}>♥ {likes}</button>
-   <button class="chip" class:active={favorited} disabled={busy} aria-pressed={favorited} on:click={()=>react('favorite')}>{favorited?'★':'☆'} 收藏{favorites?` ${favorites}`:''}</button>
-  </div>
+
  </div>
  {#if user}
   <div class="row mt-5">
@@ -38,7 +34,7 @@
  {:else}
   <div class="loginbox unified-login">
    <div><p class="font-bold leading-tight">登录后参与讨论</p>
-    <p class="text-sm opacity-70 mt-2">登录后可以发表评论、点赞和收藏。{#if previewSite}体验服与正式服账号独立。{/if}</p></div>
+    <p class="text-sm opacity-70 mt-2">登录后可以发表评论，与其他读者交流。{#if previewSite}体验服与正式服账号独立。{/if}</p></div>
    <div class="login-actions"><button type="button" class="primary" on:click={()=>openAuth()}>登录</button><button type="button" class="chip" on:click={()=>openAuth('register')}>注册账号</button></div>
   </div>
  {/if}
