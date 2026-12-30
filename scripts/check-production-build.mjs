@@ -42,8 +42,12 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
 }
 assert.match(read('quotes/index.html'),/Profile Image of the Author/,'Article-style archive sidebar must remain');
 const worksHead=read('works/index.html').split('</head>')[0];
-assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/covers\.openlibrary\.org"/);
-assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/archive\.org"/);
+assert.doesNotMatch(worksHead,/(?:covers\.openlibrary\.org|archive\.org)/,'Bookshelf makes an unnecessary external connection');
+const covers=JSON.parse(readFileSync('src/data/novel-covers.json','utf8'));
+for(const {cover} of Object.values(covers)) {
+ const bytes=readFileSync(join(root,cover.slice(1)));
+ assert.equal(bytes.toString('ascii',8,12),'WEBP','Cover not bundled: '+cover);
+}
 const cssAssets=readdirSync(join(root,'_astro')).filter(p=>p.endsWith('.css')).map(p=>read('_astro/'+p)).join('\n');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*opacity:1/,'Svelte image reveal style missing from compiled CSS');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
@@ -121,3 +125,17 @@ for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#
 }
 assert.ok(!read('robots.txt').includes('Disallow: /_astro/'));
 console.log('Production build verified:',sourcePosts.length,'posts,',quotes.items.length,'quotes, canonical URLs, private pages and search assets.');
+
+// All passive HTML assets on generated routes must be same-origin.
+// Explicit source links are not asset loads; CAPTCHA script is loaded only on registration.
+for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map(p=>'posts/'+p.slice(0,-3)+'/index.html')]){
+ const html=read(path);
+ assert.doesNotMatch(html,/<(?:img|source|script|audio|video|iframe)\b[^>]*\b(?:src|poster)\s*=\s*["'](?:https?:)?\/\//i,'Remote page asset: '+path);
+ assert.doesNotMatch(html,/<link\b[^>]*\brel=["'](?:stylesheet|preload|preconnect|dns-prefetch|modulepreload)["'][^>]*\bhref=["'](?:https?:)?\/\//i,'Remote resource hint: '+path);
+}
+
+const mathCss=read('vendor/katex/0.16.27/katex.min.css');
+assert.ok(existsSync(join(root,'vendor/katex/0.16.27/LICENSE')));
+for(const [,font] of mathCss.matchAll(/url\((fonts\/[^)]+)\)/g))
+ assert.ok(existsSync(join(root,'vendor/katex/0.16.27',font)),'Missing local math font '+font);
+assert.doesNotMatch(read('index.html'),/<link[^>]+href="[^"]*katex[^"]*"/i,'Eager KaTeX style on homepage');

@@ -282,7 +282,7 @@ function setClickOutsideToClose(panel: string, ignores: string[]) {
 				return;
 			}
 		}
-		panelDom!.classList.add("float-panel-closed");
+		panelDom?.classList.add("float-panel-closed");
 	});
 }
 setClickOutsideToClose("display-setting", ["display-setting", "display-settings-switch"])
@@ -301,11 +301,12 @@ function loadHue() {
 
 // Browser-native scrolling avoids a ResizeObserver/layout wrapper on every page.
 function initCustomScrollbar() {
- if(!document.querySelector('.katex'))return;
- if(!document.getElementById('katex-styles')){
-  const l=document.createElement('link');l.id='katex-styles';l.rel='stylesheet';
-  l.href='https://cdn.jsdelivr.net/npm/katex@0.16.27/dist/katex.min.css';document.head.appendChild(l);
- }
+ if(!document.querySelector('.katex') || document.getElementById('katex-styles'))return;
+ // Prerendered from installed KaTeX CSS/fonts, loaded only on pages with math.
+ const link=document.createElement('link');
+ link.id='katex-styles';link.rel='stylesheet';link.href=url('/vendor/katex/0.16.27/katex.min.css');
+ link.addEventListener('error',()=>link.remove(),{once:true});
+ document.head.appendChild(link);
 }
 function showBanner() {
 	if (!siteConfig.banner.enable) return;

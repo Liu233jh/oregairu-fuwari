@@ -1,110 +1,164 @@
 {
   "1": {
     "isbn": "9784094512625",
-    "cover": "https://covers.openlibrary.org/b/id/10320935-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094512625.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451262",
-    "source": "https://openlibrary.org/isbn/9784094512625"
+    "source": "https://openlibrary.org/isbn/9784094512625",
+    "coverSource": "https://covers.openlibrary.org/b/id/10320935-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "2": {
     "isbn": "9784094512861",
-    "cover": "https://covers.openlibrary.org/b/id/10846482-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094512861.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451286",
-    "source": "https://openlibrary.org/isbn/9784094512861"
+    "source": "https://openlibrary.org/isbn/9784094512861",
+    "coverSource": "https://covers.openlibrary.org/b/id/10846482-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "3": {
     "isbn": "9784094513042",
-    "cover": "https://covers.openlibrary.org/b/id/10846535-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094513042.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451304",
-    "source": "https://openlibrary.org/isbn/9784094513042"
+    "source": "https://openlibrary.org/isbn/9784094513042",
+    "coverSource": "https://covers.openlibrary.org/b/id/10846535-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "4": {
     "isbn": "9784094513325",
-    "cover": "https://covers.openlibrary.org/b/id/10513144-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094513325.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451332",
-    "source": "https://openlibrary.org/isbn/9784094513325"
+    "source": "https://openlibrary.org/isbn/9784094513325",
+    "coverSource": "https://covers.openlibrary.org/b/id/10513144-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "5": {
     "isbn": "9784094513561",
-    "cover": "https://covers.openlibrary.org/b/id/10314049-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094513561.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451356",
-    "source": "https://openlibrary.org/isbn/9784094513561"
+    "source": "https://openlibrary.org/isbn/9784094513561",
+    "coverSource": "https://covers.openlibrary.org/b/id/10314049-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "6": {
     "isbn": "9784094513806",
-    "cover": "https://covers.openlibrary.org/b/id/10543715-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094513806.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451380",
-    "source": "https://openlibrary.org/isbn/9784094513806"
+    "source": "https://openlibrary.org/isbn/9784094513806",
+    "coverSource": "https://covers.openlibrary.org/b/id/10543715-M.jpg?default=false",
+    "width": 180,
+    "height": 251
   },
   "6.5": {
     "isbn": "9784094515015",
-    "cover": "https://covers.openlibrary.org/b/id/13570393-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094515015.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451501",
-    "source": "https://openlibrary.org/isbn/9784094515015"
+    "source": "https://openlibrary.org/isbn/9784094515015",
+    "coverSource": "https://covers.openlibrary.org/b/id/13570393-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "7": {
     "isbn": "9784094514025",
-    "cover": "https://covers.openlibrary.org/b/id/10314048-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094514025.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451402",
-    "source": "https://openlibrary.org/isbn/9784094514025"
+    "source": "https://openlibrary.org/isbn/9784094514025",
+    "coverSource": "https://covers.openlibrary.org/b/id/10314048-M.jpg?default=false",
+    "width": 180,
+    "height": 252
   },
   "7.5": {
     "isbn": "9784094514346",
-    "cover": "https://covers.openlibrary.org/b/id/15777559-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094514346.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451434",
-    "source": "https://openlibrary.org/isbn/9784094514346"
+    "source": "https://openlibrary.org/isbn/9784094514346",
+    "coverSource": "https://covers.openlibrary.org/b/id/15777559-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "8": {
     "isbn": "9784094514513",
-    "cover": "https://covers.openlibrary.org/b/id/10320934-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094514513.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451451",
-    "source": "https://openlibrary.org/isbn/9784094514513"
+    "source": "https://openlibrary.org/isbn/9784094514513",
+    "coverSource": "https://covers.openlibrary.org/b/id/10320934-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "9": {
     "isbn": "9784094514827",
-    "cover": "https://covers.openlibrary.org/b/id/10091941-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094514827.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451482",
-    "source": "https://openlibrary.org/isbn/9784094514827"
+    "source": "https://openlibrary.org/isbn/9784094514827",
+    "coverSource": "https://covers.openlibrary.org/b/id/10091941-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "10": {
     "isbn": "9784094515237",
-    "cover": "https://covers.openlibrary.org/b/id/10143610-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094515237.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451523",
-    "source": "https://openlibrary.org/isbn/9784094515237"
+    "source": "https://openlibrary.org/isbn/9784094515237",
+    "coverSource": "https://covers.openlibrary.org/b/id/10143610-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "10.5": {
     "isbn": "9784094515428",
-    "cover": "https://covers.openlibrary.org/b/id/13570186-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094515428.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451542",
-    "source": "https://openlibrary.org/isbn/9784094515428"
+    "source": "https://openlibrary.org/isbn/9784094515428",
+    "coverSource": "https://covers.openlibrary.org/b/id/13570186-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "11": {
     "isbn": "9784094515589",
-    "cover": "https://covers.openlibrary.org/b/id/13570374-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094515589.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451558",
-    "source": "https://openlibrary.org/isbn/9784094515589"
+    "source": "https://openlibrary.org/isbn/9784094515589",
+    "coverSource": "https://covers.openlibrary.org/b/id/13570374-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "12": {
     "isbn": "9784094516746",
-    "cover": "https://covers.openlibrary.org/b/id/15777560-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094516746.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451674",
-    "source": "https://openlibrary.org/isbn/9784094516746"
+    "source": "https://openlibrary.org/isbn/9784094516746",
+    "coverSource": "https://covers.openlibrary.org/b/id/15777560-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "13": {
     "isbn": "9784094517620",
-    "cover": "https://covers.openlibrary.org/b/id/13570394-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094517620.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451762",
-    "source": "https://openlibrary.org/isbn/9784094517620"
+    "source": "https://openlibrary.org/isbn/9784094517620",
+    "coverSource": "https://covers.openlibrary.org/b/id/13570394-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "14": {
     "isbn": "9784094517811",
-    "cover": "https://covers.openlibrary.org/b/id/10197925-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094517811.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09451781",
-    "source": "https://openlibrary.org/isbn/9784094517811"
+    "source": "https://openlibrary.org/isbn/9784094517811",
+    "coverSource": "https://covers.openlibrary.org/b/id/10197925-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   },
   "14.5": {
     "isbn": "9784094530049",
-    "cover": "https://covers.openlibrary.org/b/id/10873654-M.jpg?default=false",
+    "cover": "/novel-covers/v1/9784094530049.webp",
     "publisher": "https://www.shogakukan.co.jp/books/09453004",
-    "source": "https://openlibrary.org/isbn/9784094530049"
+    "source": "https://openlibrary.org/isbn/9784094530049",
+    "coverSource": "https://covers.openlibrary.org/b/id/10873654-M.jpg?default=false",
+    "width": 180,
+    "height": 257
   }
 }

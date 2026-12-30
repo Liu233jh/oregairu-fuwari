@@ -24,7 +24,7 @@
  function reset(){if(!resetPending){resetPending=true;return}const n=new Set(checked);keys(tab).forEach(k=>n.delete(k));checked=n;resetPending=false;save();}
  function go(){if(!nextAnchor)return;document.getElementById(nextAnchor)?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
  // Warm just the first phone row after idle or clear intent. The remote
- // provider still owns caching; use identical cover URLs and no proxy.
+ // Local and versioned; warm only likely next assets, not third-party URLs.
  let warmStarted=false;
  let warmImages:HTMLImageElement[]=[];
  let warmTimer:ReturnType<typeof setTimeout>|undefined;
@@ -36,7 +36,7 @@
  function warmFirstRow(){
   if(warmStarted||tab==="novel"||!allowWarm())return;
   warmStarted=true;
-  for(const v of volumes.slice(0,3)){const img=new Image();img.referrerPolicy="no-referrer";img.decoding="async";img.fetchPriority="low";img.src=novelCovers[v].cover;warmImages.push(img)}
+  for(const v of volumes.slice(0,3)){const img=new Image();img.referrerPolicy="no-referrer";img.decoding="async";img.fetchPriority="low";img.src=url(novelCovers[v].cover);warmImages.push(img)}
  }
  function cancelWarmSchedule(){if(warmTimer!==undefined){clearTimeout(warmTimer);warmTimer=undefined}if(idleId!==undefined&&"cancelIdleCallback" in window){window.cancelIdleCallback(idleId);idleId=undefined}}
  function choose(t:"anime"|"novel"){if(t==="novel")cancelWarmSchedule();tab=t;resetPending=false}
@@ -103,7 +103,7 @@
       <button disabled={!ready} class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
        <span class="cover-frame">
         <span class="cover-placeholder" aria-hidden="true"><small>{v.includes(".5")?"EXTRA":"NOVEL"}</small><strong>{v}</strong><small>GAGAGA BUNKO</small></span>
-        <img src={novelCovers[v].cover} alt={"《春物》第 "+v+" 卷日文版封面"} loading={i<6?"eager":"lazy"} fetchpriority={i<3?"high":i<6?"auto":"low"} decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{const img=e.currentTarget;if(img.naturalWidth>=10)img.classList.add("cover-ready");else img.classList.add("cover-unavailable")}} />
+        <img src={url(novelCovers[v].cover)} width={novelCovers[v].width} height={novelCovers[v].height} alt={"《春物》第 "+v+" 卷日文版封面"} loading={i<6?"eager":"lazy"} fetchpriority={i<3?"high":i<6?"auto":"low"} decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{const img=e.currentTarget;if(img.naturalWidth>=10)img.classList.add("cover-ready");else img.classList.add("cover-unavailable")}} />
         {#if checked.has("v-"+v)}<span class="book-check" aria-hidden="true">✓</span>{/if}
        </span>
        <span class="book-meta"><strong>第 {v} 卷</strong><span class="book-state">{checked.has("v-"+v)?"✓ 已读":v.includes(".5")?"番外 · 未读":"未读"}</span></span>
@@ -112,7 +112,7 @@
      </div>
     {/each}
    </div>
-   <div class="shelf-sources"><a href="https://e-comi.shogakukan.co.jp/books/09D180850000d0000000?page=2" target="_blank" rel="noopener noreferrer">小学馆原著卷册目录 ↗</a><span>日文版 ISBN 对应书影 · <a href="https://openlibrary.org/dev/docs/api/covers" target="_blank" rel="noopener noreferrer">Open Library</a> 提供日文版书影展示接口（非本站复制）。渡航 著 · ぽんかん⑧ 绘 · 小学馆 GAGAGA 文库；版权归权利人所有。</span></div>
+   <div class="shelf-sources"><a href="https://e-comi.shogakukan.co.jp/books/09D180850000d0000000?page=2" target="_blank" rel="noopener noreferrer">小学馆原著卷册目录 ↗</a><span>日文版 ISBN 对应书影 · <a href="https://openlibrary.org/dev/docs/api/covers" target="_blank" rel="noopener noreferrer">Open Library</a> 版本对应书影，本站使用低分辨率 WebP 缩略图供书目识别，非授权声明。渡航 著 · ぽんかん⑧ 绘 · 小学馆 GAGAGA 文库；版权归权利人所有。</span></div>
   </article>
   <div class="novel-rail">{#each milestones as m}<article class="novel-node"><p>{m.year} <small>{m.date}</small></p><div><h3>{m.title}</h3><span>{m.desc}</span></div><a href={m.source} target="_blank" rel="noopener noreferrer">出版资料 ↗</a></article>{/each}</div>
  {/if}
