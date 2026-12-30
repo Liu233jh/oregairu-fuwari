@@ -5,7 +5,7 @@
  import {sharedRead} from '../scripts/shared-read';
  let previewSite=false,root,dialog,menuOpen=false,modalOpen=false,user=null;
  let profileGeneration=0,identityGeneration=0;
- let accountHint='',authFeedback='',feedbackTimer;
+ let accountHint='',authFeedback='',feedbackTimer,reauthFor=null;
  let mode='password',email='',password='',confirmation='',code='',msg='',notice='',sent=false,busy=false,tsToken='',widget,resending=false,retryAt=0,retryEmail='',now=Date.now(),showPassword=false,setPassword=true,resetForUser=false;
  $: isRegistration=mode==='register';
  $: isReset=mode==='password-reset';
@@ -14,33 +14,53 @@
  $: waitSeconds=retryEmail===email.trim().toLowerCase()?Math.max(0,Math.ceil((retryAt-now)/1000)):0;
  function setCooldown(seconds){now=Date.now();retryAt=now+Math.max(1,seconds)*1000;retryEmail=cleanEmail();}
  const cooldownText=()=>waitSeconds>60?Math.ceil(waitSeconds/60)+' 分钟后重发':waitSeconds+' 秒后重发';
- $: title=isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
- $: description=isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
+ $: title=reauthFor?'验证当前账号邮箱':isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
+ $: description=reauthFor?(sent?'填写最新邮件中的 6 位验证码。成功后将返回安全页。':'为开启或更新管理员二次验证，请验证当前账号邮箱。取消不会退出现有登录。'):isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
  const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
  function profileFields(next){return {nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}
  async function load(fresh=false){const identityVersion=identityGeneration,profileVersion=profileGeneration;try{const d=await sharedRead('/api/me',fresh);if(!('user' in d))return false;const next=d.user??null;if(identityVersion!==identityGeneration)return false;user=next&&user?.id===next.id&&profileVersion!==profileGeneration?{...next,...profileFields(user)}:next;return true}catch{return false}}
  function clearStep(){accountHint='';sent=false;resending=false;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
  async function focusEntry(){await tick();dialog?.querySelector('[data-focus]')?.focus()}
- async function switchMode(value){if(busy)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
- async function openAuth(value='password'){
-  if(busy)return;
-  menuOpen=false;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;
-  if(resetForUser)email=user.email;
+ async function switchMode(value){if(busy||reauthFor)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
+ async function openAuth(value='password',subject=null){
+  if(busy||reauthFor)return;
+  menuOpen=false;clearStep();reauthFor=subject;mode=subject?'login':value;resetForUser=value==='password-reset'&&!!user;
+  if(reauthFor)email=reauthFor.email;else if(resetForUser)email=user.email;
   modalOpen=true;await tick();
   if(dialog&&!dialog.open)dialog.showModal();
   await focusEntry();
  }
- function closeAuth(){if(busy)return;dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';}
+ function closeAuth(){if(busy)return;dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;reauthFor=null;email='';}
+ const reauthError=message=>window.dispatchEvent(new CustomEvent('oregairu:security-reauth-error',{detail:{message}}));
+ async function openSecurityReauth(e){
+  e.preventDefault();
+  if(busy||modalOpen){reauthError('请先关闭其他登录窗口。');return;}
+  // Never accept an email originating from an event, query string, or form
+  // field. Resolve the current authenticated administrator from the server.
+  if(!await load(true)||!user||user.id!==e.detail?.userId||!(user.role==='admin'||user.adminEligible)||!user.email){
+   reauthError('登录状态已变化或暂时无法核对，请刷新安全页重试。');return;
+  }
+  if(busy||modalOpen){reauthError('请先关闭其他登录窗口。');return;}
+  await openAuth('login',Object.freeze({id:user.id,email:user.email.trim().toLowerCase()}));
+ }
+ async function ensureReauthIdentity(){
+  if(!reauthFor)return true;
+  const expected=reauthFor;
+  if(!await load(true)||reauthFor!==expected||!user||user.id!==expected.id||user.email?.trim().toLowerCase()!==expected.email){
+   msg='当前登录状态已变化或暂时无法核对。请取消并回到安全页刷新后重试。';return false;
+  }
+  return true;
+ }
  function cancelDialog(e){e.preventDefault();closeAuth()}
  function closeBackdrop(e){if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeAuth()}}
  function togglePanel(){if(busy)return;if(user){menuOpen=!menuOpen;msg=''}else openAuth()}
  function openReset(){openAuth('password-reset')}
  function prefetchProfile(){if(user)void sharedRead('/api/my-activity').catch(()=>{});}
 
- function backToEmail(){if(busy)return;clearStep();focusEntry()}
+ function backToEmail(){if(busy||reauthFor)return;clearStep();focusEntry()}
  function startResend(){if(busy||waitSeconds>0)return;resending=true;tsToken='';msg='';notice='';if(!isRegistration)sendCode();}
  function cancelResend(){resending=false;tsToken='';msg='';notice='';focusEntry();}
- const cleanEmail=()=>email.trim().toLowerCase();
+ const cleanEmail=()=>reauthFor?reauthFor.email:email.trim().toLowerCase();
  const emailValid=()=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail());
  const cleanCode=value=>String(value||'').normalize('NFKC').replace(/[^0-9]/g,'').slice(0,6);
  function newPasswordValid(){const n=[...password].length;return n>=minimum&&n<=15&&password===confirmation}
@@ -50,24 +70,28 @@
   if(isRegistration&&!tsToken){msg='请先完成人机验证。';return;}
   busy=true;msg='';notice='';accountHint='';let success=false;
   try{
-   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
+   if(!await ensureReauthIdentity())return;
+   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:cleanEmail(),mode:reauthFor?'login':mode,turnstile:tsToken})});
    const d=await r.json();
    if(r.ok&&d.ok){success=true;sent=true;resending=false;setCooldown(Number(d.retryAfter)||30);code='';notice=d.delivery==='unconfirmed'?'发信状态暂未确认。如果已收到验证码可直接输入；也可稍后重发。':isRegistration?'注册验证码已发送，10 分钟内有效。':'验证码已发送，请查收最新邮件。';}
-   else if(d.reason==='account_not_registered'||d.reason==='account_already_registered'){sent=false;resending=false;code='';accountHint=d.reason;msg='';focusEntry();}
+   else if(!reauthFor&&(d.reason==='account_not_registered'||d.reason==='account_already_registered')){sent=false;resending=false;code='';accountHint=d.reason;msg='';focusEntry();}
    else {msg=d.error||'暂时无法发送，请重试。';if(r.status===429&&Number(d.retryAfter)>0)setCooldown(d.retryAfter);}
   }catch{msg='网络连接异常，请稍后重试。';}
   finally{tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
  }
  async function finishAuth(d){
+  const securityFlow=reauthFor;
+  if(securityFlow&&d.user?.id!==securityFlow.id){msg='返回账号与当前账号不一致，请取消后刷新安全页核对。';return false;}
   const loaded=await load(true);
   if(!loaded||!user||user.id!==d.user.id){msg='未能确认浏览器登录状态，请刷新后检查，必要时重新登录。';return false;}
-  dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';notify();
-  if(user.adminMfaRequired){authFeedback='已登录普通会话。站长请在账号安全中完成二次验证。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',7000)}
+  dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;reauthFor=null;email='';notify();
+  if(securityFlow){authFeedback=user.adminMfaRequired?'邮箱验证成功，请先在安全页完成本次二次验证，然后确认站长密码。':'邮箱验证成功，请在安全页于 10 分钟内确认站长密码。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',7000)}
+  else if(user.adminMfaRequired){authFeedback='已登录普通会话。站长请在账号安全中完成二次验证。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',7000)}
   else if(d.registrationOutcome){authFeedback=d.registrationOutcome==='existing'?'该邮箱已有账号，已登录原账号。':'注册成功，欢迎加入奉仕部。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',5000);}
   return true;
  }
  async function loginPassword(){
-  if(busy)return;email=cleanEmail();if(!emailValid()||!password){msg='请填写邮箱与密码。';return;}
+  if(busy||reauthFor)return;email=cleanEmail();if(!emailValid()||!password){msg='请填写邮箱与密码。';return;}
   busy=true;msg='';
   try{const r=await fetch('/api/auth/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();
    if(!r.ok||!d.user){msg=d.error||'登录失败，请重试。';return;}
@@ -80,7 +104,8 @@
   if(wantsPassword&&!newPasswordValid()){msg=password!==confirmation?'两次输入的密码不一致。':`请输入 ${minimum}–15 个字符的密码。`;return;}
   busy=true;msg='';
   try{
-   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code,...(wantsPassword?{password}:{})})});const d=await r.json();
+   if(!await ensureReauthIdentity())return;
+   const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:cleanEmail(),mode:reauthFor?'login':mode,code,...(wantsPassword&&!reauthFor?{password}:{})})});const d=await r.json();
    if(!r.ok||!d.user){msg=d.error||'验证失败，请重试。';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（剩余 '+d.remaining+' 次）';return;}
    await finishAuth(d);
   }catch{msg='网络连接异常，请稍后重试。';}finally{busy=false;}
@@ -97,8 +122,8 @@
   const onReset=()=>openReset();
   const onVisible=async()=>{if(document.hidden)return;const old=user,before=old?.id+':'+old?.role;if(!await load())return;if(before!==user?.id+':'+user?.role)notify();else if(user&&(old?.nickname!==user.nickname||old?.avatarUrl!==user.avatarUrl))window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user}}));};
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);document.addEventListener('visibilitychange',onVisible);
-  window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);load();
-  return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset)};
+  window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);window.addEventListener('oregairu:security-reauth',openSecurityReauth);load();
+  return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);window.removeEventListener('oregairu:security-reauth',openSecurityReauth)};
  });
 </script>
 
@@ -120,15 +145,15 @@
  <dialog bind:this={dialog} class="auth-dialog" aria-labelledby="auth-title" on:cancel={cancelDialog} on:click={closeBackdrop}>
   <header class="auth-heading">
    <div class="auth-brand"><span class="brand-mark">奉</span><div><span>OREGAIRU / MEMBER</span><small>奉仕部 · 会员档案</small></div></div>
-   <button type="button" class="close" aria-label="关闭登录窗口" disabled={busy} on:click={closeAuth}>×</button>
+   <button type="button" class="close" aria-label={reauthFor?'取消邮箱验证':'关闭登录窗口'} disabled={busy} on:click={closeAuth}>×</button>
   </header>
   <div class="auth-body">
    {#if isRegistration||isReset}
    <div class="steps" aria-label={sent?'第2步，共2步':'第1步，共2步'}><span class:active={!sent}><b>{sent?'✓':'1'}</b>邮箱验证</span><i></i><span class:active={sent}><b>2</b>{isReset?'设置密码':'完成注册'}</span></div>
    {/if}
    <h2 id="auth-title">{title}</h2><p class="intro">{description}</p>
-   {#if previewSite}<div class="environment-note"><span>体验服</span><p>账号与正式服独立，首次来访请注册。</p></div>{/if}
-   {#if !isRegistration&&!isReset&&!sent}
+   {#if previewSite}<div class="environment-note"><span>体验服</span><p>{reauthFor?'正在验证当前体验服账号。':'账号与正式服独立，首次来访请注册。'}</p></div>{/if}
+   {#if !reauthFor&&!isRegistration&&!isReset&&!sent}
    <div class="auth-tabs" aria-label="登录方式">
     <button type="button" class:active={mode==='password'} aria-pressed={mode==='password'} disabled={busy} on:click={()=>switchMode('password')}>密码登录</button>
     <button type="button" class:active={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>switchMode('login')}>邮箱验证码</button>
@@ -137,8 +162,8 @@
    {#if !sent}
    <form on:submit|preventDefault={mode==='password'?loginPassword:sendCode} novalidate>
     <label for="auth-email">邮箱</label>
-    <input id="auth-email" class="field" data-focus type="email" autocomplete="email" bind:value={email} on:input={()=>accountHint=''} disabled={busy||resetForUser} placeholder="name@example.com">
-    {#if accountHint}<div class="account-hint" role="status"><span>{accountHint==='account_already_registered'?'该邮箱已注册。':'该邮箱尚未注册。'}</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode(accountHint==='account_already_registered'?'login':'register')}>{accountHint==='account_already_registered'?'去登录 →':'去注册 →'}</button></div>{/if}
+    <input id="auth-email" class="field" data-focus={reauthFor?undefined:''} type="email" autocomplete="email" bind:value={email} on:input={()=>accountHint=''} disabled={busy||resetForUser||!!reauthFor} placeholder="name@example.com">
+    {#if accountHint&&!reauthFor}<div class="account-hint" role="status"><span>{accountHint==='account_already_registered'?'该邮箱已注册。':'该邮箱尚未注册。'}</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode(accountHint==='account_already_registered'?'login':'register')}>{accountHint==='account_already_registered'?'去登录 →':'去注册 →'}</button></div>{/if}
     {#if mode==='password'}
      <div class="field-label"><label for="auth-password">密码</label><button type="button" class="text-link" disabled={busy} on:click={openReset}>忘记密码？</button></div>
      <div class="password-field"><input id="auth-password" class="field" type={showPassword?'text':'password'} bind:value={password} autocomplete="current-password" maxlength="256" placeholder="输入密码" disabled={busy}><button type="button" class="reveal" aria-label={showPassword?'隐藏密码':'显示密码'} on:click={()=>showPassword=!showPassword}>{showPassword?'隐藏':'显示'}</button></div>
@@ -146,7 +171,7 @@
      <button type="submit" class="primary" disabled={busy||!email||!password}>{busy?'登录中…':'登录'}</button>
     {:else}
      {#if isRegistration}<div class="verification"><span class="field-hint">请完成安全验证后继续。</span><TurnstileWidget bind:token={tsToken} bind:this={widget}/></div>{/if}
-     <button type="submit" class="primary" disabled={busy||waitSeconds>0||!email||(isRegistration&&!tsToken)}>{busy?'发送中…':waitSeconds>0?cooldownText():'发送验证码'}</button>
+     <button type="submit" class="primary" data-focus={reauthFor?'':undefined} disabled={busy||waitSeconds>0||!email||(isRegistration&&!tsToken)}>{busy?'发送中…':waitSeconds>0?cooldownText():'发送验证码'}</button>
      {#if isReset}<p class="small-note">密码重置后，其他设备的登录会话将退出。</p>{/if}
     {/if}
    </form>
@@ -156,7 +181,7 @@
    <button type="button" class="primary" disabled={busy||waitSeconds>0||(isRegistration&&!tsToken)} on:click={sendCode}>{busy?'发送中…':waitSeconds>0?cooldownText():'重新发送验证码'}</button>
    <button type="button" class="text-link back" disabled={busy} on:click={cancelResend}>返回输入已收到的验证码</button>
    {:else}
-   <div class="mail-summary"><div><span>验证邮箱</span><strong>{email}</strong></div>{#if !resetForUser}<button type="button" class="text-link" disabled={busy} on:click={backToEmail}>更换</button>{/if}</div>
+   <div class="mail-summary"><div><span>验证邮箱</span><strong>{email}</strong></div>{#if !resetForUser&&!reauthFor}<button type="button" class="text-link" disabled={busy} on:click={backToEmail}>更换</button>{/if}</div>
    <form on:submit|preventDefault={confirmCode} novalidate>
     <div class="field-label"><label for="auth-code">6 位验证码</label><button type="button" class="text-link" disabled={busy||waitSeconds>0} on:click={startResend}>{waitSeconds>0?cooldownText():'重新发送'}</button></div>
     <input id="auth-code" data-focus class="field otp" inputmode="numeric" autocomplete="one-time-code" maxlength="24" bind:value={code} on:input={e=>{e.currentTarget.value=cleanCode(e.currentTarget.value)}} placeholder="000000" disabled={busy}>
@@ -167,13 +192,14 @@
      <p class="field-hint" id="auth-password-rule">普通用户 8–15 字符，管理员 10–15 字符。不强制符号，请避免常见弱密码。</p>
      <label for="auth-confirm">确认密码</label><input id="auth-confirm" class="field" type={showPassword?'text':'password'} bind:value={confirmation} autocomplete="new-password" maxlength="30" placeholder="再输入一次密码" disabled={busy}>
     {:else if isRegistration}<p class="small-note">可直接使用邮箱验证码登录，稍后在个人中心设置密码。</p>{/if}
-    <button type="submit" class="primary" disabled={busy||code.length!==6}>{busy?'正在验证…':isRegistration?'完成注册':isReset?'验证并设置密码':'验证并登录'}</button>
+    <button type="submit" class="primary" disabled={busy||code.length!==6}>{busy?'正在验证…':isRegistration?'完成注册':isReset?'验证并设置密码':reauthFor?'验证并返回安全页':'验证并登录'}</button>
    </form>
    {/if}
    {#if sent&&!isRegistration&&!resending}<p class="small-note">未收到邮件？请查看垃圾箱，或稍后重新发送。</p>{/if}
    {#if msg&&mode!=='password'}<div class="feedback" role="alert">{msg}</div>{:else if notice}<div class="notice" role="status">{notice}</div>{/if}
    <footer class="auth-footer">
-    {#if isRegistration}<span>已有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('password')}>返回登录</button>
+    {#if reauthFor}<button type="button" class="text-link" disabled={busy} on:click={closeAuth}>取消验证，返回安全页</button>
+    {:else if isRegistration}<span>已有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('password')}>返回登录</button>
     {:else if isReset}<button type="button" class="text-link" disabled={busy} on:click={resetForUser?closeAuth:()=>switchMode('password')}>← {resetForUser?'返回个人菜单':'返回登录'}</button>
     {:else}<span>没有账号？</span><button type="button" class="text-link" disabled={busy} on:click={()=>switchMode('register')}>免费注册</button>{/if}
    </footer>

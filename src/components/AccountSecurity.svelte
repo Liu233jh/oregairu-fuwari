@@ -2,6 +2,13 @@
  import {onMount} from 'svelte';
  let data=null,user=null,loading=true,busy=false,error='',message='',password='',otp='',recovery='',useRecovery=false,pending=null,saved=false,active=true,epoch=0;
  const openLogin=()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'));
+ function reauthenticate(){
+  if(!user||busy)return;
+  clearEnrollment();error='';message='';
+  // Only open the dialog; sending mail remains an explicit button press.
+  const handled=!window.dispatchEvent(new CustomEvent('oregairu:security-reauth',{cancelable:true,detail:{userId:user.id}}));
+  if(!handled)error='邮箱验证窗口正在初始化，请稍后再试。';
+ }
  const clearEnrollment=()=>{pending=null;saved=false;password='';otp='';recovery='';};
  function time(value){
   const d=typeof value==='number'?new Date(value*1000):new Date(String(value).replace(' ','T')+'Z');
@@ -34,7 +41,12 @@
   try{
    const r=await fetch('/api/auth/security',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}),d=await r.json();
    if(!active||epoch!==token||user?.id!==uid)return;
-   if(!r.ok){error=d.error||'操作未完成，请重试。';return;}
+   if(!r.ok){
+    if(payload.action==='begin-enroll'&&d.reason==='fresh_email_required'&&data){
+     data={...data,emailReauth:false};error='邮箱验证已超过 10 分钟，请重新验证当前邮箱，不必退出。';
+    }else error=d.error||'操作未完成，请重试。';
+    return;
+   }
    await done(d);
   }catch(e){if(active&&epoch===token)error='操作结果暂未确认，请刷新核对。'}
   finally{if(active)busy=false}
@@ -65,8 +77,9 @@
  onMount(()=>{
   active=true;
   const changed=e=>{if(user?.id!==e.detail?.user?.id)clearEnrollment();load();};
-  window.addEventListener('oregairu:auth',changed);load();
-  return()=>{active=false;++epoch;clearEnrollment();window.removeEventListener('oregairu:auth',changed)};
+  const reauthError=e=>{if(active)error=e.detail?.message||'暂时无法打开邮箱验证窗口，请稍后重试。';};
+  window.addEventListener('oregairu:auth',changed);window.addEventListener('oregairu:security-reauth-error',reauthError);load();
+  return()=>{active=false;++epoch;clearEnrollment();window.removeEventListener('oregairu:auth',changed);window.removeEventListener('oregairu:security-reauth-error',reauthError);};
  });
 </script>
 <div class="security-page card-base">
@@ -79,7 +92,7 @@
    <section aria-label="管理员二次验证">
     <div class="section-head"><div><h2>管理员二次验证</h2><p>身份验证器与邮箱/密码独立。绑定后，任何设备都须通过二次验证才能使用站长权限。未验证仍可进行普通部员操作。</p></div><span class="badge">{data.enrolled?(data.verified?'本设备已验证':'待验证'):'尚未开启'}</span></div>
     {#if data.securityUnavailable}<p class="error">当前管理员安全配置异常，请联系维护者。管理员权限已暂时限制。</p>
-    {:else if !data.configured}<p class="muted">{data.enrolled?'验证器密钥配置不可用，请联系维护者恢复。已绑定账户不会自动取消二次验证。':'服务端尚未配置验证器密钥。当前管理员权限不受影响，完成配置后才开放自愿绑定。'}</p>
+    {:else if !data.configured}<button type="button" class="primary" disabled>{data.enrolled?'更新验证器':'开启二次验证'}</button><p class="muted">{data.enrolled?'验证器密钥配置不可用，请联系维护者恢复。已绑定账户不会自动取消二次验证。':'服务端尚未配置验证器密钥。当前管理员权限不受影响，完成配置后才开放自愿绑定。'}</p>
     {:else if data.enrolled&&!data.verified}
      <form on:submit|preventDefault={verify}>
       {#if useRecovery}<label for="recovery">一次性恢复码</label><input id="recovery" bind:value={recovery} autocomplete="off" placeholder="输入离线保存的恢复码" maxlength="80" required>
@@ -101,9 +114,18 @@
     {:else}
      {#if data.enrolled}<p class="muted">本设备二次验证有效期最长 12 小时。剩余恢复码：{data.recoveryRemaining??'—'} 个。</p><a class="inline-link" href="/admin/panel/">打开站长后台 ↗</a>{/if}
      <p class="muted">{data.enrolled?'换新验证器会重新生成恢复码，旧绑定仅在确认新验证码后失效。':'这是可选的渐进式保护，不会自动绑定或锁定现有站长账号。请准备验证器 App 及独立的恢复码保存位置。'}</p>
+     <div class="setup-steps" aria-label="二次验证开启流程">
+      <span class:current={!data.emailReauth}>1 · {data.emailReauth?'邮箱已验证':'验证邮箱'}</span><span class:current={data.emailReauth}>2 · 确认密码</span><span>3 · 绑定验证器</span>
+     </div>
      {#if data.emailReauth}
-      <form on:submit|preventDefault={begin}><label for="security-password">再次确认站长密码</label><input id="security-password" type="password" bind:value={password} autocomplete="current-password" maxlength="256" required><button class="primary" disabled={busy||!password}>{data.enrolled?'重新绑定验证器':'开始绑定验证器'}</button></form>
-     {:else}<p class="muted">为避免凭单一被盗凭据绑定，请先退出并使用邮箱验证码重新登录，在 10 分钟内返回本页（已绑定的管理员还需完成二次验证）。密码忘记可先使用原密码重置入口，再重新进行邮箱登录。</p>{/if}
+      <form on:submit|preventDefault={begin}>
+       <label for="security-password">再次确认站长密码</label><input id="security-password" type="password" bind:value={password} autocomplete="current-password" maxlength="256" required>
+       <button class="primary" disabled={busy||!password}>{data.enrolled?'重新绑定验证器':'开启二次验证'}</button>
+      </form>
+     {:else}
+      <div class="actions"><button type="button" class="primary" disabled={busy} on:click={reauthenticate}>{data.enrolled?'更新验证器 · 先验证邮箱':'开启二次验证'}</button></div>
+      <p class="muted">先验证当前账号邮箱，无需退出。验证成功将建立新的登录会话，随后留在本页，10 分钟内确认站长密码并绑定验证器。已绑定的管理员还需先完成新会话的二次验证。原会话不会因此被撤销，之后可在设备列表中管理。忘记密码可先从原密码重置入口设置密码，再回到本页验证邮箱。</p>
+     {/if}
     {/if}
    </section>
   {/if}
@@ -142,6 +164,7 @@
  .primary,.ghost{min-height:44px;border-radius:var(--r-sm);font-weight:750;padding:.6rem 1rem;max-width:max-content}
  .primary{color:var(--action-fg);background:var(--action-bg)}.ghost{background:var(--btn-regular-bg);color:var(--accent-ink)}
  .primary:disabled,.ghost:disabled{opacity:.5;cursor:not-allowed}.danger{color:var(--accent-ink)}
+ .setup-steps{display:flex;flex-wrap:wrap;gap:.45rem;font-size:.77rem;color:var(--text-75)}.setup-steps span{padding:.35rem .65rem;border-radius:999px;background:var(--btn-regular-bg)}.setup-steps .current{color:var(--action-fg);background:var(--action-bg);font-weight:750}
  .actions{display:flex;gap:.6rem;flex-wrap:wrap}.binding{display:grid;gap:.55rem;padding:.8rem;background:var(--btn-regular-bg);border-radius:var(--r-sm);min-width:0}
  .secret,.recovery-grid code{overflow-wrap:anywhere;font-family:ui-monospace,monospace;user-select:all;color:var(--base-text)}
  .secret{display:block;padding:.7rem;background:var(--card-bg);border-radius:var(--r-sm)}
