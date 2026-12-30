@@ -111,6 +111,17 @@ try:
     for label,href in [("雪乃","/character/"),("结衣","/yui/"),("一色","/iroha/"),("返回奉仕部","/club/")]:
      expect(nav.get_by_role("link",name=label,exact=True)).to_have_attribute("href",href)
     expect(nav.locator('[aria-current="page"]')).to_have_attribute("href",f"/{path}/")
+    # Dossier UI must be compact, useful on the right, and separated
+    # from the stage on these same real homepage entry routes.
+    header=page.locator(".character-dossier-header")
+    expect(header.get_by_role("heading",name=name)).to_be_visible()
+    expect(header.locator("[data-spoiler-toggle]")).to_be_visible()
+    expect(header.locator(".character-dossier-intro")).to_be_visible()
+    hb=header.bounding_box(); lb=header.locator(".character-dossier-identity").bounding_box(); rb=header.locator(".character-dossier-context").bounding_box()
+    assert hb and lb and rb and (hb["height"]<=220 if w<=900 else hb["height"]<=180),(path,w,h,hb)
+    if w>900:assert rb["x"]>lb["x"]+lb["width"],(path,w,h,lb,rb)
+    gap=page.locator(".character-detail-grid").evaluate("(e)=>e.getBoundingClientRect().top-e.previousElementSibling.getBoundingClientRect().bottom")
+    assert gap>=14,(path,w,h,gap)
     scroller=page.locator(".l2d-control-scroll")
     expect(scroller).to_have_css("overflow-y","auto")
     page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")

@@ -1,0 +1,64 @@
+---
+import { LIVE2D_CHARACTERS, type Live2DCharacterKey } from "../scripts/live2d-model-info";
+import { url } from "../utils/url-utils";
+
+interface Props { character: Live2DCharacterKey }
+const {character}=Astro.props;
+const ch=LIVE2D_CHARACTERS[character];
+const dossiers={
+ yukino:{index:"01",jp:"雪ノ下 雪乃",roman:"Yukinoshita Yukino",role:"奉仕部部长",intro:"喜欢读书与猫，习惯以冷静的判断面对问题。",tags:["奉仕部","二年级","猫派"]},
+ yui:{index:"02",jp:"由比ヶ浜 結衣",roman:"Yuigahama Yui",role:"奉仕部成员",intro:"在意身边人的感受，常主动缓和部室里的气氛。",tags:["奉仕部","二年级","和八幡同班"]},
+ iroha:{index:"03",jp:"一色 いろは",roman:"Isshiki Iroha",role:"学生会长",intro:"善于观察气氛，也懂得用自己的方式推动事情。",tags:["学生会","一年级","小恶魔"]},
+} as const;
+const d=dossiers[character];
+const vars=`--c-char:${ch.theme.accent};--c-char-dark:${ch.theme.accentDark};--c-char-soft:${ch.theme.accentSoft}`;
+---
+<header class="character-dossier-header" style={vars}>
+ <div class="character-dossier-identity">
+  <div class="character-dossier-kicker">CHARACTER FILE <span>{d.index} / 03</span></div>
+  <h1>{ch.name}</h1>
+  <p class="character-dossier-roman">{d.jp} <span aria-hidden="true">·</span> {d.roman}</p>
+ </div>
+ <div class="character-dossier-context">
+  <div class="character-dossier-role"><span>角色印象</span><strong>{d.role}</strong></div>
+  <p class="character-dossier-intro">{d.intro}</p>
+  <div class="character-dossier-tools">
+   <div class="character-dossier-tags" aria-label="角色标签">{d.tags.map((tag,i)=><span class:list={["char-chip",{"is-plain":i!==0}]}>{tag}</span>)}</div>
+   <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href={url("/works/")}>调整进度 ↗</a></div>
+  </div>
+ </div>
+</header>
+<style>
+ .character-dossier-header{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:center;
+  gap:clamp(.85rem,2vw,1.65rem);margin:0 0 .8rem;padding:.85rem 1.05rem;
+  border-bottom:1px solid color-mix(in oklab,var(--c-char) 30%,var(--line-divider));
+  background:linear-gradient(115deg,color-mix(in oklab,var(--c-char) 9%,var(--card-bg)),color-mix(in oklab,var(--c-char) 2%,var(--page-bg)));
+  border-radius:.8rem .8rem .18rem .18rem;
+ }
+ .character-dossier-identity{min-width:0;border-left:3px solid var(--c-char);padding-left:.8rem}
+ .character-dossier-kicker{font-size:.64rem;letter-spacing:.12em;font-weight:800;color:var(--c-char-dark);display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+ .character-dossier-kicker span{font-size:.62rem;letter-spacing:.05em;opacity:.8}
+ .character-dossier-identity h1{font-size:clamp(1.85rem,3.1vw,2.55rem);font-weight:850;line-height:1.15;margin:.34rem 0 .28rem;letter-spacing:.015em}
+ .character-dossier-roman{font-size:.79rem;color:var(--text-75);line-height:1.45;margin:0;overflow-wrap:anywhere}
+ .character-dossier-roman span{color:var(--c-char-dark);margin:0 .12rem}
+ .character-dossier-context{min-width:0;border-left:1px solid color-mix(in oklab,var(--c-char) 28%,var(--line-divider));padding-left:1.15rem}
+ .character-dossier-role{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+ .character-dossier-role span{font-size:.66rem;font-weight:700;color:var(--c-char-dark);letter-spacing:.07em}
+ .character-dossier-role strong{font-size:1.03rem;font-weight:750}
+ .character-dossier-intro{font-size:.81rem;line-height:1.55;color:var(--text-75);margin:.22rem 0 .5rem}
+ .character-dossier-tools{display:flex;align-items:center;gap:.5rem .85rem;flex-wrap:wrap}
+ .character-dossier-tags{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
+ .character-dossier-tags :global(.char-chip){font-size:.66rem;padding:.19rem .5rem}
+ .character-dossier-tools :global(.spoiler-tools){margin:0;font-size:.67rem;gap:.4rem}
+ .character-dossier-tools :global(.spoiler-tools button){min-height:34px}
+ :global(.dark) .character-dossier-kicker,:global(.dark) .character-dossier-role span,:global(.dark) .character-dossier-roman span{color:var(--c-char)}
+ @media(max-width:700px){
+  .character-dossier-header{grid-template-columns:1fr;gap:.65rem;margin:0 .45rem .65rem;padding:.7rem .75rem}
+  .character-dossier-context{border-left:0;padding-left:0;border-top:1px solid var(--line-divider);padding-top:.5rem}
+  .character-dossier-intro{margin:.16rem 0 .4rem;font-size:.74rem}
+  .character-dossier-identity h1{font-size:1.8rem;line-height:1.15}
+  .character-dossier-identity{padding-left:.55rem}
+  .character-dossier-tools{gap:.35rem .6rem}
+ }
+</style>

@@ -52,3 +52,16 @@ test('the desktop workbench and GPU-off guide are shared by both independent and
  assert.match(component,/<aside class="l2d-exhibit-guide"/);
  assert.match(source('src/styles/custom.css'),/calc\(100svh - 8.5rem\)/);
 });
+
+test('all dossier headers share compact identity, role context and spoiler controls above the spaced details',()=>{
+ const header=source('src/components/CharacterDossierHeader.astro');
+ assert.match(header,/character-dossier-identity/);
+ assert.match(header,/character-dossier-context/);
+ assert.match(header,/data-spoiler-toggle/);
+ for(const [page,key] of [['character','yukino'],['yui','yui'],['iroha','iroha']]){
+  const markup=source('src/pages/'+page+'.astro');
+  assert.ok(markup.includes('<CharacterDossierHeader character="'+key+'"'));
+  assert.match(markup,/character-detail-grid/);
+ }
+ assert.match(source('src/styles/custom.css'),/\.l2d-standalone \+ \.character-detail-grid\{margin-top:/);
+});

@@ -7,15 +7,8 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import Live2DConsole from "../components/Live2DConsole.astro";
 import { pickTopQuotes, countQuotes, quoteAudit, quoteId } from "../scripts/quote-pick";
-import { LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
+import CharacterDossierHeader from "../components/CharacterDossierHeader.astro";
 
-// 角色印象色（雪乃蓝 / 结衣粉 / 一色黄）注入成 CSS 变量，供头部标签使用
-const chTheme = LIVE2D_CHARACTERS.iroha.theme;
-const charThemeVars = [
-	`--c-char:${chTheme.accent}`,
-	`--c-char-dark:${chTheme.accentDark}`,
-	`--c-char-soft:${chTheme.accentSoft}`,
-].join(";");
 
 const quotes = await getCollection("quotes");
 const irohaQuotes = pickTopQuotes(quotes, "iroha", 6);
@@ -35,25 +28,11 @@ const PROFILE = [
 ---
 
 <MainGridLayout exhibit={true} title="一色彩羽" description="一色彩羽 · Live2D 角色页">
-	<div class="mb-6 flex items-end justify-between flex-wrap gap-3">
-		<div>
-			<h1 class="text-3xl font-bold mb-1">一色彩羽</h1>
-			<p class="text-90 text-sm">一色 いろは · Isshiki Iroha</p>
-		</div>
-		<div class="flex gap-2 text-xs items-center flex-wrap" style={charThemeVars}>
-			<span class="char-chip">学生会</span>
-			<span class="char-chip is-plain">一年级</span>
-			<span class="char-chip is-plain">小恶魔</span>
-
-
-		</div>
-	</div>
-
-	<div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
+	<CharacterDossierHeader character="iroha" />
 	<Live2DConsole character="iroha" />
 
 	<!-- ══ 资料 ══ -->
-	<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
+	<div class="character-detail-grid grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
 		<div class="card-base p-5">
 			<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
 				<Icon name="fa6-solid:id-card" class="text-[var(--c-blue)]" /> 角色资料

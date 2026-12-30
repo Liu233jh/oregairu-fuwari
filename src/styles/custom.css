@@ -1653,3 +1653,7 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .l2d-unified:has(.l2d-stage[data-poster=true]) .l2d-exhibit-guide{min-height:0;height:100%;overflow:auto}
  .l2d-standalone .l2d-stage-status{min-height:1.55rem;margin:.5rem 0 0!important}
 }
+
+/* Clear section rhythm between the interactive stage and the two dossier cards. */
+.l2d-standalone + .character-detail-grid{margin-top:clamp(1rem,2vw,1.6rem);align-items:start}
+@media(max-width:700px){.l2d-standalone + .character-detail-grid{margin-top:1rem;margin-inline:.45rem}}
