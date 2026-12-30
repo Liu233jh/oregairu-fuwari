@@ -1571,3 +1571,59 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 
 .hero-wallpaper-quality{display:block;width:100%;border-radius:.5rem;border:1px solid #ffffff26;padding:.45rem .6rem;text-align:left;font-size:.68rem;color:#cbe5f8;margin:.3rem 0}
 .hero-wallpaper-quality[hidden]{display:none!important}.hero-wallpaper-quality[aria-pressed=true]{border-color:#97d5ff;color:#fff}
+
+/* Phone interaction mode: one renderer, with a persistent viewing area and
+   independently scrollable controls. The rest of the page remains normal. */
+.l2d-mobile-stage-link { display:none; }
+@media (max-width:900px) {
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-workbench {
+  grid-template-columns:minmax(0,1fr); align-items:start; gap:.5rem;
+  scroll-margin-top:5rem;
+ }
+ .l2d-unified .l2d-stage[data-poster=false] {
+  height:clamp(185px,35vh,305px);
+  height:clamp(185px,35svh,305px);
+  scroll-margin-top:5rem;
+ }
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-control-dock {
+  display:flex; flex-direction:column; min-height:0; min-width:0;
+  height:clamp(165px,34vh,360px);
+  height:clamp(165px,34svh,360px);
+  overflow:hidden; border:1px solid var(--l2d-border); border-radius:.8rem;
+  background:color-mix(in oklab,var(--c-char) 3%,var(--card-bg));
+ }
+ .l2d-unified .l2d-dock-header {
+  flex:none; padding:.48rem .65rem; background:var(--card-bg);
+  border-bottom:1px solid var(--l2d-border); gap:.35rem;
+ }
+ .l2d-unified .l2d-dock-header h3 { font-size:.87rem; }
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-control-scroll {
+  display:block; flex:1 1 0; min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden;
+  overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
+  touch-action:pan-y; padding:.45rem .45rem 3.5rem; scroll-padding-block:.5rem 3.5rem;
+  scrollbar-width:thin; scrollbar-color:var(--c-char) transparent;
+ }
+ .l2d-unified .l2d-panel { backdrop-filter:none; -webkit-backdrop-filter:none; }
+ .l2d-mobile-stage-link {
+  display:inline-flex; align-items:center; min-height:36px; flex:none;
+  padding:.3rem .5rem; border:1px solid var(--l2d-border); border-radius:.5rem;
+  background:var(--card-bg); color:var(--c-char-dark); font-weight:750; font-size:.69rem;
+ }
+ :root.dark .l2d-mobile-stage-link { color:var(--c-char); }
+ .l2d-unified .l2d-dock-scroll-hint { display:none; }
+ .l2d-unified .l2d-control-scroll::before {
+  content:"滑动控制台 · 角色留在上方"; display:block; font-size:.68rem;
+  color:var(--text-75); padding:.15rem .2rem .45rem;
+ }
+}
+@media(max-width:900px) and (orientation:landscape) and (max-height:500px) {
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-workbench {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem;
+ }
+ .l2d-unified .l2d-stage[data-poster=false] {
+  height:clamp(145px,48svh,240px);
+ }
+ .l2d-unified:has(.l2d-stage[data-poster=false]) .l2d-control-dock {
+  height:clamp(165px,70svh,320px);
+ }
+}
