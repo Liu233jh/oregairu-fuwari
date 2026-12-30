@@ -1,6 +1,7 @@
 <script>
  import {onMount,tick} from 'svelte';
  import MemberAvatar from './MemberAvatar.svelte';
+ import {stripCanvasWebP} from '../scripts/avatar-webp.mjs';
  export let user=null;
  const presets=[['club','奉仕部'],['yukino','雪乃'],['yui','结衣'],['iroha','一色'],['hachiman','八幡'],['komachi','小町'],['hiratsuka','平冢静'],['haruno','阳乃'],['hayama','叶山'],['totsuka','户冢'],['miura','三浦'],['ebina','海老名'],['kawasaki','川崎']];
  const keys=new Set(presets.map(p=>p[0]));
@@ -65,7 +66,9 @@
    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,SIZE,SIZE);
    let blob;
    for(const q of [.88,.76,.62,.46,.32,.2]){
-    blob=await toWebp(canvas,q);
+    const encoded=await toWebp(canvas,q);
+    const stripped=stripCanvasWebP(await encoded.arrayBuffer());
+    blob=new Blob([stripped],{type:'image/webp'});
     if(blob.size<=MAX_BYTES)break;
    }
    if(!blob||blob.size>MAX_BYTES)throw Error('头像压缩后仍过大，请换一张照片。');

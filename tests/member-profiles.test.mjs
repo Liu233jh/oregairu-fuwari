@@ -10,7 +10,8 @@ import {onRequestGet as comments} from '../functions/api/comments.js';
 import {onRequestGet as guestbook} from '../functions/api/guestbook.js';
 import {onRequestGet as commissions} from '../functions/api/commissions.js';
 import {sha256} from '../functions/api/_lib.js';
-import {validWebP,parseCustomImage,validateNickname,displayNickname} from '../functions/api/_profiles.js';
+import {validWebP,parseCustomImage,validateNickname,displayNickname,avatarFields} from '../functions/api/_profiles.js';
+import {stripCanvasWebP} from '../src/scripts/avatar-webp.mjs';
 
 const base='https://preview.oregairu.top';
 // Actual encoded 192x192 solid-color WebP (lossy VP8 and lossless VP8L).
@@ -57,6 +58,20 @@ test('profile helpers normalize nicknames, reject reserved/unsafe aliases and va
  const badLossless=Buffer.from(lossless);badLossless[24]|=0x20;
  for(const bytes of [wrongDim,wrongLength,animation,metadata,badLossless,Buffer.alloc(61441),Buffer.from('<svg/>')])assert.equal(validWebP(bytes),false);
  for(const input of ['https://example.invalid/avatar.webp','data:image/svg+xml;base64,PHN2Zy8+','data:image/png;base64,'+lossy.toString('base64'),'data:image/webp;base64,???','data:image/webp;base64,'+'A'.repeat(100000)])assert.equal(parseCustomImage(input),null);
+});
+test('Chrome canvas VP8X+ICCP wrapper becomes strict static WebP with no metadata or animation',()=>{
+ const chunk=(name,payload)=>{const h=Buffer.alloc(8);h.write(name);h.writeUInt32LE(payload.length,4);return Buffer.concat([h,payload,...(payload.length%2?[Buffer.alloc(1)]:[])])};
+ const wrap=(...chunks)=>{const header=Buffer.from('RIFF0000WEBP');const out=Buffer.concat([header,...chunks]);out.writeUInt32LE(out.length-8,4);return out;};
+ const extended=Buffer.from([0x20,0,0,0,191,0,0,191,0,0]);
+ const withICC=wrap(chunk('VP8X',extended),chunk('ICCP',Buffer.from('test-profile')),lossy.subarray(12));
+ assert.equal(validWebP(withICC),false); // server still rejects extended containers
+ assert.deepEqual(Buffer.from(stripCanvasWebP(withICC)),lossy);
+ assert.equal(validWebP(stripCanvasWebP(withICC)),true);
+ assert.equal(validWebP(stripCanvasWebP(lossless)),true);
+ const animated=Buffer.from(extended);animated[0]|=2;
+ assert.throws(()=>stripCanvasWebP(wrap(chunk('VP8X',animated),lossy.subarray(12))));
+ assert.throws(()=>stripCanvasWebP(wrap(chunk('ANIM',Buffer.alloc(6)),lossy.subarray(12))));
+ assert.equal(avatarFields(1,{avatar_key:'haruno'}).avatarUrl,'/avatars/haruno-v2.webp');
 });
 test('missing migration fallback, verified session, account race and same-origin protections',async t=>{
  const {db,profile,save,call}=await fixture(t,false);
