@@ -125,12 +125,13 @@ const TITLE_CHARS = [...TITLE].map((ch, i) => ({
 				<button type="button" data-wallpaper-focus aria-pressed="false"><Icon name="fa6-solid:expand" /> 壁纸纯享</button>
 			</div>
 			<p data-wallpaper-framing-hint class="hero-wallpaper-motion-hint" hidden>手机全屏聚焦人物，进入「壁纸纯享」可查看完整横图。</p>
-			<button type="button" class="hero-wallpaper-motion-toggle" data-wallpaper-motion aria-pressed="false"><span><Icon name="fa6-solid:film" /> 动态壁纸 <small>体验功能 · 无声</small></span><i aria-hidden="true"></i></button>
+			<button type="button" class="hero-wallpaper-motion-toggle" data-wallpaper-motion aria-pressed="false"><span><Icon name="fa6-solid:film" /> 动态壁纸 <small>无声</small></span><i aria-hidden="true"></i></button>
 			<p data-wallpaper-motion-hint class="hero-wallpaper-motion-hint">默认静态；开启后播放全部六套壁纸的动效。</p>
 			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
 		</div>
 		<div class="hero-wallpaper-rail">
-			<button type="button" class="hero-wallpaper-open" data-wallpaper-open aria-expanded="false" aria-controls="hero-wallpaper-panel" aria-label="壁纸展柜 01 / 06"><Icon name="fa6-solid:image" /><span class="hero-wallpaper-rail-label">壁纸</span><span data-wallpaper-count>01 / 06</span></button>
+			<button type="button" class="hero-wallpaper-open" data-wallpaper-open aria-expanded="false" aria-controls="hero-wallpaper-panel" aria-label="壁纸展柜 01 / 06"><Icon name="fa6-solid:image" /><span class="hero-wallpaper-rail-label">壁纸</span><span data-wallpaper-count>01 / 06</span><span data-wallpaper-indicator hidden aria-live="polite"></span></button>
+			<button type="button" data-wallpaper-retry hidden>点击播放</button>
 			<button type="button" data-wallpaper-exit hidden aria-label="退出壁纸纯享">退出纯享</button>
 		</div>
 		<span class="sr-only" data-wallpaper-status role="status"></span>

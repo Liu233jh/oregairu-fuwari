@@ -33,11 +33,11 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
  const active=data.filter(x=>x.motion);
  assert.deepEqual(active.map(x=>x.id),['rain','bridge']);
  for(const x of active){
-  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion-full\.mp4$/);
+  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion-(?:full|lite)\.mp4$/);
   assert.ok(statSync('public'+x.motion).size<(x.id==='rain'?10_000_000:3_000_000),x.id);
  }
  const portrait=active.find(x=>x.id==='bridge').motionMobile;
- assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-full\.mp4$/);
+ assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-lite\.mp4$/);
  assert.ok(statSync('public'+portrait).size<2_000_000);
  const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
  assert.equal(wallpaperMotionAllowed(base),true);
@@ -81,8 +81,22 @@ test('all six motion exhibits use native video or an independent scene effect',a
 
 test('sea fallback uses original masks with a bounded CPU pixel and frame budget',()=>{
  const script=readFileSync('src/scripts/hero-scene-effects.ts','utf8');
- assert.match(script,/dimensions\(root,canvas,120000\)/);
- assert.match(script,/now-last<83/);
+ assert.match(script,/budget=root.clientWidth<768\?50000:80000/);
+ assert.match(script,/interval=95/);
  assert.match(script,/canvas2d-masked/);
  assert.match(script,/seaSoftwareEffect\(root,opts,im,loadedMasks\)/);
+});
+
+test('manual motion starts immediately, exposes real playback state and never silences local effects on 3G',()=>{
+ const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
+ const fx=readFileSync('src/scripts/hero-scene-effects.ts','utf8');
+ assert.match(js,/saveData:false/);
+ assert.match(js,/if\(motionEnabled\)\{prepareSpectrum\(\);closePanel\(\)/);
+ assert.match(js,/current\.setAttribute\("playsinline",""\)/);
+ assert.match(js,/videoDeadline=setTimeout/);
+ assert.match(js,/NotAllowedError"\?"tap":"error"/);
+ assert.match(js,/on\(retry,"click"/);
+ assert.match(fx,/if\(!opts.allowGpu\)/);
+ assert.ok(statSync('public'+data.find(s=>s.id==='rain').motionMobile).size<2_500_000);
+ assert.ok(statSync('public'+data.find(s=>s.id==='bridge').motionMobile).size<800_000);
 });

@@ -1,7 +1,7 @@
 import { readWallpaperSpectrum } from "./wallpaper-spectrum.ts";
 export type SceneEffect = "sakura"|"snow"|"ensemble"|"sea";
 export type EffectHandle = { dispose:()=>void; refresh:()=>void };
-type EffectOptions={focused:()=>boolean;image:()=>HTMLImageElement|null};
+type EffectOptions={focused:()=>boolean;image:()=>HTMLImageElement|null;allowGpu?:boolean;onState?:(state:"playing"|"interactive"|"error",detail?:string)=>void};
 const TAU=Math.PI*2;
 const cap=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 
@@ -34,30 +34,32 @@ type Particle={x:number;y:number;vx:number;vy:number;life:number;max:number;size
 const range=(lo:number,hi:number)=>lo+Math.random()*(hi-lo);
 function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:EffectOptions):EffectHandle {
  const canvas=makeCanvas(root,kind),ctx=canvas.getContext("2d",{alpha:true});
+ if(!ctx){canvas.remove();throw Error("canvas2d unavailable");}
  canvas.dataset.renderer="canvas2d";
- let dim=dimensions(root,canvas),running=true,raf=0,last=0,time=0,accumulator=0,particles:Particle[]=[];
+ const small=root.clientWidth<768;let budget=small?320000:620000,interval=small?45:36,slowFrames=0,announced=false;
+ let dim=dimensions(root,canvas,budget),running=true,raf=0,last=0,time=0,accumulator=0,particles:Particle[]=[];
  let cursor:{x:number;y:number;until:number}|null=null,clockStamp=-1,clock="";
  let rect={x:0,y:0,w:dim.w,h:dim.h,scale:dim.h/(kind==="snow"?1440:2160),fraction:1};
  const preset=SCENE_PARTICLE_PRESETS[kind];
  function refresh(){
-  dim=dimensions(root,canvas);const im=opts.image();
+  dim=dimensions(root,canvas,budget);const im=opts.image();
   if(!im?.naturalWidth)return;
   const style=getComputedStyle(im),contain=style.objectFit==="contain";
   const ratio=contain?Math.min(dim.w/im.naturalWidth,dim.h/im.naturalHeight):Math.max(dim.w/im.naturalWidth,dim.h/im.naturalHeight);
   const w=im.naturalWidth*ratio,h=im.naturalHeight*ratio;
   const pos=style.objectPosition.split(" ").map(v=>parseFloat(v)/100);
   const x=(dim.w-w)*(Number.isFinite(pos[0])?pos[0]:.5),y=(dim.h-h)*(Number.isFinite(pos[1])?pos[1]:.5);
-  rect={x,y,w,h,scale:h/(kind==="snow"?1440:2160),fraction:Math.min(1,dim.w/(h*16/9))};
+  rect={x,y,w,h,scale:h/(kind==="snow"?1440:2160),fraction:Math.min(1,Math.max(.65,dim.w/(h*16/9)))};
  }
  refresh();const observer=new ResizeObserver(refresh);observer.observe(root);
- const max=()=>kind==="ensemble"?Math.min(preset.max,dim.w<600?200:360):preset.max;
+ const max=()=> Math.min(preset.max,budget<220000?70:small?110:220);
  const sprite=document.createElement("canvas");sprite.width=sprite.height=64;const sp=sprite.getContext("2d");
  if(sp){const grad=sp.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,"rgba(255,255,255,1)");grad.addColorStop(.3,"rgba(255,255,255,.76)");grad.addColorStop(.76,"rgba(255,255,255,.18)");grad.addColorStop(1,"rgba(255,255,255,0)");sp.fillStyle=grad;sp.fillRect(0,0,64,64);}
  function spawn(x:number,y:number,age=0){
   if(particles.length>=max())return;
   const s=rect.scale,speed=kind==="ensemble"?SCENE_PARTICLE_PRESETS.ensemble.speed:1;
   const life=range(preset.life[0],preset.life[1])/speed;
-  const size=range(preset.size[0],preset.size[1])*s;
+  const size=Math.max(kind==="snow"?2:5,range(preset.size[0],preset.size[1])*s);
   const vx=kind==="ensemble"?range(-20,20)*s*speed:range(SCENE_PARTICLE_PRESETS[kind].velocityX[0],SCENE_PARTICLE_PRESETS[kind].velocityX[1])*s;
   const vy=kind==="ensemble"?range(-100,-20)*s*speed:range(SCENE_PARTICLE_PRESETS[kind].velocityY[0],SCENE_PARTICLE_PRESETS[kind].velocityY[1])*s;
   if(age>=life)return;
@@ -69,15 +71,21 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   // Original emitters spread snow near the upper edge, Sakura drifts down-left.
   spawn(range(x0,x1)+((kind==="sakura"?100:37)*rect.scale*age),rect.y+rect.h*(kind==="snow" ? .118 : 0)-8,age);
  }
- if(kind!=="ensemble")for(let i=0;i<Math.ceil(preset.rate*rect.fraction*SCENE_PARTICLE_PRESETS[kind].start);i++)ambientSpawn(Math.random()*SCENE_PARTICLE_PRESETS[kind].start);
+ if(kind!=="ensemble"){
+  const warm=Math.min(max(),Math.ceil(preset.rate*rect.fraction*SCENE_PARTICLE_PRESETS[kind].start));
+  for(let i=0;i<warm;i++)ambientSpawn(Math.random()*SCENE_PARTICLE_PRESETS[kind].start);
+ }else{
+  // A brief preview of the original pointer emitter; afterward it responds only to pointer/touch.
+  cursor={x:dim.w*.5,y:dim.h*.35,until:performance.now()+650};
+ }
  const move=(e:PointerEvent)=>{
   if(kind!=="ensemble"||!running)return;
   if(e.target instanceof Element&&e.target.closest("[data-wallpaper-controls],button,a,#navbar-wrapper"))return;
-  if(e.pointerType==="touch"&&e.type!=="pointerdown")return;
+  if(e.pointerType==="touch"&&e.type!=="pointerdown"&&!e.isPrimary)return;
   const b=root.getBoundingClientRect();
-  cursor={x:e.clientX-b.left,y:e.clientY-b.top,until:e.pointerType==="touch"?performance.now()+300:Infinity};
+  cursor={x:e.clientX-b.left,y:e.clientY-b.top,until:e.pointerType==="touch"?performance.now()+850:Infinity};
  };
- const leave=()=>{cursor=null;};
+ const leave=(e:PointerEvent)=>{if(e.pointerType!=="touch")cursor=null;};
  root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
  function drawClock(){
   if(!ctx||kind!=="ensemble"||!opts.focused())return;
@@ -100,8 +108,10 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   ctx.restore();
  }
  function tick(ts:number){
-  if(!running||!ctx)return;raf=requestAnimationFrame(tick);if(ts-last<32)return;
-  const dt=last?Math.min(.06,(ts-last)/1000):.033;last=ts;time+=dt;
+  if(!running||!ctx)return;raf=requestAnimationFrame(tick);if(ts-last<interval)return;
+  const begin=performance.now();
+  const dt=last?Math.min(.1,(ts-last)/1000):.04;
+  if(last&&ts-last>100)slowFrames++;last=ts;time+=dt;
   const {w,h,dpr}=dim;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const activeCursor=cursor&&ts<cursor.until?cursor:null;
   const rate=kind==="ensemble"?(activeCursor?preset.rate*SCENE_PARTICLE_PRESETS.ensemble.speed:0):preset.rate*rect.fraction;
@@ -142,6 +152,10 @@ function particleEffect(root:HTMLElement,kind:"snow"|"ensemble"|"sakura",opts:Ef
   ctx.restore();
   particles=particles.filter(p=>p.life>0&&p.y<h+100&&p.x>-150&&p.x<w+150);
   if(!opts.focused())delete canvas.dataset.spectrum;drawClock();
+  if(!announced){announced=true;opts.onState?.(kind==="ensemble"?"interactive":"playing",kind==="ensemble"?"轻触画面或移动鼠标，樱花会跟随指尖。":undefined);}
+  if(performance.now()-begin>9)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
+  if(slowFrames>=5&&budget>180000){budget=180000;interval=62;particles=particles.slice(0,70);slowFrames=0;refresh();canvas.dataset.quality="adaptive";}
+
  }
  if(ctx)raf=requestAnimationFrame(tick);
  return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();particles=[];}};
@@ -200,7 +214,7 @@ void main(){
 const maskPaths=["/hero-wallpapers/v1/sea-effect-masks.png","/hero-wallpapers/v1/sea-sway-masks.png","/hero-wallpapers/v1/sea-water-normal.png"];
 let maskPromise:Promise<HTMLImageElement[]>|undefined;
 function loadMasks(){
- if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("mask unavailable: "+src));im.src=src;}))).catch(e=>{maskPromise=undefined;throw e;});}
+ if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();const timeout=setTimeout(()=>{im.src="";reject(Error("mask timeout"));},6500);im.onload=()=>{clearTimeout(timeout);resolve(im);};im.onerror=()=>{clearTimeout(timeout);reject(Error("mask unavailable: "+src));};im.src=src;}))).catch(e=>{maskPromise=undefined;throw e;});}
  return maskPromise;
 }
 // Low-power / no-WebGL fallback. Only masked pixels are repainted at a bounded
@@ -211,15 +225,15 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
   const c=document.createElement("canvas"),r=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));c.width=Math.max(1,Math.round(image.naturalWidth*r));c.height=Math.max(1,Math.round(image.naturalHeight*r));
   const g=c.getContext("2d",{willReadFrequently:true})!;g.drawImage(image,0,0,c.width,c.height);return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data};
  }
- const source=pixels(im),[mask,sway,normal]=masks.map(m=>pixels(m));
+ const source=pixels(im,720),[mask,sway,normal]=masks.map(m=>pixels(m,720));
  type Pixels=typeof source;
  const at=(p:Pixels,x:number,y:number)=>((cap(Math.floor(y*p.h),0,p.h-1)*p.w+cap(Math.floor(x*p.w),0,p.w-1))*4);
  const frac=(x:number)=>x-Math.floor(x);
  const portrait=im.naturalWidth<im.naturalHeight,cx=portrait?.3758:0,cw=portrait?.3164:1;
- let running=true,raf=0,last=0,start=performance.now(),tx=0,ty=0,px=0,py=0;
+ let running=true,raf=0,last=0,start=performance.now(),tx=0,ty=0,px=0,py=0,announced=false,interval=95,budget=root.clientWidth<768?50000:80000;
  let frame:ImageData,points:{i:number;x:number;y:number;alpha:number}[]=[];
  function refresh(){
-  dimensions(root,canvas,120000);frame=ctx!.createImageData(canvas.width,canvas.height);points=[];
+  dimensions(root,canvas,budget);frame=ctx!.createImageData(canvas.width,canvas.height);points=[];
   const style=getComputedStyle(im),p=style.objectPosition.split(" ").map(v=>parseFloat(v)/100);
   const view=wallpaperTextureView(root.clientWidth,root.clientHeight,im.naturalWidth,im.naturalHeight,style.objectFit==="contain"?"contain":"cover",Number.isFinite(p[0])?p[0]:.5,Number.isFinite(p[1])?p[1]:.5);
   for(let j=0;j<canvas.height;j++)for(let i=0;i<canvas.width;i++){
@@ -236,7 +250,7 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
  refresh();const observer=new ResizeObserver(refresh);observer.observe(root);
  root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
  canvas.dataset.renderer="canvas2d-masked";
- function tick(now:number){if(!running)return;raf=requestAnimationFrame(tick);if(now-last<83)return;last=now;px+=(tx-px)*.18;py+=(ty-py)*.18;
+ function tick(now:number){if(!running)return;raf=requestAnimationFrame(tick);if(now-last<interval)return;const begin=performance.now();last=now;px+=(tx-px)*.18;py+=(ty-py)*.18;
   const t=(now-start)/1000,shake2=Math.sin(t*1.04)*.996*.076*.076*2,shake1=Math.sin(t)*.996*.1*.1*2,k=t*.0121,d=frame.data;
   for(const z of points){
    let x=z.x,y=z.y,a=at(sway,x,y);x+=shake2*(sway.d[a+2]/255-.498);y+=shake2*(sway.d[a+3]/255-.498);
@@ -250,6 +264,9 @@ function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageEleme
    const q=at(source,(x-cx)/cw,y),i=z.i;d[i]=source.d[q];d[i+1]=source.d[q+1];d[i+2]=source.d[q+2];d[i+3]=z.alpha;
   }
   ctx!.putImageData(frame,0,0);
+  if(!announced){announced=true;opts.onState?.("playing","轻量海面动效 · 触摸可互动。");}
+  if(performance.now()-begin>8&&budget>30000){budget=30000;interval=125;refresh();canvas.dataset.quality="adaptive";}
+
  }
  raf=requestAnimationFrame(tick);
  return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();points=[];}};
@@ -264,16 +281,18 @@ function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
   cancelAnimationFrame(raf);observer?.disconnect();if(gl){textures.forEach(t=>gl!.deleteTexture(t));shaders.forEach(s=>gl!.deleteShader(s));if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext();}
   canvas.remove();root.removeEventListener("pointermove",move);root.removeEventListener("pointerleave",leave);root.removeEventListener("pointerdown",move);
  }
- function useFallback(error:unknown){
-  if(!running||fallback)return;disposeGL();root.dataset.wallpaperEffectError=error instanceof Error?error.message:String(error);
+ function useFallback(error?:unknown){
+  if(!running||fallback)return;disposeGL();if(error!==undefined)root.dataset.wallpaperEffectError=error instanceof Error?error.message:String(error);
   const im=opts.image();
   if(im?.complete&&im.naturalWidth&&loadedMasks){try{fallback=seaSoftwareEffect(root,opts,im,loadedMasks);root.dataset.wallpaperEffectFallback="software";return;}catch(e){console.warn("Wallpaper software fallback",e);}}
-  fallback={refresh:()=>{},dispose:()=>{}};root.dataset.wallpaperEffectFallback="static";
+  fallback={refresh:()=>{},dispose:()=>{}};root.dataset.wallpaperEffectFallback="static";opts.onState?.("error","海面动效未能载入，已保留原图。");
  }
  (async()=>{
   try{
    const im=opts.image();if(!im)throw Error("static frame unavailable");if(!im.complete||!im.naturalWidth)await im.decode();if(!running)return;
    const masks=await loadMasks();loadedMasks=masks;if(!running)return;
+   // Default to the CPU mask renderer on every device; WebGL is only an explicit future quality option.
+   if(!opts.allowGpu){useFallback();return;}
    gl=canvas.getContext("webgl",{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:"low-power"});if(!gl)throw Error("no WebGL");
    const g=gl;
    function shader(type:number,code:string){const sh=g.createShader(type)!;shaders.push(sh);g.shaderSource(sh,code);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh)||"shader");return sh;}
@@ -320,12 +339,12 @@ function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
    };
    refresh();observer=new ResizeObserver(refresh);observer.observe(root);
    root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
-   let last=0,start=performance.now();canvas.dataset.renderer="webgl";
+   let last=0,start=performance.now(),announced=false;canvas.dataset.renderer="webgl";
    function tick(t:number){if(!running)return;raf=requestAnimationFrame(tick);if(t-last<(budget<700000?48:40))return;
     if(last&&t-last>68)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
     if(slowFrames>=10&&budget>600000){budget=600000;slowFrames=0;refresh();canvas.dataset.quality="adaptive";}
     last=t;
-    pointer=pointer.map((v,i)=>v+(target[i]-v)*.14);g.uniform2f(pointerU,pointer[0],pointer[1]);g.uniform1f(timeU,(t-start)/1000);g.drawArrays(g.TRIANGLE_STRIP,0,4);
+    pointer=pointer.map((v,i)=>v+(target[i]-v)*.14);g.uniform2f(pointerU,pointer[0],pointer[1]);g.uniform1f(timeU,(t-start)/1000);g.drawArrays(g.TRIANGLE_STRIP,0,4);if(!announced){announced=true;opts.onState?.("playing","原始海面遮罩动效 · GPU 渲染。");}
    }
    raf=requestAnimationFrame(tick);
   }catch(error){useFallback(error);}

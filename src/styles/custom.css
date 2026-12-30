@@ -1556,7 +1556,7 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .hero-wallpaper-motion{transition:opacity .22s ease}
  .hero-full[data-wallpaper-focus=true] .hero-wallpaper-motion{object-fit:cover}
 }
-@media(prefers-reduced-motion:reduce){.hero-wallpaper-motion{display:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.hero-wallpaper-motion{transition:none}.hero-full:not([data-wallpaper-motion-enabled=true]) .hero-wallpaper-motion{display:none}}
 
 /* Phone-first full-bleed framing. Wide originals are never embedded in a
    blurred portrait shell: the artwork itself covers the entire hero.
@@ -1575,6 +1575,11 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 .hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .hero-full-sakura{visibility:visible}
 .hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .sakura-petal{animation-play-state:running}
 .hero-scene-effect{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.hero-scene-effect,.hero-full-sakura{display:none!important}}
+@media(prefers-reduced-motion:reduce){.hero-full:not([data-wallpaper-motion-enabled=true]) .hero-scene-effect,.hero-full-sakura{display:none!important}}
 /* The Sakura scene now uses the original particle preset in Canvas too. */
 .hero-full .hero-full-sakura{display:none!important}
+
+/* A compact real playback state; no additional floating panel. */
+[data-wallpaper-indicator]{font-size:.59rem;color:#bde9d4;white-space:nowrap;border-left:1px solid #ffffff33;padding-left:.4rem}
+[data-wallpaper-retry]{font-size:.65rem;color:#fff;min-height:40px;padding:0 .65rem;border-left:1px solid #ffffff33;white-space:nowrap}
+[data-wallpaper-indicator][hidden],[data-wallpaper-retry][hidden]{display:none!important}
