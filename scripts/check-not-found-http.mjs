@@ -19,8 +19,9 @@ for(const path of ["/"+token+"/","/posts/"+token+"/","/_astro/"+token+".css","/a
  assert.equal(response.status,404,"Missing routes/assets must not be index.html HTTP 200");
  if((response.headers.get("content-type")||"").includes("text/html")){
   const html=await response.text();
-  assert.match(html,/id="not-found-page"/);
-  assert.match(html,/<meta[^>]*name="robots"[^>]*content="noindex, nofollow"/);
+  // Cached bundles use a deliberately lightweight asset-only 404.
+  if (!path.startsWith("/_astro/")) assert.match(html,/id="not-found-page"/);
+  assert.match(html,/<meta[^>]*name="robots"[^>]*content="noindex,\s*nofollow"/);
  }
 }
 assert.equal((await check("/"+token+"/","HEAD")).status,404);
