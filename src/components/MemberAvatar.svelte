@@ -6,7 +6,7 @@
  export let preview=false;
  export let eager=false;
  let failed='';
- const preset=/^\/avatars\/(?:club|yukino|yui|iroha|hachiman|komachi|hiratsuka|haruno|hayama|totsuka|miura|ebina|kawasaki)\.webp$/;
+ const preset=/^\/avatars\/(?:club|yukino|yui|iroha|hachiman|komachi|hiratsuka|haruno(?:-v2)?|hayama|totsuka|miura|ebina|kawasaki)\.webp$/;
  const localAvatar=/^\/api\/avatar\?id=[1-9]\d*&v=[a-f0-9]{32}$/;
  const dataImage=/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
  $: preferred=typeof avatarUrl==='string'&&(preset.test(avatarUrl)||localAvatar.test(avatarUrl)||(preview&&dataImage.test(avatarUrl)&&avatarUrl.length<=82000))?avatarUrl:'/avatars/club.webp';

@@ -8,7 +8,8 @@
  let opened=false,loading=false,busy=false,processing=false,profile=null,nickname='',avatarKey='club',customImage='',error='',field='',success='',epoch=0,imageEpoch=0,editorId=null,fileInput,entry,nameInput;
  let alive=false;
  const fallback='/avatars/club.webp';
- $: avatarUrl=avatarKey==='custom'?(customImage||profile?.avatarUrl||fallback):'/avatars/'+(keys.has(avatarKey)?avatarKey:'club')+'.webp';
+ const presetPath=key=>'/avatars/'+(key==='haruno'?'haruno-v2':key)+'.webp';
+ $: avatarUrl=avatarKey==='custom'?(customImage||profile?.avatarUrl||fallback):presetPath(keys.has(avatarKey)?avatarKey:'club');
  const graphemes=s=>{try{return [...new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(s)].length}catch{return Array.from(s).length}};
  $: length=graphemes(nickname.trim());
  $: changed=!!profile&&(nickname.trim()!==profile.nickname||avatarKey!==profile.avatarKey||!!customImage);
@@ -113,7 +114,7 @@
      <h3>选择喜欢的角色头像 <small>任选其一</small></h3>
      <div class="avatar-grid" aria-label="内置头像">
       {#each presets as [key,label]}
-       <button type="button" class="avatar-option" class:selected={avatarKey===key} aria-pressed={avatarKey===key} disabled={busy||processing} on:click={()=>selectPreset(key)}><MemberAvatar avatarUrl={'/avatars/'+key+'.webp'} nickname={label} size="3.15rem"/><span>{label}</span>{#if avatarKey===key}<span class="selected-mark" aria-hidden="true">✓</span>{/if}</button>
+       <button type="button" class="avatar-option" class:selected={avatarKey===key} aria-pressed={avatarKey===key} disabled={busy||processing} on:click={()=>selectPreset(key)}><MemberAvatar avatarUrl={presetPath(key)} nickname={label} size="3.15rem"/><span>{label}</span>{#if avatarKey===key}<span class="selected-mark" aria-hidden="true">✓</span>{/if}</button>
       {/each}
      </div>
      <div class="upload-box">
