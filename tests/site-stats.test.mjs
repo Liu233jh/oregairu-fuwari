@@ -16,3 +16,29 @@ test('unconfigured and unrelated hostname do not access private analytics or D1'
   const r=await onRequestGet({request:new Request(url),env:e});assert.equal((await r.json()).status,'unconfigured');assert.match(r.headers.get('cache-control'),/no-store/);
  }
 });
+
+test('cold and stale snapshots never wait for remote analytics; refresh lease deduplicates',async()=>{
+ const host='preview.oregairu.top',request=new Request('https://'+host+'/api/site-stats'),now=Date.now();
+ let row=null,fetchCalls=0,finish,background=[];
+ const database={prepare(sql){return {bind(...args){return {
+  async first(){return row&&{...row};},
+  async run(){
+   if(sql.startsWith('INSERT')){row??={host,refresh_after:0};return {meta:{changes:1}};}
+   if(sql.includes('AND refresh_after<=?')){if(row.refresh_after>args[3])return {meta:{changes:0}};row={...row,refresh_after:args[0],refresh_nonce:args[1]};return {meta:{changes:1}};}
+   if(sql.includes('SET pageviews=')){if(row.refresh_nonce!==args[7])return {meta:{changes:0}};row={...row,pageviews:args[0],visits:args[1],window_start:args[2],window_end:args[3],updated_at:args[4],refresh_after:args[5],refresh_nonce:null};return {meta:{changes:1}};}
+   throw Error(sql);
+  }
+ };}};}};
+ const oldFetch=globalThis.fetch;
+ globalThis.fetch=async()=>{fetchCalls++;return new Promise(resolve=>{finish=()=>resolve(Response.json({data:{viewer:{accounts:[{h0:[{count:321,sum:{visits:123}}]}]}}}));});};
+ try{
+  const ctx={request,env:{...env,DB:database},waitUntil:p=>background.push(p)};
+  let d=await (await onRequestGet(ctx)).json();assert.equal(d.status,'pending');assert.equal(d.refreshing,true);assert.equal(fetchCalls,1);
+  d=await (await onRequestGet(ctx)).json();assert.equal(d.status,'pending');assert.equal(fetchCalls,1);
+  finish();await Promise.all(background);
+  d=await (await onRequestGet(ctx)).json();assert.equal(d.pageviews,321);assert.equal(d.status,'ready');assert.equal(fetchCalls,1);
+  row.updated_at=now-3*3600000;row.refresh_after=0;
+  d=await (await onRequestGet(ctx)).json();assert.equal(d.status,'stale');assert.equal(d.refreshing,true);assert.equal(d.pageviews,321);assert.equal(fetchCalls,2);
+  finish();await Promise.all(background);
+ }finally{globalThis.fetch=oldFetch;}
+});

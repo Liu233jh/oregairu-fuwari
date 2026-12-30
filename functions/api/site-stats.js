@@ -45,7 +45,7 @@ export async function onRequestGet({request,env,waitUntil}){
     await db.prepare('UPDATE site_stats_snapshot SET refresh_after=?,refresh_nonce=NULL WHERE host=? AND refresh_nonce=?').bind(now+5*60000,host,nonce).run().catch(()=>{});
    }
   };
-  if(snapshot&&typeof waitUntil==='function'){waitUntil(refresh());return json(snapshot);}
+  if(typeof waitUntil==='function'){waitUntil(refresh());return json({...snapshot,status:snapshot?.status||'pending',source,refreshing:true});}
   await refresh();
   return json(publicRow(await read(),now)||{status:'unavailable',source});
  }catch{return json({status:'unavailable',source});}
