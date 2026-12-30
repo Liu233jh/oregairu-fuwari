@@ -28,6 +28,25 @@ def route_fixture(route):
  if "/api/" in route.request.url:return route.fulfill(status=200,json={"user":None,"guest":True})
  if "/live2d/runtime/" in route.request.url:return route.abort()
  route.continue_()
+def settle_workbench(page):
+ # A Swup route can finish inserting markup before its initial transition or
+ # font-induced scroll anchoring has settled. Measure only the stable layout,
+ # not a partially animated frame; the two-pixel drift assertion stays strict.
+ page.evaluate("""async () => {
+   await document.fonts.ready;
+   await new Promise(resolve => {
+     let prev="", steady=0, start=performance.now();
+     const check=()=>{
+       const stage=document.querySelector('#l2d-stage').getBoundingClientRect();
+       const dock=document.querySelector('.l2d-control-scroll').getBoundingClientRect();
+       const now=[stage.y,stage.height,dock.y,dock.height,scrollY].map(x=>x.toFixed(2)).join(',');
+       steady=now===prev?steady+1:0;
+       prev=now;
+       if(steady>=6 || performance.now()-start>2000)resolve();else requestAnimationFrame(check);
+     };
+     requestAnimationFrame(check);
+   });
+ }""")
 try:
  with sync_playwright() as p:
   kw={"headless":True,"args":["--no-sandbox","--disable-gpu"]}
@@ -52,10 +71,12 @@ try:
     page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
     # Scroll the control region to the end, without scrolling the outer document.
     scroller.evaluate("(e)=>e.scrollTop=0")
+    settle_workbench(page)
     before=stage.bounding_box()
     outer=page.evaluate("scrollY")
     scroller.evaluate("(e)=>e.scrollTop=e.scrollHeight")
     page.wait_for_function("document.querySelector('.l2d-control-scroll').scrollTop>0")
+    settle_workbench(page)
     after=stage.bounding_box()
     stats=scroller.evaluate("(e)=>({scroll:e.scrollTop,client:e.clientHeight,total:e.scrollHeight,rect:e.getBoundingClientRect().toJSON()})")
     assert before and after and abs(before['y']-after['y'])<2, (before,after)
@@ -95,6 +116,7 @@ try:
     page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
     if w<=900:expect(page.locator(".l2d-mobile-stage-link")).to_be_visible()
     else:expect(page.locator(".l2d-mobile-stage-link")).not_to_be_visible()
+    settle_workbench(page)
     before=stage.bounding_box()
     assert before and before["height"]>=(min(h*.48,470)-2 if w<=900 else min(h-155,515)-2),(path,w,h,before)
     outer=page.evaluate("scrollY")
@@ -105,6 +127,7 @@ try:
     page.mouse.move(box["x"]+box["width"]*.6,box["y"]+min(box["height"]*.5,70))
     page.mouse.wheel(0,650)
     page.wait_for_function("document.querySelector('.l2d-control-scroll').scrollTop>0")
+    settle_workbench(page)
     after=stage.bounding_box()
     assert after and abs(before["y"]-after["y"])<2 and abs(page.evaluate("scrollY")-outer)<2,(path,before,after)
     assert after["y"]>=-2 and after["y"]+after["height"]<=h+2,(path,w,h,after)
