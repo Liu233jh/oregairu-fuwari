@@ -78,3 +78,11 @@ test('all six motion exhibits use native video or an independent scene effect',a
  assert.match(script,/createHeroSceneEffect/);assert.match(script,/disposeEffect\(\)/);
  const player=readFileSync('src/components/MusicPlayer.svelte','utf8');assert.match(player,/prepareWallpaperSpectrum\(audio,isWallpaperSpectrumRequested\(\)\)/);
 });
+
+test('sea fallback uses original masks with a bounded CPU pixel and frame budget',()=>{
+ const script=readFileSync('src/scripts/hero-scene-effects.ts','utf8');
+ assert.match(script,/dimensions\(root,canvas,120000\)/);
+ assert.match(script,/now-last<83/);
+ assert.match(script,/canvas2d-masked/);
+ assert.match(script,/seaSoftwareEffect\(root,opts,im,loadedMasks\)/);
+});

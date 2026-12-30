@@ -200,11 +200,62 @@ void main(){
 const maskPaths=["/hero-wallpapers/v1/sea-effect-masks.png","/hero-wallpapers/v1/sea-sway-masks.png","/hero-wallpapers/v1/sea-water-normal.png"];
 let maskPromise:Promise<HTMLImageElement[]>|undefined;
 function loadMasks(){
- if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;}))).catch(e=>{maskPromise=undefined;throw e;});}
+ if(!maskPromise){maskPromise=Promise.all(maskPaths.map(src=>new Promise<HTMLImageElement>((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("mask unavailable: "+src));im.src=src;}))).catch(e=>{maskPromise=undefined;throw e;});}
  return maskPromise;
 }
+// Low-power / no-WebGL fallback. Only masked pixels are repainted at a bounded
+// resolution, leaving the untouched high-resolution poster underneath.
+function seaSoftwareEffect(root:HTMLElement,opts:EffectOptions,im:HTMLImageElement,masks:HTMLImageElement[]):EffectHandle{
+ const canvas=makeCanvas(root,"sea"),ctx=canvas.getContext("2d",{alpha:true});if(!ctx){canvas.remove();throw Error("no canvas2d");}
+ function pixels(image:HTMLImageElement,max=960){
+  const c=document.createElement("canvas"),r=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));c.width=Math.max(1,Math.round(image.naturalWidth*r));c.height=Math.max(1,Math.round(image.naturalHeight*r));
+  const g=c.getContext("2d",{willReadFrequently:true})!;g.drawImage(image,0,0,c.width,c.height);return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data};
+ }
+ const source=pixels(im),[mask,sway,normal]=masks.map(m=>pixels(m));
+ type Pixels=typeof source;
+ const at=(p:Pixels,x:number,y:number)=>((cap(Math.floor(y*p.h),0,p.h-1)*p.w+cap(Math.floor(x*p.w),0,p.w-1))*4);
+ const frac=(x:number)=>x-Math.floor(x);
+ const portrait=im.naturalWidth<im.naturalHeight,cx=portrait?.3758:0,cw=portrait?.3164:1;
+ let running=true,raf=0,last=0,start=performance.now(),tx=0,ty=0,px=0,py=0;
+ let frame:ImageData,points:{i:number;x:number;y:number;alpha:number}[]=[];
+ function refresh(){
+  dimensions(root,canvas,120000);frame=ctx!.createImageData(canvas.width,canvas.height);points=[];
+  const style=getComputedStyle(im),p=style.objectPosition.split(" ").map(v=>parseFloat(v)/100);
+  const view=wallpaperTextureView(root.clientWidth,root.clientHeight,im.naturalWidth,im.naturalHeight,style.objectFit==="contain"?"contain":"cover",Number.isFinite(p[0])?p[0]:.5,Number.isFinite(p[1])?p[1]:.5);
+  for(let j=0;j<canvas.height;j++)for(let i=0;i<canvas.width;i++){
+   const u=view.x+(i+.5)/canvas.width*view.sx,v=view.y+(j+.5)/canvas.height*view.sy;
+   if(u<0||v<0||u>1||v>1)continue;
+   const x=cx+u*cw,y=v,m=at(mask,x,y),a=at(sway,x,y);
+   const mag=Math.max(Math.abs(sway.d[a]-127),Math.abs(sway.d[a+1]-127),Math.abs(sway.d[a+2]-127),Math.abs(sway.d[a+3]-127));
+   const alpha=cap(Math.max(mask.d[m]*3,mask.d[m+1]*3,mag*7)-7,0,255);
+   if(alpha>0)points.push({i:(j*canvas.width+i)*4,x,y,alpha});
+  }
+ }
+ const move=(e:PointerEvent)=>{const b=root.getBoundingClientRect();tx=cap((e.clientX-b.left)/b.width*2-1,-1,1);ty=cap((e.clientY-b.top)/b.height*2-1,-1,1);};
+ const leave=()=>{tx=ty=0;};
+ refresh();const observer=new ResizeObserver(refresh);observer.observe(root);
+ root.addEventListener("pointermove",move,{passive:true});root.addEventListener("pointerdown",move,{passive:true});root.addEventListener("pointerleave",leave,{passive:true});
+ canvas.dataset.renderer="canvas2d-masked";
+ function tick(now:number){if(!running)return;raf=requestAnimationFrame(tick);if(now-last<83)return;last=now;px+=(tx-px)*.18;py+=(ty-py)*.18;
+  const t=(now-start)/1000,shake2=Math.sin(t*1.04)*.996*.076*.076*2,shake1=Math.sin(t)*.996*.1*.1*2,k=t*.0121,d=frame.data;
+  for(const z of points){
+   let x=z.x,y=z.y,a=at(sway,x,y);x+=shake2*(sway.d[a+2]/255-.498);y+=shake2*(sway.d[a+3]/255-.498);
+   const iris=mask.d[at(mask,x,y)+1]/255;x-=px*.0005*iris;y-=py*.0005*iris;
+   a=at(sway,x,y);x+=shake1*(sway.d[a]/255-.498);y+=shake1*(sway.d[a+1]/255-.498);
+   const water=mask.d[at(mask,x,y)]/255;
+   if(water>.002){const n1=at(normal,frac((x+k)*1.7777778),frac(y+k)),n2=at(normal,frac((x*1.333-k)*1.7777778),frac(y*1.333-k));
+    const nx=(normal.d[n1]+normal.d[n2])/127.5-2,ny=(normal.d[n1+1]+normal.d[n2+1])/127.5-2,nz=normal.d[n1+2]/127.5-1;
+    const len=Math.hypot(nx,ny,nz)||1;x+=nx/len*.01*water;y+=ny/len*.01*water;
+   }
+   const q=at(source,(x-cx)/cw,y),i=z.i;d[i]=source.d[q];d[i+1]=source.d[q+1];d[i+2]=source.d[q+2];d[i+3]=z.alpha;
+  }
+  ctx!.putImageData(frame,0,0);
+ }
+ raf=requestAnimationFrame(tick);
+ return{refresh,dispose:()=>{running=false;cancelAnimationFrame(raf);observer.disconnect();root.removeEventListener("pointermove",move);root.removeEventListener("pointerdown",move);root.removeEventListener("pointerleave",leave);canvas.remove();points=[];}};
+}
 function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
- const canvas=makeCanvas(root,"sea");let running=true,raf=0,observer:ResizeObserver|undefined,fallback:EffectHandle|undefined;
+ const canvas=makeCanvas(root,"sea");let running=true,raf=0,observer:ResizeObserver|undefined,fallback:EffectHandle|undefined,loadedMasks:HTMLImageElement[]|undefined;
  let gl:WebGLRenderingContext|null=null,program:WebGLProgram|null=null,buffer:WebGLBuffer|null=null,textures:WebGLTexture[]=[],shaders:WebGLShader[]=[];
  let refresh=()=>fallback?.refresh();let target=[0,0],pointer=[0,0];
  const move=(e:PointerEvent)=>{const b=root.getBoundingClientRect();target=[cap((e.clientX-b.left)/b.width*2-1,-1,1),cap((e.clientY-b.top)/b.height*2-1,-1,1)];};
@@ -213,13 +264,16 @@ function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
   cancelAnimationFrame(raf);observer?.disconnect();if(gl){textures.forEach(t=>gl!.deleteTexture(t));shaders.forEach(s=>gl!.deleteShader(s));if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext();}
   canvas.remove();root.removeEventListener("pointermove",move);root.removeEventListener("pointerleave",leave);root.removeEventListener("pointerdown",move);
  }
- function useFallback(){
-  if(!running||fallback)return;disposeGL();fallback={refresh:()=>{},dispose:()=>{}};root.dataset.wallpaperEffectFallback="static";
+ function useFallback(error:unknown){
+  if(!running||fallback)return;disposeGL();root.dataset.wallpaperEffectError=error instanceof Error?error.message:String(error);
+  const im=opts.image();
+  if(im?.complete&&im.naturalWidth&&loadedMasks){try{fallback=seaSoftwareEffect(root,opts,im,loadedMasks);root.dataset.wallpaperEffectFallback="software";return;}catch(e){console.warn("Wallpaper software fallback",e);}}
+  fallback={refresh:()=>{},dispose:()=>{}};root.dataset.wallpaperEffectFallback="static";
  }
  (async()=>{
   try{
-   const im=opts.image();if(!im || !im.complete || !im.naturalWidth)throw Error("static frame unavailable");
-   const masks=await loadMasks();if(!running)return;
+   const im=opts.image();if(!im)throw Error("static frame unavailable");if(!im.complete||!im.naturalWidth)await im.decode();if(!running)return;
+   const masks=await loadMasks();loadedMasks=masks;if(!running)return;
    gl=canvas.getContext("webgl",{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:"low-power"});if(!gl)throw Error("no WebGL");
    const g=gl;
    function shader(type:number,code:string){const sh=g.createShader(type)!;shaders.push(sh);g.shaderSource(sh,code);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh)||"shader");return sh;}
@@ -274,9 +328,9 @@ function seaEffect(root:HTMLElement,opts:EffectOptions):EffectHandle{
     pointer=pointer.map((v,i)=>v+(target[i]-v)*.14);g.uniform2f(pointerU,pointer[0],pointer[1]);g.uniform1f(timeU,(t-start)/1000);g.drawArrays(g.TRIANGLE_STRIP,0,4);
    }
    raf=requestAnimationFrame(tick);
-  }catch{useFallback();}
+  }catch(error){useFallback(error);}
  })();
- return{refresh:()=>refresh(),dispose:()=>{running=false;fallback?.dispose();disposeGL();maskPromise=undefined;delete root.dataset.wallpaperEffectFallback;}};
+ return{refresh:()=>refresh(),dispose:()=>{running=false;fallback?.dispose();disposeGL();maskPromise=undefined;delete root.dataset.wallpaperEffectFallback;delete root.dataset.wallpaperEffectError;}};
 }
 
 export function createHeroSceneEffect(root:HTMLElement,kind:SceneEffect,opts:EffectOptions):EffectHandle{
