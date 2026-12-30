@@ -23,7 +23,7 @@
   try{
    api=await loadTurnstile();if(!alive)return;
    if(id!==null){api.remove(id);id=null}
-   id=api.render(box,{sitekey,action:'login',size:box.clientWidth<300?'compact':'flexible',
+   id=api.render(box,{sitekey,action:'login',theme:document.documentElement.classList.contains('dark')?'dark':'light',size:box.clientWidth<300?'compact':'flexible',
     callback:value=>{token=value;message='验证通过，可以发送验证码。';loading=false},
     'expired-callback':()=>{token='';message='验证已过期，请重新验证。';loading=false},
     'timeout-callback':()=>{token='';message='验证超时，请重新验证。';loading=false},
@@ -49,5 +49,5 @@
  .challenge{width:100%;min-width:0;margin-bottom:.6rem}
  .widget{max-width:100%;overflow:hidden;min-height:65px}
  .hint{font-size:.78rem;line-height:1.5;opacity:.72;margin-top:.3rem}
- .retry{font-size:.78rem;font-weight:600;color:var(--primary);padding:.3rem 0}
+ .retry{font-size:.78rem;font-weight:600;color:var(--accent-ink);padding:.3rem 0}
 </style>

@@ -353,3 +353,101 @@ test('password-login cap is independent of OTP and fails closed for wrong or mis
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code});
  await call(passwordLogin,{...env,CODE_PEPPER:undefined},'/api/auth/password','POST',{email,password},null,503);
 });
+
+test('ordinary passwords accept exactly 12 Unicode characters; registration, reset and login share the range',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='ordinary-min@example.invalid',password='🌸'.repeat(12),replacement='new-password';
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ const value=code;
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'🌸'.repeat(11)},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password:'a'.repeat(129)},null,400);
+ assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
+ const created=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:value,password});
+ assert.equal(created.d.user.role,'user');
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password});
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'x'.repeat(11)},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:replacement});
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password},null,401);
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:replacement});
+});
+
+test('configured admin registration and reset require 15 characters only after live OTP, without leaking an address',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='owner@example.invalid',ordinary='private@example.invalid',short='a'.repeat(14),long='b'.repeat(15);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ const adminCode=code,adminWrong=code==='000000'?'000001':'000000';
+ const adminError=(await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminWrong,password:short},null,400)).d;
+ await call(send,env,'/api/auth/request-code','POST',{email:ordinary,mode:'register',turnstile:'valid'});
+ const ordinaryWrong=code==='000000'?'000001':'000000';
+ const ordinaryError=(await call(verify,env,'/api/auth/verify','POST',{email:ordinary,mode:'register',code:ordinaryWrong,password:short},null,400)).d;
+ assert.deepEqual(adminError,ordinaryError);
+ const rejected=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminCode,password:short},null,400);
+ assert.match(rejected.d.error,/12–128.*15/);assert.ok(!JSON.stringify(rejected.d).includes(email));
+ assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,1);
+ assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0);
+ assert.equal((await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:adminCode,password:long})).d.user.role,'admin');
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:long});
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:short},null,400);
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'c'.repeat(15)});
+ await call(passwordLogin,env,'/api/auth/password','POST',{email,password:'c'.repeat(15)});
+});
+
+test('subsequently configured administrators cannot create sessions using a short ordinary password; OTP recovery stays available',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='promoted@example.invalid',password='a'.repeat(12);
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
+ assert.equal((await call(passwordLogin,env,'/api/auth/password','POST',{email,password})).d.user.role,'user');
+ const count=db.prepare('SELECT count(*) n FROM sessions').get().n;
+ const promoted={...env,ADMIN_EMAIL:email};
+ const denied=(await call(passwordLogin,promoted,'/api/auth/password','POST',{email,password},null,401)).d;
+ const missing=(await call(passwordLogin,promoted,'/api/auth/password','POST',{email:'missing@example.invalid',password},null,401)).d;
+ assert.deepEqual(denied,missing);assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,count);
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,promoted,'/api/auth/request-code','POST',{email,mode:'login'});
+ assert.equal((await call(verify,promoted,'/api/auth/verify','POST',{email,mode:'login',code})).d.user.role,'admin');
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,promoted,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ await call(verify,promoted,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'a'.repeat(15)});
+ assert.equal((await call(passwordLogin,promoted,'/api/auth/password','POST',{email,password:'a'.repeat(15)})).d.user.role,'admin');
+});
+
+test('unconfigured admin fallback is checked transactionally, but explicitly configured revocation stays authoritative',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const email='fallback-role@example.invalid',password='x'.repeat(12),fallback={...env,ADMIN_EMAIL:undefined};
+ await call(send,fallback,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ await call(verify,fallback,'/api/auth/verify','POST',{email,mode:'register',code,password});
+ const oldHash=db.prepare('SELECT password_hash FROM users WHERE email=?').get(email).password_hash;
+ db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
+ await call(send,fallback,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ const promotedDuringReset={...fallback,DB:{...fallback.DB,async batch(stmts){
+   db.prepare("UPDATE users SET role='admin' WHERE email=?").run(email);
+   return fallback.DB.batch(stmts);
+ }}};
+ await call(verify,promotedDuringReset,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)},null,400);
+ assert.equal(db.prepare('SELECT password_hash FROM users WHERE email=?').get(email).password_hash,oldHash);
+ assert.equal(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,0);
+ await call(verify,fallback,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)},null,400);
+ // Explicit empty ADMIN_EMAIL revokes even a database admin role.
+ const revoked={...fallback,ADMIN_EMAIL:''};
+ assert.equal((await call(verify,revoked,'/api/auth/verify','POST',{email,mode:'password-reset',code,password:'y'.repeat(12)})).d.user.role,'user');
+ assert.equal((await call(passwordLogin,revoked,'/api/auth/password','POST',{email,password:'y'.repeat(12)})).d.user.role,'user');
+ await call(passwordLogin,fallback,'/api/auth/password','POST',{email,password:'y'.repeat(12)},null,401);
+ // Simulate promotion between the password account read and session INSERT.
+ db.prepare("UPDATE users SET role='user' WHERE email=?").run(email);
+ const before=db.prepare('SELECT count(*) n FROM sessions').get().n;
+ const promotedDuringLogin={...fallback,DB:{...fallback.DB,prepare(sql){
+   if(sql.startsWith("INSERT INTO sessions"))db.prepare("UPDATE users SET role='admin' WHERE email=?").run(email);
+   return fallback.DB.prepare(sql);
+ }}};
+ await call(passwordLogin,promotedDuringLogin,'/api/auth/password','POST',{email,password:'y'.repeat(12)},null,401);
+ assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,before);
+});

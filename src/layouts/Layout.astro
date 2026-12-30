@@ -35,6 +35,7 @@ let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
 // Swup can update the body for each page visit, but it's after the page transition, causing a delay for banner height change
 // so use Swup hooks instead to change the height immediately when a link is clicked
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
 const privatePage = /\/(?:admin(?:\/panel)?|me)\/?$/.test(Astro.url.pathname);
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 
@@ -81,7 +82,7 @@ const bannerOffset =
 >
 	<head>
 
-		<title>{pageTitle}</title>
+		<title>{previewBuild ? `[体验服] ${pageTitle}` : pageTitle}</title>
 
 		<meta charset="UTF-8" />
 		<meta name="description" content={description || pageTitle}>
@@ -89,7 +90,8 @@ const bannerOffset =
 
 		<meta property="og:site_name" content={siteConfig.title}>
 		<meta property="og:url" content={canonical}>
-		{privatePage ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical.href} />}
+		{(privatePage || previewBuild) && <meta name="robots" content="noindex, nofollow" />}
+		{!privatePage && <link rel="canonical" href={canonical.href} />}
 		<meta property="og:title" content={pageTitle}>
 		<meta property="og:description" content={description || pageTitle}>
 		{setOGTypeArticle ? (
@@ -116,7 +118,13 @@ const bannerOffset =
 		<!-- Set the theme before the page is rendered to avoid a flash -->
 		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue}}>
 			// Load the theme from local storage
-			const theme = localStorage.getItem('theme') || DEFAULT_THEME;
+			let theme = DEFAULT_THEME;
+			let hue = configHue;
+			try {
+				const stored = localStorage.getItem('theme');
+				if ([LIGHT_MODE, DARK_MODE, AUTO_MODE].includes(stored)) theme = stored;
+				hue = localStorage.getItem('hue') || configHue;
+			} catch { /* Storage may be unavailable in restricted browsers. */ }
 			switch (theme) {
 				case LIGHT_MODE:
 					document.documentElement.classList.remove('dark');
@@ -133,7 +141,6 @@ const bannerOffset =
 			}
 
 			// Load the hue from local storage
-			const hue = localStorage.getItem('hue') || configHue;
 			document.documentElement.style.setProperty('--hue', hue);
 
 			// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
@@ -146,6 +153,15 @@ const bannerOffset =
 			'page-width': `${PAGE_WIDTH}rem`,
 		}}></style>  <!-- defines global css variables. This will be applied to <html> <body> and some other elements idk why -->
 
+
+        <!-- Critical layout guard: the main marker is parsed before the sidebar.
+             A partial HTML stream or a Swup replacement cannot reveal it on exhibit pages. -->
+        <style is:inline>
+          #swup-container[data-exhibit="true"] ~ #sidebar { display:none !important; }
+          #main-grid:has(> main[data-exhibit="true"]) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+          #main-grid > main[data-exhibit="true"] { grid-column:1/-1; min-width:0; }
+          #main-grid:has(> main[data-exhibit="true"]) > .footer { grid-column:1/-1; }
+        </style>
 
 		<slot name="head"></slot>
 

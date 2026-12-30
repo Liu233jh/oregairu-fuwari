@@ -10,7 +10,63 @@ for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),
 const quotes=JSON.parse(read('quotes-data.json'));
 assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
+const audit=JSON.parse(readFileSync('src/data/quote-provenance.json','utf8'));
+assert.deepEqual(quotes.items.map(q=>q.id).sort(),Object.keys(audit).sort(),'Built quote IDs must match audit and favorites whitelist');
+const provenanceCount={verified:0,pending:0,paraphrase:0,duplicate:0};
+for(const q of quotes.items){
+ assert.deepEqual(q.provenance,audit[q.id],q.id+' provenance not joined');
+ provenanceCount[q.provenance.status]++;
+}
+assert.deepEqual(quotes.provenanceCount,provenanceCount);
+for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.html').matchAll(/href="\/quotes\/\?quote=([^"]+)"/g)) assert.ok(audit[decodeURIComponent(m[1])],role+' invalid quote link');
 const home=read('index.html');
+// The main route marker must exist before the legacy sidebar is parsed.
+// This is a first-paint invariant, independent of client JS.
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','posts/core-concepts/index.html']){
+ const html=read(path);
+ const start=html.match(/<main\b[^>]*id="swup-container"[^>]*>/)?.[0];
+ assert.ok(start,path+' missing Swup main');
+ const exhibit=['index.html','works/index.html','club/index.html','articles/index.html'].includes(path);
+ assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
+ assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
+ const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
+ assert.ok(guard>=0&&guard<html.indexOf('</head>'),path+' critical no-flash CSS must be in head');
+}
+const worksHead=read('works/index.html').split('</head>')[0];
+assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/covers\.openlibrary\.org"/);
+assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/archive\.org"/);
+const cssAssets=readdirSync(join(root,'_astro')).filter(p=>p.endsWith('.css')).map(p=>read('_astro/'+p)).join('\n');
+assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*opacity:1/,'Svelte image reveal style missing from compiled CSS');
+assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
+
+
+
+// The mobile harness must never inject its own palette, layout or font into site pages.
+// Check every rendered public/admin route, not merely the homepage.
+for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map(p=>'posts/'+p.slice(0,-3)+'/index.html')]){
+ const html=read(path);
+ assert.doesNotMatch(html,/#e4ebf3|#243752|mobile-qa-shell\{margin:0/,'QA harness styles leaked into '+path);
+ assert.match(html,/<script[^>]*>[\s\S]*?classList\.add\(['"]dark['"]\)/,'Theme bootstrap missing on '+path);
+}
+assert.doesNotMatch(cssAssets,/#e4ebf3|#243752|mobile-qa-shell\{margin:0/,'QA harness styles leaked into shared bundled CSS');
+for(const token of ['--text-90','--text-75','--action-bg','--action-fg','--accent-ink','--positive-ink'])
+ assert.ok(cssAssets.includes(token+':'),token+' missing in production stylesheet');
+assert.match(cssAssets,/:root\.dark\s*\{[^}]*color-scheme:dark/,'Dark native controls scheme is missing');
+assert.match(cssAssets+read('quotes/index.html'),/#quote-grid\s+\.q-badge\s*\{/,'Dynamic quote badge style not compiled');
+
+const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
+if(previewBuild){
+ assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');
+ assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
+ for(const w of [360,390,430]){const path='qa/mobile/'+w+'/index.html';assert.ok(existsSync(join(root,path)),'Missing preview mobile QA viewport '+w);assert.match(read(path),/<main class="mobile-qa-shell"/);assert.match(read(path),/\.mobile-qa-shell\{margin:0;background:#e4ebf3/);}
+}else{
+ assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
+ assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
+ assert.ok(!existsSync(join(root,'qa/mobile/390/index.html')),'Mobile QA must not publish to production');
+}
+assert.ok(existsSync(join(root,'_astro/404.html')),'Missing assets must return 404, not the homepage');
+assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/_astro\/\*\s+! Cache-Control\s+Cache-Control: public, max-age=0, must-revalidate/,'Preview assets must revalidate');
+assert.match(read('_headers'),/https:\/\/preview\.oregairu\.top\/\*\s+X-Robots-Tag: noindex, nofollow/,'Preview custom domain header missing');
 const next=home.indexOf('id="home-next"');
 const welcome=home.indexOf('class="foyer-welcome"');
 const gallery=home.indexOf('aria-label="展馆导览"');
@@ -25,14 +81,20 @@ for(const name of ['portrait-yukino','portrait-yui','portrait-iroha','works','qu
 for(const label of ['作品档案','语录档案','奉仕部','春学专栏']) assert.ok(home.includes(label),label+' missing home label');
 for(const name of ['season-1','season-2','season-3']) assert.ok(read('works/index.html').includes('/posts/'+name+'/'));
 const works=read('works/index.html');
-for(const label of ['从初见，直到真物。','动画编年','原著书架','我的追番进度','第一季 OVA','第二季 OVA','第三季 OVA'])assert.ok(works.includes(label),label+' missing timeline');
+assert.equal(works.match(/<h1 id="timeline-title"[^>]*>(.*?)<\/h1>/s)?.[1]?.replace(/<[^>]*>/g,''),'从初见，直到真物。','Timeline primary heading missing');
+for(const label of ['动画编年','原著书架','我的追番进度','第一季 OVA','第二季 OVA','第三季 OVA'])assert.ok(works.includes(label),label+' missing timeline');
 for(const track of ['three-together','yui-decision','yukitoki','harumodoki'])assert.ok(existsSync(join(root,'music',track+'.mp3')),track+' missing approved playback asset');
 assert.ok(home.includes('MusicPlayer'),'global player not mounted');
 
 const club=read('club/index.html');
 for(const path of ['/character/','/yui/','/iroha/','/quotes/?char=yukino','/quotes/?char=yui','/quotes/?char=iroha','/posts/character-guide/','#club-cast']) assert.ok(club.includes('href="'+path+'"'),path+' missing club navigation');
 for(const label of ['今天想见谁？','部室互动指南','从部室走进故事','2 套服装','14 个表情','27 项动作']) assert.ok(club.includes(label),label+' missing club content');
-assert.doesNotMatch(club,/id="l2d-canvas"/,'Club directory must not preload multiple Live2D canvases');
+assert.equal((club.match(/id="l2d-canvas"/g)||[]).length,1,'Unified club must mount exactly one Live2D canvas');
+assert.ok(club.includes('data-selectable="true"') && club.includes('舞台接近视口时自动加载'),'Club must auto-load near the viewport');
+assert.match(club,/<button[^>]+id="l2d-activate"[^>]*hidden[^>]*>重试互动<\/button>/,'Retry must be hidden until a load failure');
+assert.match(club,/<div[^>]+id="l2d-loading"[^>]*hidden/,'Fast entry must not show a loading card');
+assert.doesNotMatch(club,/<link[^>]+rel="preload"[^>]+href="[^"]*live2d\//,'Club must not preload any Live2D resources before activation');
+for(const character of ['yukino','yui','iroha']) assert.ok(club.includes('data-character="'+character+'"'),'Club stage missing '+character+' selector');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
 for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);

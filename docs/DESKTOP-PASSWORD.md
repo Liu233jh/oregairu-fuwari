@@ -8,9 +8,11 @@
 
 ## 安全与兼容
 - 沿用已有 users.password_hash 字段，无数据库迁移。只有验证码验证成功才写入新密码；重置成功后注销其他会话。密码登录与原验证码登录共享既有角色判定及 HttpOnly、Secure、SameSite=Lax 会话。
-- 15–128字符；服务端独立随机16字节盐、域分离 HMAC-SHA256 secret pepper，再经 PBKDF2-SHA256 100,000 次，版本化存储；不保存明文或把哈希返回给浏览器。CODE_PEPPER 不可随意轮换，轮换将要求用户通过邮箱重新设置。
-- Cloudflare Workers 托管运行时 PBKDF2 100,000 次上限：[workerd #1346](https://github.com/cloudflare/workerd/issues/1346)。这低于 OWASP 600,000 次建议，故采用已有服务端 secret 与最短15字符口令作为额外防御；若升级服务端运行时可支持 Argon2id/更高成本，应升级 KDF。参考 [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。必须在独立 Cloudflare 预览实际验证 KDF 能运行，不能凭 Node 本地通过断言线上支持。
+- 普通用户12–128字符、管理员15–128字符（按 Unicode 字符数，并保留原512字节上限）；服务端独立随机16字节盐、域分离 HMAC-SHA256 secret pepper，再经 PBKDF2-SHA256 100,000 次，版本化存储；不保存明文或把哈希返回给浏览器。CODE_PEPPER 不可随意轮换，轮换将要求用户通过邮箱重新设置。
+- Cloudflare Workers 托管运行时 PBKDF2 100,000 次上限：[workerd #1346](https://github.com/cloudflare/workerd/issues/1346)。这低于 OWASP 600,000 次建议，故采用已有服务端 secret 与最短12字符普通用户口令、最短15字符管理员口令作为额外防御；若升级服务端运行时可支持 Argon2id/更高成本，应升级 KDF。参考 [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。必须在独立 Cloudflare 预览实际验证 KDF 能运行，不能凭 Node 本地通过断言线上支持。
 - 密码尝试独立按邮箱（20次/15分钟）与IP（60次/10分钟）限制，验证码登录仍可用。错误密码与未知邮箱同样返回401。密码更新与验证码消费、创建新会话及撤销旧会话在D1事务内；防重放与并发竞态。
+- 普通用户可设置或重置12–14字符口令；管理员（依 `ADMIN_EMAIL` 权威名单判定，未配置时回退数据库角色）始终至少15字符。角色判断发生在有效、未消费的用途绑定验证码之后，前端未登录时只展示通用规则，不向浏览器下发站长邮箱名单。旧密码哈希格式无需迁移。
+- 角色提升时，原先短于15字符的普通密码不能直接建立管理员密码会话，但账号仍可通过邮箱验证码登录并重置为15位以上；站长提升账号前应先确认其已设置符合管理员规则的密码并撤销旧会话（密码重置会注销其他会话）。既存会话的动态角色判定仍沿用原权限模型，没有增加会话字段或执行生产迁移；本改动不改变验证码登录。
 - 原生邮箱验证码仍是账号恢复通道，现有普通用户/管理员数据、权限与文章体系不变。
 - 预览库隔离；不要在测试中改生产密码、发送不必要的真实邮件或泄露 secret。
 

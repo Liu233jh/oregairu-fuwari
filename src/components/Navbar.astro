@@ -11,6 +11,7 @@ import DisplaySettings from "./widget/DisplaySettings.svelte";
 import NavMenuPanel from "./widget/NavMenuPanel.astro";
 
 const className = Astro.props.class;
+const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
 
 let links: NavBarLink[] = navBarConfig.links.map(
 	(item: NavBarLink | LinkPreset): NavBarLink => {
@@ -30,6 +31,7 @@ let links: NavBarLink[] = navBarConfig.links.map(
             <div class="flex flex-row text-[var(--primary)] items-center text-md">
                 <Icon name="material-symbols:home-outline-rounded" class="text-[1.5rem] mb-1 mr-1" />
                 {siteConfig.title}
+                {previewBuild && <span class="preview-badge" aria-label="先行体验服" title="体验服：独立测试数据库，数据不会同步到正式站">体验服</span>}
             </div>
         </a>
         <div class="hidden lg:flex">
@@ -142,3 +144,9 @@ if (document.readyState === 'loading') {
     loadPagefind();
 }
 </script>}
+
+<style>
+.preview-badge{flex:none;white-space:nowrap;font-size:.62rem;line-height:1.4;letter-spacing:.02em;background:color-mix(in oklab,#d99847 14%,var(--card-bg));border:1px solid color-mix(in oklab,#d99847 38%,var(--card-bg));color:#976325;border-radius:.35rem;padding:.15rem .35rem;margin-left:.45rem;font-weight:800}
+:global(.dark) .preview-badge{color:#f2c58d;background:#493524;border-color:#735536}
+@media(max-width:420px){.preview-badge{margin-left:.3rem;padding:.11rem .24rem;font-size:.55rem}}
+</style>

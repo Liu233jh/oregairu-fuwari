@@ -14,12 +14,13 @@ export function getDefaultHue(): number {
 }
 
 export function getHue(): number {
-	const stored = localStorage.getItem("hue");
+	let stored: string | null = null;
+	try { stored = localStorage.getItem("hue"); } catch { /* optional preference */ }
 	return stored ? Number.parseInt(stored, 10) : getDefaultHue();
 }
 
 export function setHue(hue: number): void {
-	localStorage.setItem("hue", String(hue));
+	try { localStorage.setItem("hue", String(hue)); } catch { /* apply anyway */ }
 	const r = document.querySelector(":root") as HTMLElement;
 	if (!r) {
 		return;
@@ -44,6 +45,9 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
 			break;
 	}
 
+	// Native controls switch immediately, including before late CSS arrives.
+	document.documentElement.style.colorScheme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+
 	// Set the theme for Expressive Code
 	document.documentElement.setAttribute(
 		"data-theme",
@@ -52,10 +56,14 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
 }
 
 export function setTheme(theme: LIGHT_DARK_MODE): void {
-	localStorage.setItem("theme", theme);
+	try { localStorage.setItem("theme", theme); } catch { /* apply anyway */ }
 	applyThemeToDocument(theme);
 }
 
 export function getStoredTheme(): LIGHT_DARK_MODE {
-	return (localStorage.getItem("theme") as LIGHT_DARK_MODE) || DEFAULT_THEME;
+	try {
+		const stored = localStorage.getItem("theme");
+		if (stored === LIGHT_MODE || stored === DARK_MODE || stored === AUTO_MODE) return stored;
+	} catch { /* use the configured default */ }
+	return DEFAULT_THEME;
 }

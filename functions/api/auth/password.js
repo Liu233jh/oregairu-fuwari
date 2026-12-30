@@ -1,6 +1,6 @@
 import {json,rand,sha256,canonicalEmail,validEmail,sameOrigin,readJson,effectiveUser} from '../_lib.js';
 import {rateLimit,pruneAuthRecords} from '../_rate.js';
-import {validPassword,verifyPassword} from './_password.js';
+import {validPassword,verifyPassword,ADMIN_PASSWORD_MIN,adminPasswordRequired} from './_password.js';
 const failed=()=>json({error:'邮箱或密码不正确，首次使用密码或忘记密码请通过邮箱验证码设置。'},401);
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
@@ -15,9 +15,15 @@ export async function onRequestPost({request,env}){
   const account=await env.DB.prepare('SELECT id,email,name AS nickname,role,password_hash,email_verified FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1').bind(email,email).first();
   const valid=await verifyPassword(password,account?.password_hash,env.CODE_PEPPER);
   if(!valid||!account||account.email_verified!==1)return failed();
+  // Short ordinary passwords remain valid hashes, but if the account is
+  // subsequently made an administrator they cannot mint an admin session.
+  // The existing uniform failure directs the user to email OTP/reset.
+  const shortForAdmin=!validPassword(password,ADMIN_PASSWORD_MIN);
+  if(shortForAdmin&&adminPasswordRequired(env,account.email,account.role))return failed();
+  const guardShortDatabaseRole=shortForAdmin&&typeof env.ADMIN_EMAIL!=='string'?1:0;
   const token=rand(32),sid=await sha256(token);
   // A concurrent password reset cannot let an old hash create a fresh session.
-  const inserted=await env.DB.prepare("INSERT INTO sessions(id,user_id,expires_at) SELECT ?,id,datetime('now','+30 days') FROM users WHERE id=? AND password_hash=? AND email_verified=1").bind(sid,account.id,account.password_hash).run();
+  const inserted=await env.DB.prepare("INSERT INTO sessions(id,user_id,expires_at) SELECT ?,id,datetime('now','+30 days') FROM users WHERE id=? AND password_hash=? AND email_verified=1 AND (?=0 OR COALESCE(role,'')<>'admin')").bind(sid,account.id,account.password_hash,guardShortDatabaseRole).run();
   if(inserted.meta?.changes!==1)return failed();
   const {id,email:address,nickname,role}=account;
   return json({user:effectiveUser(env,{id,email:address,nickname,role})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});

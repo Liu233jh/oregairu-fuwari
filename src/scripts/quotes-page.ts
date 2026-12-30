@@ -10,23 +10,58 @@ import { url } from "../utils/url-utils";
  * 避免模块里硬编码 319 条语录。
  */
 
-type QuoteItem = {
-	i: number;
-	text: string;
-	char: string;
-	charName: string;
-	themes: string[];
-	featured: boolean;
-	note: string;
-	volume: number;
-};
+import {provenanceLabel, provenanceStatus, provenanceFilter, countProvenance, sourceDetails, sourceLink, type QuoteItem, type ProvenanceFilter} from "./quote-provenance";
 
-type State = { scope: string; char: string; theme: string; q: string; page: number };
+type State = { scope: string; char: string; theme: string; q: string; page: number; quote: string; source: ProvenanceFilter };
 
+const favoriteIds = new Set<string>();
+const busyIds = new Set<string>();
+let favoriteUser: number | null = null;
+let favoriteState: "loading" | "guest" | "ready" | "error" = "loading";
+let favoriteEpoch = 0;
+let favoriteNotice = "";
+function isQuotePage() { return !!grid?.isConnected && document.getElementById("quote-grid")===grid; }
+function setFavoriteNotice(value: string){ favoriteNotice=value; if(isQuotePage()) render(); }
+async function refreshFavorites(){
+ const epoch=++favoriteEpoch;
+ favoriteUser=null;favoriteIds.clear();busyIds.clear();favoriteState="loading";favoriteNotice="";
+ if(isQuotePage()) render();
+ try{
+  const response=await fetch("/api/quote-favorites",{cache:"no-store"});
+  const data=await response.json();
+  if(epoch!==favoriteEpoch)return;
+  if(response.status===401){favoriteState="guest";}
+  else if(response.ok && typeof data.userId==="number" && Array.isArray(data.ids)){
+   favoriteUser=data.userId; data.ids.forEach((id: unknown)=>{if(typeof id==="string")favoriteIds.add(id)});
+   favoriteState="ready";
+  }else favoriteState="error";
+ }catch{if(epoch!==favoriteEpoch)return;favoriteState="error";}
+ if(isQuotePage())render();
+}
+async function favoriteQuote(id: string) {
+ if(favoriteState==="guest"){
+  setFavoriteNotice("登录后即可收藏并跨设备同步。");
+  window.dispatchEvent(new CustomEvent("oregairu:open-login"));return;
+ }
+ if(favoriteState==="error"){void refreshFavorites();return;}
+ if(favoriteState!=="ready"||!favoriteUser||busyIds.has(id)||!allItems.some(q=>q.id===id))return;
+ const epoch=favoriteEpoch,user=favoriteUser,active=!favoriteIds.has(id);
+ busyIds.add(id); if(isQuotePage())render();
+ try{
+  const response=await fetch("/api/quote-favorites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,active,userId:user})});
+  const data=await response.json();
+  if(epoch!==favoriteEpoch)return;
+  if(response.status===401||response.status===409||(data.userId!==user && response.ok)){void refreshFavorites();return;}
+  if(!response.ok||data.id!==id||data.active!==active)throw Error("save failed");
+  if(active)favoriteIds.add(id);else favoriteIds.delete(id);
+  favoriteNotice=active?"已收藏 · 已同步至账户":"已取消收藏";
+ }catch{if(epoch===favoriteEpoch)favoriteNotice="收藏操作未能确认，请稍后刷新重试。";}
+ finally{if(epoch===favoriteEpoch){busyIds.delete(id);if(isQuotePage())render();}}
+}
 const PAGE_SIZE = 24;
 
 let bound = false;
-let state: State = { scope: "all", char: "all", theme: "all", q: "", page: 1 };
+let state: State = { scope: "all", char: "all", theme: "all", q: "", page: 1, quote: "", source: "all" };
 let allItems: QuoteItem[] = [];
 let charNames: Record<string, string> = {};
 
@@ -53,7 +88,9 @@ function highlight(text: string, kw: string) {
 
 function readURL() {
 	const p = new URLSearchParams(location.search);
-	state.scope = p.get("scope") === "featured" ? "featured" : "all";
+	state.scope = p.get("scope") === "featured" ? "featured" : p.get("scope") === "favorites" ? "favorites" : "all";
+	state.quote = p.get("quote") || "";
+	state.source = provenanceFilter(p.get("source"));
 	state.char = p.get("char") || "all";
 	state.theme = p.get("theme") || "all";
 	state.q = p.get("q") || "";
@@ -63,7 +100,9 @@ function readURL() {
 
 function writeURL() {
 	const p = new URLSearchParams();
-	if (state.scope === "featured") p.set("scope", "featured");
+	if (state.scope !== "all") p.set("scope", state.scope);
+	if (state.quote) p.set("quote",state.quote);
+	if (state.source !== "all") p.set("source",state.source);
 	if (state.char !== "all") p.set("char", state.char);
 	if (state.theme !== "all") p.set("theme", state.theme);
 	if (state.q) p.set("q", state.q);
@@ -76,6 +115,9 @@ function filtered(): QuoteItem[] {
 	const kw = state.q.trim().toLowerCase();
 	return allItems.filter((it) => {
 		if (state.scope === "featured" && !it.featured) return false;
+		if (state.scope === "favorites" && !favoriteIds.has(it.id)) return false;
+		if (state.quote && it.id!==state.quote) return false;
+		if (state.source !== "all" && provenanceStatus(it.provenance) !== state.source) return false;
 		if (state.char !== "all" && it.char !== state.char) return false;
 		if (state.theme !== "all" && !(it.themes || []).includes(state.theme)) return false;
 		if (kw) {
@@ -108,11 +150,24 @@ function renderPager(totalPages: number) {
 	pager.innerHTML = btns.join("");
 }
 
+function sourceMarkup(it: QuoteItem) {
+ const p=it.provenance, status=provenanceStatus(p);
+ const details=sourceDetails(p);
+ const link=sourceLink(p);
+ const hint=status==="verified" ? "核对范围以证据说明为准" : "旧录入角色、卷号仅供参考";
+ const text=escapeHtml([details,hint].filter(Boolean).join(" · "));
+ return '<div class="q-source"><span class="q-source-badge" data-status="'+status+'">'+provenanceLabel(p)+'</span><span class="q-source-detail">'+(link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+(text || "查看出处证据")+'</a>':text)+(p?.reason?'<br>'+escapeHtml(p.reason):"")+'</span></div>';
+}
+function favoriteMarkup(it:QuoteItem){
+ const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
+ return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(busy?"…":active?"★ 已收藏":"☆ 收藏")+'</button>';
+}
 function render() {
-	if (!grid) return;
+	if (!grid?.isConnected) return;
+	const focusedFavorite=(document.activeElement as HTMLElement|null)?.dataset.qfav;
 	const list = filtered();
 	const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-	if (state.page > totalPages) state.page = totalPages;
+	if (state.page > totalPages && (state.scope!=="favorites"||favoriteState==="ready")) state.page = totalPages;
 
 	const start = (state.page - 1) * PAGE_SIZE;
 	const pageItems = list.slice(start, start + PAGE_SIZE);
@@ -121,30 +176,29 @@ function render() {
 	grid.innerHTML = pageItems
 		.map(
 			(it) => `
-		<blockquote class="quote-card${it.featured ? " is-featured" : ""}" data-char="${it.char}">
-			${it.featured ? '<span class="q-badge">精选</span>' : ""}
+		<blockquote class="quote-card${it.featured ? " is-featured" : ""}" data-char="${escapeHtml(it.char)}">
+			${it.featured ? '<span class="q-badge">历史精选</span>' : ""}
 			<p>「${highlight(it.text, kw)}」</p>
 			<footer>
-				<button class="q-char q-char-btn" data-jump-char="${it.char}" title="筛选该角色的语录">
+				<button class="q-char q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="筛选该角色的语录">
 					—— ${escapeHtml(it.charName)}
 				</button>
-				${
-					it.featured && it.note
-						? `<span class="q-meta" title="${escapeHtml(it.note)}">第${it.volume || "?"}卷</span>`
-						: it.themes && it.themes.length
-							? `<span class="q-meta">${it.themes.slice(0, 2).join(" · ")}</span>`
-							: ""
-				}
+				${it.themes?.length ? `<span class="q-meta">${escapeHtml(it.themes.slice(0,2).join(" · "))}</span>` : ""}
 			</footer>
+			<div class="q-card-actions">${sourceMarkup(it)}${favoriteMarkup(it)}</div>
 		</blockquote>`,
 		)
 		.join("");
+	if(focusedFavorite){ const next=Array.from(grid.querySelectorAll<HTMLButtonElement>("[data-qfav]")).find(b=>b.dataset.qfav===focusedFavorite); if(next&&!next.disabled) next.focus({preventScroll:true}); }
 
 	emptyBox?.classList.toggle("hidden", list.length > 0);
 	grid.classList.toggle("hidden", list.length === 0);
 
 	const parts: string[] = [];
-	if (state.scope === "featured") parts.push("仅精选");
+	if (state.scope === "featured") parts.push("仅历史精选");
+	if (state.source !== "all") parts.push(provenanceLabel({status:state.source,reason:""}));
+	if (state.scope === "favorites") parts.push("我的收藏");
+	if (state.quote) parts.push("指定语录");
 	if (state.char !== "all") parts.push(`角色「${charNames[state.char] || state.char}」`);
 	if (state.theme !== "all") parts.push(`主题「${state.theme}」`);
 	if (kw) parts.push(`关键词「${kw}」`);
@@ -157,7 +211,24 @@ function render() {
 	resetBtn?.classList.toggle("hidden", parts.length === 0);
 	clearBtn?.classList.toggle("hidden", !kw);
 
-	renderPager(totalPages);
+	const sourceSelect=document.getElementById("q-source-filter") as HTMLSelectElement|null;
+ if(sourceSelect){
+  const counts=countProvenance(allItems);
+  sourceSelect.value=state.source;
+  for(const option of Array.from(sourceSelect.options)){
+   const filter=provenanceFilter(option.value);
+   option.textContent=filter==="all"?"全部出处状态 ("+allItems.length+")":provenanceLabel({status:filter,reason:""})+" ("+counts[filter]+")";
+  }
+  const summary=document.getElementById("q-source-counts");
+  if(summary)summary.textContent="已核 "+counts.verified+" · 待核 "+counts.pending+" · 疑似整理 "+counts.paraphrase+" · 重复 "+counts.duplicate;
+ }
+ const favCount=document.getElementById("q-fav-count");
+ if(favCount)favCount.textContent=favoriteState==="ready"?String(favoriteIds.size):"";
+ const favStatus=document.getElementById("q-fav-status");
+ if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?"收藏已与本账户同步。":favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
+ const emptyText=document.getElementById("q-empty-text");
+ if(emptyText) emptyText.textContent=state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
+ renderPager(totalPages);
 
 	document.querySelectorAll("#scope-filter .chip").forEach((b) => {
 		b.classList.toggle("active", ((b as HTMLElement).dataset.scope || "all") === state.scope);
@@ -171,7 +242,7 @@ function render() {
 }
 
 function resetAll() {
-	state = { scope: "all", char: "all", theme: "all", q: "", page: 1 };
+	state = { scope: "all", char: "all", theme: "all", q: "", page: 1, quote: "", source: "all" };
 	if (searchInput) searchInput.value = "";
 	writeURL();
 	render();
@@ -190,6 +261,7 @@ export async function initQuotes() {
 	searchInput = document.getElementById("q-search") as HTMLInputElement | null;
 	clearBtn = document.getElementById("q-clear");
 
+	const targetGrid=grid;
 	// ── 取数据 ──
 	// ⚠️ 不塞在页面 DOM 里：Astro 会把 <script> 移出 <main>，
 	//    而 Swup 只替换 <main>，软导航后数据就不在 DOM 中了。
@@ -213,12 +285,25 @@ export async function initQuotes() {
 		return;
 	}
 
+	if(!targetGrid.isConnected || grid!==targetGrid)return;
 	// 数据就绪后才打标记
 	grid.dataset.qInit = "1";
 
 	// 事件（全局只绑一次；都在 document 上，不受 <main> 替换影响）
 	if (!bound) {
 		bound = true;
+  document.addEventListener("change",e=>{
+   const field=e.target as HTMLSelectElement;
+   if(field.id!=="q-source-filter"||!isQuotePage())return;
+   state.source=provenanceFilter(field.value);
+   state.page=1;writeURL();render();
+  });
+  window.addEventListener("oregairu:auth",()=>{if(isQuotePage())void refreshFavorites();else{++favoriteEpoch;favoriteIds.clear();favoriteUser=null;}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isQuotePage()&&!busyIds.size)void refreshFavorites();});
+  document.addEventListener("click",e=>{
+   const fav=(e.target as HTMLElement).closest<HTMLButtonElement>("[data-qfav]");
+   if(fav&&!fav.disabled&&isQuotePage())void favoriteQuote(fav.dataset.qfav||"");
+  });
 
 		document.addEventListener("click", (e) => {
 			const t = e.target as HTMLElement;
@@ -229,6 +314,9 @@ export async function initQuotes() {
 
 			if (parent.id === "scope-filter") {
 				state.scope = btn.dataset.scope || "all";
+				state.quote="";
+				if(state.scope==="favorites"&&favoriteState==="guest")window.dispatchEvent(new CustomEvent("oregairu:open-login"));
+				if(state.scope==="favorites"&&favoriteState==="error")void refreshFavorites();
 			} else if (parent.id === "char-filter") {
 				state.char = btn.dataset.char || "all";
 			} else if (parent.id === "theme-filter") {
@@ -308,4 +396,5 @@ export async function initQuotes() {
 
 	readURL();
 	render();
+	void refreshFavorites();
 }

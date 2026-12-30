@@ -89,20 +89,20 @@
  </section>
 {/if}
 <style>
- .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)}
- .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--primary);color:#fff;font-weight:800;transition:.15s}
+ .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--accent-ink)}
+ .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:.15s}
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)}
  .ghost{padding:.6rem 1.1rem;border-radius:var(--r-sm);font-weight:700;background:var(--btn-regular-bg);transition:.15s;display:inline-block}
- .ghost:hover{color:var(--primary)}
+ .ghost:hover{color:var(--accent-ink)}
  .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:var(--c-pink-dark)}
  .msg{color:var(--c-pink-dark);font-size:.9rem;margin-top:.6rem}
  .stat{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:1.1rem .5rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);transition:.18s}
  .stat:hover{transform:translateY(-2px);box-shadow:var(--sh-blue-sm)}
- .stat .icon{font-size:1.2rem;color:var(--primary)} .stat b{font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums} .stat small{opacity:.55;font-weight:700}
+ .stat .icon{font-size:1.2rem;color:var(--accent-ink)} .stat b{font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums} .stat small{opacity:.55;font-weight:700}
  .h{font-weight:800;font-size:1.1rem;margin:2rem 0 .6rem} .h .sub{font-size:.85rem;font-weight:400;opacity:.5}
  .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.75rem .4rem;border-bottom:1px solid var(--line-divider)}
  
- .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:#fff;background:var(--primary);flex:none}
- .badge.draft{background:#94a3b8}
+ .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:var(--action-fg);background:var(--action-bg);flex:none}
+ .badge.draft{background:var(--btn-regular-bg);color:var(--base-text)}
  .empty{opacity:.5;padding:1rem 0;text-align:center}
 </style>
