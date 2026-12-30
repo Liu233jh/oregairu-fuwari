@@ -106,7 +106,7 @@ const transitionActions = [...ACTION_GROUPS.transition];
 <legend class="sr-only">角色互动控制</legend>
 <div class="l2d-control-grid grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
 	<div class="l2d-panel">
-		<h3><Icon name="fa6-solid:shirt" class="mr-1" />服装</h3>
+		<div class="l2d-outfit-heading"><h3><Icon name="fa6-solid:shirt" class="mr-1" />服装</h3><span id="l2d-outfit-notice" class="l2d-outfit-notice" data-state="current" aria-hidden="true">当前 · {ch.outfits[0].label}</span></div>
 		<div class="chip-row" id="outfit-row">
 			{ch.outfits.map((o, i) => (
 				<button class={`pill-btn${i === 0 ? " active" : ""}`} data-outfit={o.key}>{o.label}</button>

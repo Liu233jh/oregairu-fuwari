@@ -113,6 +113,7 @@ class StageSession {
 	intersection: IntersectionObserver | null = null;
 	arrivalObserver: IntersectionObserver | null = null;
 	loadingNoticeTimer: number | null = null;
+	outfitNoticeTimer: number | null = null;
 	resizeFrame = 0;
 	timers = new Set<number>();
 	// Reject pending timeouts; the original from() still has a disposal continuation attached.
@@ -216,6 +217,25 @@ class StageSession {
 		}
 		this.updateControls();
 	}
+
+	isOutfitSwitch(selection: Selection) {
+		return !!this.model && this.committed?.key === selection.key && this.committed.outfit !== selection.outfit;
+	}
+	outfitLabel(selection = this.committed ?? this.desired) {
+		return LIVE2D_CHARACTERS[selection.key].outfits.find(o => o.key === selection.outfit)?.label ?? "服装";
+	}
+	clearOutfitNotice() {
+		if (this.outfitNoticeTimer !== null) { this.clearTimer(this.outfitNoticeTimer); this.outfitNoticeTimer = null; }
+	}
+	outfitNotice(state: "current" | "loading" | "complete" | "error", message: string) {
+		this.clearOutfitNotice();
+		const el = this.q("l2d-outfit-notice");
+		if (el) { el.dataset.state = state; el.textContent = message; }
+		if (state === "complete") this.outfitNoticeTimer = this.timer(() => {
+			this.clearOutfitNotice();
+			if (this.ok()) this.outfitNotice("current", "当前 · " + this.outfitLabel());
+		}, 1800);
+	}
 	clearLoadingNotice() {
 		if (this.loadingNoticeTimer !== null) {
 			this.clearTimer(this.loadingNoticeTimer);
@@ -244,6 +264,14 @@ class StageSession {
 		this.setText("l2d-loading-title", "正在邀请" + ch.shortName + "入场…");
 		this.setText("l2d-hint", "连接舞台与角色素材");
 		this.progress(12);
+		if (this.isOutfitSwitch(selection)) {
+			if (loading) loading.hidden = true;
+			const label = this.outfitLabel(selection);
+			this.outfitNotice("loading", "正在换装 · " + label);
+			this.announce("正在换装 · " + label + "，当前角色仍可见");
+			return;
+		}
+		this.outfitNotice("current", "当前 · " + this.outfitLabel());
 		if (!this.selectable) this.announce("正在加载 · " + ch.name);
 		else this.loadingNoticeTimer = this.timer(() => {
 			this.loadingNoticeTimer = null;
@@ -258,6 +286,8 @@ class StageSession {
 		this.clearLoadingNotice();
 		this.failed = true;
 		this.stage.dataset.error = "true";
+		const outfitFailure = this.isOutfitSwitch(this.desired);
+		if (outfitFailure) this.outfitNotice("error", "换装失败 · 保留" + this.outfitLabel());
 		if (!this.model) {
 			this.applyIdentity(this.desired);
 			this.showPoster("互动暂时不可用", "当前浏览器或网络无法加载模型。仍可查看角色资料，稍后重试。", "重试互动");
@@ -265,10 +295,10 @@ class StageSession {
 			const loading = this.q("l2d-loading"); if (loading) loading.hidden = false;
 			const action = this.q<HTMLButtonElement>("l2d-activate");
 			if (action) { action.hidden = false; action.textContent = "重试切换"; }
-			this.setText("l2d-loading-title", "切换失败 · 保留当前角色");
+			this.setText("l2d-loading-title", outfitFailure ? "换装失败 · 保留当前服装" : "切换失败 · 保留当前角色");
 			this.setText("l2d-hint", "网络或模型加载异常，可再次尝试。");
 			this.progress(0);
-			this.announce("加载未完成，当前角色保持不变。");
+			this.announce(outfitFailure ? "换装未完成，已保留当前服装。" : "加载未完成，当前角色保持不变。");
 		}
 	}
 	timer(fn: () => void, ms: number, interval = false) {
@@ -380,6 +410,7 @@ class StageSession {
 			if (!stillCurrent()) return;
 			this.progress(85);
 			Object.assign(next.internalModel, PARAM_OVERRIDES);
+			const outfitChanged = this.isOutfitSwitch(selection);
 			const pose = this.committed?.key === selection.key ? this.pose : 0;
 			const group = POSE_GROUPS[pose] ?? "Pose1";
 			if (next.internalModel.motionManager?.groups) next.internalModel.motionManager.groups.idle = group;
@@ -406,7 +437,7 @@ class StageSession {
 			this.mark("expr-row", btn => Number(btn.dataset.expr) === 0);
 			if (this.speaking) this.startLip();
 			this.syncTicker();
-			this.finishLoad();
+			this.finishLoad(outfitChanged);
 			// Do not block the first frame on optional effect animations.
 			void this.patchEffectMotions(this.model);
 			(window as any).__live2d = this.model;
@@ -419,7 +450,7 @@ class StageSession {
 			if (next) this.disposeModel(next);
 		}
 	}
-	finishLoad() {
+	finishLoad(outfitChanged = false) {
 		this.clearLoadingNotice();
 		this.stage.dataset.poster = "false";
 		this.stage.dataset.error = "false";
@@ -428,13 +459,19 @@ class StageSession {
 		// Browser paints a single active sprite. Fade the canvas itself, not a second renderer/model.
 		this.canvas.classList.remove("l2d-canvas-hidden");
 		this.canvas.classList.remove("l2d-arrive");
-		if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		if (!outfitChanged && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			// Force animation restart without allocating another GPU layer.
 			void this.canvas.offsetWidth;
 			this.canvas.classList.add("l2d-arrive");
 		}
 		this.updateControls();
-		this.announce("当前姿态 · " + ACTION_NAMES[ACTION_GROUPS.pose[this.pose]]);
+		if (outfitChanged) {
+			this.outfitNotice("complete", "已换装 · " + this.outfitLabel());
+			this.announce("换装完成 · " + this.outfitLabel());
+		} else {
+			this.outfitNotice("current", "当前 · " + this.outfitLabel());
+			this.announce("当前姿态 · " + ACTION_NAMES[ACTION_GROUPS.pose[this.pose]]);
+		}
 	}
 	/** Keep texture cache for fast revisit. The bundler uses Texture.fromURL (shared resources);
 	 * destroying shared textures may invalidate a late concurrent request. Pixi renderer GC reclaims idle GPU texture storage. */
@@ -685,6 +722,7 @@ class StageSession {
 		this.cancelLoad?.(); this.cancelLoad = null;
 		this.events.abort(); this.observer?.disconnect(); this.intersection?.disconnect(); this.arrivalObserver?.disconnect(); this.arrivalObserver = null;
 		this.clearLoadingNotice();
+		this.clearOutfitNotice();
 		cancelAnimationFrame(this.resizeFrame);
 		for (const timer of this.timers) this.clearTimer(timer);
 		this.disposeRenderer();

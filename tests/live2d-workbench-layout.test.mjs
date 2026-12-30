@@ -21,3 +21,13 @@ test('layout fixture is preview-only, does not allocate Live2D or expose control
  assert.match(source('src/scripts/live2d-page.ts'),/root\.dataset\.layoutPreview === "true"/);
  assert.match(source('src/components/Live2DConsole.astro'),/disabled=\{!layoutPreview\}/);
 });
+
+test('outfit switch leaves the current model visible and announces actual completion',()=>{
+ const sourceCode=source('src/scripts/live2d-page.ts');
+ assert.match(source('src/components/Live2DConsole.astro'),/id="l2d-outfit-notice"/);
+ assert.match(sourceCode,/isOutfitSwitch\(selection\)[\s\S]*?outfitNotice\("loading", "正在换装 · "/);
+ assert.match(sourceCode,/this\.finishLoad\(outfitChanged\)/);
+ assert.match(sourceCode,/if \(!outfitChanged && !matchMedia/);
+ assert.match(sourceCode,/outfitNotice\("complete", "已换装 · "/);
+ assert.match(sourceCode,/this\.clearOutfitNotice\(\);\s*cancelAnimationFrame/);
+});
