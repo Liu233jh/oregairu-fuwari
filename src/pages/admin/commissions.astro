@@ -1,0 +1,7 @@
+---
+import MainGridLayout from "../../layouts/MainGridLayout.astro";
+import CommissionBox from "../../components/CommissionBox.svelte";
+---
+<MainGridLayout exhibit={true} title="站长 · 委托管理" description="站长专用私密委托处理台。">
+ <div class="exhibit-content exhibit-page"><CommissionBox admin={true} client:only="svelte" /></div>
+</MainGridLayout>

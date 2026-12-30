@@ -1,9 +1,13 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import Live2DConsole from "../components/Live2DConsole.astro";
+import ClubCorrespondence from "../components/ClubCorrespondence.astro";
+import ClubCalendar from "../components/ClubCalendar.svelte";
 import { url } from "../utils/url-utils";
 import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
 import { getCollection } from "astro:content";
+import {curatedCollection} from "../scripts/quote-curation";
 import { LIVE2D_CHARACTERS, EXPRESSIONS, ACTION_NAMES, ACTION_GROUPS, type Live2DCharacterKey } from "../scripts/live2d-model-info";
 import room from "../assets/images/exhibition/club.webp";
 import yukino from "../assets/images/exhibition/portrait-yukino.webp";
@@ -11,7 +15,7 @@ import yui from "../assets/images/exhibition/portrait-yui.webp";
 import iroha from "../assets/images/exhibition/portrait-iroha.webp";
 import notebook from "../assets/images/exhibition/quotes.webp";
 
-const quotes = await getCollection("quotes");
+const quotes = curatedCollection(await getCollection("quotes"));
 const cast = [
   { key:"yukino", no:"01", name:"雪之下雪乃", jp:"雪ノ下 雪乃", en:"YUKINOSHITA YUKINO", role:"奉仕部部长", traits:"冷静 · 理性 · 温柔", desc:"喜欢读书与猫。严谨的外表下，藏着不轻易表露的善意。", href:"/character/", image:yukino },
   { key:"yui", no:"02", name:"由比滨结衣", jp:"由比ヶ浜 結衣", en:"YUIGAHAMA YUI", role:"奉仕部成员", traits:"开朗 · 体贴 · 坚强", desc:"喜欢料理和点心，总留意身边人的心情，也是部室里的暖色。", href:"/yui/", image:yui },
@@ -23,16 +27,22 @@ const activities = [
   { icon:"fa6-solid:eye", title:"目光与互动", detail:"视线跟随 · 模拟口型", desc:"将指针移到角色身旁，观察视线；也可以开启无声口型演示。" },
 ];
 ---
-<MainGridLayout title="奉仕部" description="三位角色的档案和 Live2D 互动入口">
+<MainGridLayout exhibit={true} title="奉仕部" description="三位角色的档案和 Live2D 互动入口">
  <div class="exhibit-page exhibit-content club-page">
   <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
   <header class="club-scene mt-4">
    <Image src={room} alt="AI绘制的三位角色在奉仕部部室一起喝茶" width={832} loading="eager"/>
-   <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-cast" class="club-scene-link">选择角色，开启互动 <span aria-hidden="true">↓</span></a></div>
+   <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-stage" data-no-swup class="club-scene-link">进入互动舞台 <span aria-hidden="true">↓</span></a> <a href="#club-cast" data-no-swup class="club-scene-link">查看角色档案 ↗</a> <a href="#club-correspondence" data-no-swup class="club-scene-link">部室通信 ↓</a></div>
    <div class="club-scene-caption"><span>総武高校</span><span>放課後 / AFTER SCHOOL</span></div>
   </header>
+  <ClubCorrespondence />
+  <section class="club-section" id="club-stage" aria-labelledby="club-stage-title">
+   <header class="club-section-head"><div><p class="club-label">01 / LIVE CLUBROOM</p><h2 id="club-stage-title">放学后的互动展厅</h2></div><span class="club-counter">三位角色 · 一座舞台</span></header>
+   <Live2DConsole character="yukino" selectable />
+   <p class="club-tip">三位角色在同一舞台切换；接近舞台时自动加载当前角色，不支持 WebGL 的设备也能继续浏览角色档案。模型来自现有本地素材包，仅用于个人学习研究；头像为 AI 绘制同人素材。</p>
+  </section>
   <section class="club-section" id="club-cast" aria-labelledby="cast-title">
-   <header class="club-section-head"><div><p class="club-label">01 / MEET THE CHARACTERS</p><h2 id="cast-title">今天想见谁？</h2></div><span class="club-counter">3 位可互动角色</span></header>
+   <header class="club-section-head"><div><p class="club-label">02 / MEET THE CHARACTERS</p><h2 id="cast-title">今天想见谁？</h2></div><span class="club-counter">3 位可互动角色</span></header>
    <div class="club-cast-grid">
     {cast.map(c=>{
      const model = LIVE2D_CHARACTERS[c.key as Live2DCharacterKey];
@@ -43,21 +53,22 @@ const activities = [
         <a class="person-image" href={url(c.href)} aria-label={`${c.name}角色档案及互动`}><Image src={c.image} alt={c.name+" · AI绘制同人头像"} width={400} loading="lazy"/><span>{c.en}</span></a>
         <div class="person-info"><p class="person-jp" lang="ja">{c.jp}</p><h3>{c.name}</h3><p class="person-traits">{c.traits}</p><p class="person-desc">{c.desc}</p></div>
        </div>
-       <div class="person-actions"><a class="person-primary" href={url(c.href)}><Icon name="fa6-solid:play" aria-hidden="true"/> 进入互动 <span>↗</span></a><a class="person-secondary" href={url(`/quotes/?char=${c.key}`)}><Icon name="fa6-solid:quote-left" aria-hidden="true"/> {total} 条语录 <span>↗</span></a></div>
+       <div class="person-actions"><a class="person-primary" href="#club-stage" data-no-swup data-club-select={c.key}><Icon name="fa6-solid:play" aria-hidden="true"/> 舞台互动 <span>↑</span></a><a class="person-secondary" href={url(`/quotes/?char=${c.key}`)}><Icon name="fa6-solid:quote-left" aria-hidden="true"/> {total} 条语录 <span>↗</span></a></div>
      </article>
     })}
    </div>
   </section>
+  <ClubCalendar client:load />
   <section class="club-section" aria-labelledby="experience-title">
-   <header class="club-section-head"><div><p class="club-label">02 / INSIDE THE CLUBROOM</p><h2 id="experience-title">部室互动指南</h2></div><span class="club-counter">LIVE2D / 互动模式</span></header>
+   <header class="club-section-head"><div><p class="club-label">03 / INSIDE THE CLUBROOM</p><h2 id="experience-title">部室互动指南</h2></div><span class="club-counter">LIVE2D / 互动模式</span></header>
    <div class="club-experiences">
     {activities.map(a=><article class="experience-card"><span class="experience-icon"><Icon name={a.icon}/></span><div><h3>{a.title}</h3><p class="experience-detail">{a.detail}</p><p>{a.desc}</p></div></article>)}
    </div>
-   <p class="club-tip">先选择一位角色，进入专属页面后即可操作。模型按需加载；设备不支持 WebGL 时，依然可以阅读角色资料和语录。</p>
+   <p class="club-tip">从展厅选择角色，直接操作换装、姿态及表情；点击头像仍能打开独立角色页面。</p>
   </section>
   <section class="club-more" aria-labelledby="more-title">
    <div class="club-more-art"><Image src={notebook} alt="" width={400} loading="lazy"/></div>
-   <div class="club-more-copy"><p class="club-label">03 / AFTER THE CONVERSATION</p><h2 id="more-title">从部室走进故事</h2><p>想认识八幡、阳乃、小町等其他人物？从人物关系入手，再去语录档案寻找那些记忆中的瞬间。</p><div class="club-more-links"><a href={url("/posts/character-guide/")}>完整人物图鉴 ↗</a><a href={url("/quotes/")}>浏览全部语录 ↗</a></div></div>
+   <div class="club-more-copy"><p class="club-label">04 / AFTER THE CONVERSATION</p><h2 id="more-title">从部室走进故事</h2><p>想认识八幡、阳乃、小町等其他人物？从人物关系入手，再去语录档案寻找那些记忆中的瞬间。</p><div class="club-more-links"><a href={url("/posts/character-guide/")}>完整人物图鉴 ↗</a><a href={url("/quotes/")}>浏览全部语录 ↗</a></div></div>
   </section>
   <p class="club-credit">非官方粉丝站 · 头像及展馆插画为 AI 绘制同人素材 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a></p>
  </div>
@@ -110,5 +121,19 @@ const activities = [
  @media(min-width:1024px){.club-scene{min-height:13.2rem;padding:1.35rem 1.8rem}.club-scene h1{font-size:2.3rem}.club-section{margin-top:1.15rem}.club-more{margin-top:1.1rem}}
  @media(max-width:1000px){.club-cast-grid{grid-template-columns:1fr}.person-main{grid-template-columns:minmax(0,8rem) 1fr;gap:1rem}.person-image{aspect-ratio:3/4}.person-info h3{font-size:1.25rem}.person-desc{font-size:.86rem}.person-actions{grid-template-columns:1fr 1fr}.club-experiences{grid-template-columns:1fr}.experience-card{padding:.8rem}}
  @media(max-width:640px){.club-scene{min-height:14.5rem;padding:1.1rem}.club-scene img{object-position:62% 32%}.club-scene-caption{display:none}.club-scene h1{max-width:14rem}.club-section{margin-top:1.2rem}.person-main{grid-template-columns:minmax(0,6.5rem) 1fr;gap:.75rem}.person-actions a{font-size:.78rem}.club-more{grid-template-columns:1fr}.club-more-art{min-height:6.5rem}.club-more-copy{padding:.9rem}}
+ @media(max-width:640px){
+ .club-scene{min-height:13.7rem;padding:.9rem 1rem}
+ .club-scene h1{font-size:1.55rem;max-width:15rem}
+ .club-scene p:not(.club-kicker){font-size:.76rem;line-height:1.5;max-width:17rem}
+ .club-scene-link{font-size:.72rem;gap:.35rem;padding:.42rem .5rem;min-height:42px}
+ .club-section-head{gap:.45rem;align-items:flex-end}
+ .club-section h2{font-size:1.22rem;line-height:1.3}
+ .club-counter{font-size:.6rem;white-space:nowrap}
+ .club-person{padding:.65rem;gap:.55rem}
+ .person-main{grid-template-columns:minmax(0,5.8rem) 1fr;gap:.65rem}
+ .person-actions a{min-height:44px;padding:.45rem .25rem}
+ .experience-card{padding:.65rem}
+ }
+ @media(max-width:360px){.club-counter{white-space:normal;max-width:5rem}.club-scene-link{font-size:.65rem}.club-section h2{font-size:1.12rem}}
  @media(prefers-reduced-motion:reduce){.club-page *{scroll-behavior:auto}}
 </style>

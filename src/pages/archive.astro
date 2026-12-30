@@ -1,14 +1,18 @@
 ---
 import ArchivePanel from "@components/ArchivePanel.svelte";
-import I18nKey from "@i18n/i18nKey";
-import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { getSortedPostsList } from "../utils/content-utils";
+import { getPostUrlBySlug, url } from "../utils/url-utils";
 
-const sortedPostsList = await getSortedPostsList();
+const staticPosts = (await getSortedPostsList()).map(p=>({
+	slug:p.slug,title:p.data.title,description:p.data.description,
+	category:p.data.category,tags:p.data.tags,created_at:p.data.published.toISOString(),
+	kind:"static" as const,href:getPostUrlBySlug(p.slug)
+}));
 ---
-
-<MainGridLayout title={i18n(I18nKey.archive)}>
-    <ArchivePanel sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>
+<MainGridLayout exhibit={true} title="馆藏索引" description="按发表年份、文章分类和标签检索春物馆藏与公开站长新文">
+  <div class="exhibit-page exhibit-content archive-index">
+    <a class="exhibit-link" href={url("/")}>首页 / 馆藏索引</a>
+    <ArchivePanel {staticPosts} client:load />
+  </div>
 </MainGridLayout>
-

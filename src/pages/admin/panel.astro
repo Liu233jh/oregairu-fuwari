@@ -2,4 +2,4 @@
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import AdminPanel from "../../components/AdminPanel.svelte";
 ---
-<MainGridLayout title="站长后台"><AdminPanel client:only="svelte" /></MainGridLayout>
+<MainGridLayout exhibit={true} title="站长后台"><div class="mx-auto w-full max-w-[70rem] px-3 md:px-0"><AdminPanel client:only="svelte" /></div></MainGridLayout>

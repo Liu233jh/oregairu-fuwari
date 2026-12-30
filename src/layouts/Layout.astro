@@ -4,7 +4,10 @@ import "@fontsource/roboto/latin-500.css";
 import "@fontsource/roboto/latin-700.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
-import { profileConfig, siteConfig } from "@/config";
+import SpoilerBootstrap from "@components/SpoilerBootstrap.astro";
+import PerformanceProbe from "@components/PerformanceProbe.astro";
+import MusicPlayer from "@components/MusicPlayer.svelte";
+import { siteEditorConfig, siteConfig } from "@/config";
 import {
 	AUTO_MODE,
 	BANNER_HEIGHT,
@@ -18,6 +21,16 @@ import {
 import { defaultFavicons } from "../constants/icon";
 import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
+// These are shared Fuwari styles. Previously they were loaded accidentally by
+// the overly broad ImageWrapper glob; keep their real dependencies explicit.
+import "../styles/variables.styl";
+import "../styles/main.css";
+import "../styles/markdown.css";
+import "../styles/markdown-extend.styl";
+import "../styles/expressive-code.css";
+import "../styles/photoswipe.css";
+import "../styles/scrollbar.css";
+import "../styles/transition.css";
 import "../styles/custom.css";
 
 interface Props {
@@ -34,7 +47,12 @@ let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
 // Swup can update the body for each page visit, but it's after the page transition, causing a delay for banner height change
 // so use Swup hooks instead to change the height immediately when a link is clicked
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
-const privatePage = /\/(?:admin(?:\/panel)?|me)\/?$/.test(Astro.url.pathname);
+const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
+// Public, original site-brand share image. The experience server points to its
+// own deployed asset while canonical URLs still identify the formal site.
+const socialImage = new URL(url("/social/spring-archive-v1.jpg"), previewBuild ? "https://preview.oregairu.top" : canonical.origin);
+const socialImageAlt = "春物语录 · 非官方春物档案馆";
+const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/[^/]+)*|commissions)\/?$/.test(Astro.url.pathname);
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 
 // defines global css variables
@@ -76,21 +94,28 @@ const bannerOffset =
 
 <!DOCTYPE html>
 <html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]"
-	  data-overlayscrollbars-initialize
 >
 	<head>
+        <SpoilerBootstrap />
 
-		<title>{pageTitle}</title>
+		<title>{previewBuild ? `[体验服] ${pageTitle}` : pageTitle}</title>
 
 		<meta charset="UTF-8" />
+		{previewBuild && <PerformanceProbe />}
 		<meta name="description" content={description || pageTitle}>
-		<meta name="author" content={profileConfig.name}>
+		<meta name="author" content={siteEditorConfig.name}>
 
 		<meta property="og:site_name" content={siteConfig.title}>
 		<meta property="og:url" content={canonical}>
-		{privatePage ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical.href} />}
+		{(privatePage || previewBuild) && <meta name="robots" content="noindex, nofollow" />}
+		{!privatePage && <link rel="canonical" href={canonical.href} />}
 		<meta property="og:title" content={pageTitle}>
 		<meta property="og:description" content={description || pageTitle}>
+		<meta property="og:image" content={socialImage.href}>
+		<meta property="og:image:type" content="image/jpeg">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content={socialImageAlt}>
 		{setOGTypeArticle ? (
         <meta property="og:type" content="article" />
         ) : (
@@ -98,9 +123,11 @@ const bannerOffset =
         )}
 
 		<meta name="twitter:card" content="summary_large_image">
-		<meta property="twitter:url" content={canonical}>
+		<meta name="twitter:url" content={canonical}>
 		<meta name="twitter:title" content={pageTitle}>
 		<meta name="twitter:description" content={description || pageTitle}>
+		<meta name="twitter:image" content={socialImage.href}>
+		<meta name="twitter:image:alt" content={socialImageAlt}>
 
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
@@ -112,10 +139,19 @@ const bannerOffset =
 			/>
 		))}
 
+		<style is:inline>:root { --hue:var(--configHue,247); color-scheme:light; } :root.dark { color-scheme:dark; }</style>
 		<!-- Set the theme before the page is rendered to avoid a flash -->
 		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue}}>
 			// Load the theme from local storage
-			const theme = localStorage.getItem('theme') || DEFAULT_THEME;
+			let theme = DEFAULT_THEME;
+			let hue = configHue;
+			try {
+				const stored = localStorage.getItem('theme');
+				if ([LIGHT_MODE, DARK_MODE, AUTO_MODE].includes(stored)) theme = stored;
+				const storedHue = localStorage.getItem('hue');
+				const parsedHue = storedHue !== null && storedHue.trim() ? Number(storedHue) : NaN;
+				if (Number.isFinite(parsedHue) && parsedHue >= 0 && parsedHue <= 360) hue = Math.round(parsedHue);
+			} catch { /* Storage may be unavailable in restricted browsers. */ }
 			switch (theme) {
 				case LIGHT_MODE:
 					document.documentElement.classList.remove('dark');
@@ -132,8 +168,8 @@ const bannerOffset =
 			}
 
 			// Load the hue from local storage
-			const hue = localStorage.getItem('hue') || configHue;
 			document.documentElement.style.setProperty('--hue', hue);
+			document.documentElement.style.colorScheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
 			// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
 			let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
@@ -146,16 +182,48 @@ const bannerOffset =
 		}}></style>  <!-- defines global css variables. This will be applied to <html> <body> and some other elements idk why -->
 
 
+        <!-- Critical layout guard: the main marker is parsed before the sidebar.
+             A partial HTML stream or a Swup replacement cannot reveal it on exhibit pages. -->
+        <style is:inline>
+          #swup-container[data-exhibit="true"] ~ #sidebar { display:none !important; }
+          #main-grid:has(> main[data-exhibit="true"]) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+          #main-grid > main[data-exhibit="true"] { grid-column:1/-1; min-width:0; }
+          #main-grid:has(> main[data-exhibit="true"]) > .footer { grid-column:1/-1; }
+        </style>
+
+        <!-- Full-bleed home layout is determined by the SSR route marker, not a
+             delayed DOM measurement. This critical rule also applies on Swup
+             navigation and is present before the first image or JS executes. -->
+        <style is:inline id="home-first-paint">
+          #page-width-shell:has(> #main-grid > main[data-home="true"]) { width:100%; max-width:none; }
+          #main-grid:has(> main[data-home="true"]) { width:100%; padding-inline:0; grid-template-columns:minmax(0,1fr); }
+          #main-grid > main[data-home="true"] { grid-column:1/-1; width:100%; min-width:0; overflow:visible; }
+          main[data-home="true"] > #content-wrapper { opacity:1; transform:none; animation:none; }
+          main[data-home="true"] .exhibit-page { padding-inline:0; }
+          main[data-home="true"] .hero-full {
+            position:relative; isolation:isolate; overflow:hidden; width:100%; margin-inline:0;
+            margin-top:calc(-1 * var(--main-panel-top,5.5rem));
+            height:100vh; height:100svh; background:#06303f;
+          }
+          main[data-home="true"] .hero-wallpaper-stack, main[data-home="true"] .hero-wallpaper-frame { position:absolute; inset:0; }
+          main[data-home="true"] .hero-wallpaper-frame { opacity:0; }
+          main[data-home="true"] .hero-wallpaper-frame.is-current { opacity:1; }
+          main[data-home="true"] .hero-full-img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; }
+          main[data-home="true"] .wa-band { width:100%; margin-inline:0; }
+          html.is-animating main[data-home="true"].transition-swup-fade { opacity:1; transform:none; }
+        </style>
+
 		<slot name="head"></slot>
 
-		<link rel="alternate" type="application/rss+xml" title={profileConfig.name} href={`${Astro.site}rss.xml`}/>
+		<link rel="alternate" type="application/rss+xml" title={siteConfig.title} href={`${Astro.site}rss.xml`}/>
 
 	</head>
 	<body class=" min-h-screen transition " class:list={[{"lg:is-home": isHomePage, "enable-banner": enableBanner}]}
-		  data-overlayscrollbars-initialize
 	>
 		<ConfigCarrier></ConfigCarrier>
 		<slot />
+		<!-- Global music stays outside Swup containers (main and #toc). -->
+		<MusicPlayer client:only="svelte" />
 
 		<!-- increase the page height during page transition to prevent the scrolling animation from jumping -->
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>
@@ -198,13 +266,6 @@ const bannerOffset =
 </style>
 
 <script>
-import 'overlayscrollbars/overlayscrollbars.css';
-import {
-	OverlayScrollbars,
-	// ScrollbarsHidingPlugin,
-	// SizeObserverPlugin,
-	// ClickScrollPlugin
-} from 'overlayscrollbars';
 import {getHue, getStoredTheme, setHue, setTheme} from "../utils/setting-utils";
 import {pathsEqual, url} from "../utils/url-utils";
 import {
@@ -272,7 +333,7 @@ function setClickOutsideToClose(panel: string, ignores: string[]) {
 				return;
 			}
 		}
-		panelDom!.classList.add("float-panel-closed");
+		panelDom?.classList.add("float-panel-closed");
 	});
 }
 setClickOutsideToClose("display-setting", ["display-setting", "display-settings-switch"])
@@ -289,72 +350,15 @@ function loadHue() {
 	setHue(getHue())
 }
 
+// Browser-native scrolling avoids a ResizeObserver/layout wrapper on every page.
 function initCustomScrollbar() {
-	const bodyElement = document.querySelector('body');
-	if (!bodyElement) return;
-	OverlayScrollbars(
-		// docs say that a initialization to the body element would affect native functionality like window.scrollTo
-		// but just leave it here for now
-		{
-			target: bodyElement,
-			cancel: {
-				nativeScrollbarsOverlaid: true,    // don't initialize the overlay scrollbar if there is a native one
-			}
-		}, {
-		scrollbars: {
-			theme: 'scrollbar-base scrollbar-auto py-1',
-			autoHide: 'move',
-			autoHideDelay: 500,
-			autoHideSuspend: false,
-		},
-	});
-
-	if(document.querySelector('.katex')){const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/katex@0.16.27/dist/katex.min.css';document.head.appendChild(l);}
-const katexElements = document.querySelectorAll('.katex-display') as NodeListOf<HTMLElement>;
-
-	const katexObserverOptions = {
-		root: null,
-		rootMargin: '100px',
-		threshold: 0.1
-	};
-
-	const processKatexElement = (element: HTMLElement) => {
-		if (!element.parentNode) return;
-		if (element.hasAttribute('data-scrollbar-initialized')) return;
-
-		const container = document.createElement('div');
-		container.className = 'katex-display-container';
-		container.setAttribute('aria-label', 'scrollable container for formulas');
-
-		element.parentNode.insertBefore(container, element);
-		container.appendChild(element);
-
-		OverlayScrollbars(container, {
-			scrollbars: {
-				theme: 'scrollbar-base scrollbar-auto',
-				autoHide: 'leave',
-				autoHideDelay: 500,
-				autoHideSuspend: false
-			}
-		});
-
-		element.setAttribute('data-scrollbar-initialized', 'true');
-	};
-
-	const katexObserver = new IntersectionObserver((entries, observer) => {
-		entries.forEach(entry => {
-			if (entry.isIntersecting) {
-			processKatexElement(entry.target as HTMLElement);
-			observer.unobserve(entry.target);
-			}
-		});
-	}, katexObserverOptions);
-
-	katexElements.forEach(element => {
-		katexObserver.observe(element);
-	});
+ if(!document.querySelector('.katex') || document.getElementById('katex-styles'))return;
+ // Prerendered from installed KaTeX CSS/fonts, loaded only on pages with math.
+ const link=document.createElement('link');
+ link.id='katex-styles';link.rel='stylesheet';link.href=url('/vendor/katex/0.16.27/katex.min.css');
+ link.addEventListener('error',()=>link.remove(),{once:true});
+ document.head.appendChild(link);
 }
-
 function showBanner() {
 	if (!siteConfig.banner.enable) return;
 
@@ -449,7 +453,7 @@ const setup = () => {
             if (toc) {
                 toc.classList.remove('toc-not-ready')
             }
-        }, 200)
+        }, 120)
 	});
 }
 if (window?.swup?.hooks) {
@@ -497,7 +501,8 @@ function scrollFunction() {
 		}
 	}
 }
-window.onscroll = scrollFunction
+let scrollQueued=false;
+window.addEventListener("scroll",()=>{if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;scrollFunction()})},{passive:true});
 
 window.onresize = () => {
 	// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
@@ -509,18 +514,23 @@ window.onresize = () => {
 </script>
 
 <script>
-import PhotoSwipeLightbox from "photoswipe/lightbox"
+import type PhotoSwipeLightbox from "photoswipe/lightbox"
 // 全局页面初始化调度器：让 Live2D / 语录页在 Swup 软导航后也能初始化
 // （必须放在 <script> 里 —— 放在 frontmatter 会变成服务端 import，那里没有 document）
 import "../scripts/page-init"
 
-let lightbox: PhotoSwipeLightbox
-let pswp = import("photoswipe")
+let lightbox: PhotoSwipeLightbox | undefined
+let photoGeneration=0;
 
-async function createPhotoSwipe() { await import("photoswipe/style.css");
-	lightbox = new PhotoSwipeLightbox({
+async function createPhotoSwipe() {
+	const generation=++photoGeneration;
+	if(!document.querySelector(".custom-md img, #post-cover img"))return;
+	const [{default: Lightbox}]=await Promise.all([import("photoswipe/lightbox"),import("photoswipe/style.css")]);
+	if(generation!==photoGeneration||!document.querySelector(".custom-md img, #post-cover img"))return;
+	lightbox?.destroy();
+	lightbox = new Lightbox({
 		gallery: ".custom-md img, #post-cover img",
-		pswpModule: () => pswp,
+		pswpModule: () => import("photoswipe"),
 		closeSVG: '<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#ffffff"><path d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></svg>',
 		zoomSVG: '<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#ffffff"><path d="M340-540h-40q-17 0-28.5-11.5T260-580q0-17 11.5-28.5T300-620h40v-40q0-17 11.5-28.5T380-700q17 0 28.5 11.5T420-660v40h40q17 0 28.5 11.5T500-580q0 17-11.5 28.5T460-540h-40v40q0 17-11.5 28.5T380-460q-17 0-28.5-11.5T340-500v-40Zm40 220q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l224 224q11 11 11 28t-11 28q-11 11-28 11t-28-11L532-372q-30 24-69 38t-83 14Zm0-80q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>',
 		padding: { top: 20, bottom: 20, left: 20, right: 20 },
@@ -559,7 +569,8 @@ const setup = () => {
 	window.swup.hooks.on(
 		"content:replace",
 		() => {
-			lightbox?.destroy?.()
+			++photoGeneration;
+			lightbox?.destroy?.(); lightbox=undefined;
 		},
 		{ before: true },
 	)

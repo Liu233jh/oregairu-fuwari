@@ -1,0 +1,81 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import VisualGallery from "../components/VisualGallery.svelte";
+import {getImage} from "astro:assets";
+import {url} from "../utils/url-utils";
+import hero from "../assets/images/hero-full.webp";
+import wide from "../assets/images/wide-art.webp";
+import works from "../assets/images/exhibition/works.webp";
+import quotes from "../assets/images/exhibition/quotes.webp";
+import club from "../assets/images/exhibition/club.webp";
+import journal from "../assets/images/exhibition/journal.webp";
+import art1 from "../assets/images/timeline/season-1.webp";
+import art2 from "../assets/images/timeline/season-2.webp";
+import art3 from "../assets/images/timeline/season-3.webp";
+import data from "../data/hero-wallpapers.json";
+import {seasons} from "../data/works-timeline";
+const sakura = await getImage({src:hero,width:1280,format:"webp",quality:56});
+const sakuraLarge = await getImage({src:hero,width:1920,format:"webp",quality:56});
+const wallpaper = data.map((item,i)=>({
+ id:item.id,title:item.title,caption:"站长提供的静态壁纸 · 创意工坊来源",
+ thumb:url(item.thumb),medium:i?url(item.desktop):sakura.src,full:i?url(item.large):sakuraLarge.src,
+ thumbWidth:288,mediumWidth:1280,width:1920,height:1080,source:`https://steamcommunity.com/sharedfiles/filedetails/?id=${item.workshop}`
+}));
+const posters = [art1,art2,art3].map((art,i)=>({id:seasons[i].id,title:seasons[i].subtitle,caption:seasons[i].year+" · 动画主视觉",thumb:art.src,medium:art.src,full:art.src,thumbWidth:art.width,mediumWidth:art.width,width:art.width,height:art.height,source:seasons[i].source}));
+const images = [
+ {id:"all-cast",title:"全员群像",image:wide,caption:"伊緒直道 · 原作漫画版画师，本站既有群像素材"},
+ {id:"work",title:"作品档案",image:works,caption:"本站 AI 绘制同人展区配图"},
+ {id:"words",title:"语录档案",image:quotes,caption:"本站 AI 绘制同人展区配图"},
+ {id:"clubroom",title:"奉仕部 · 放学后",image:club,caption:"本站 AI 绘制同人展区配图"},
+ {id:"journal",title:"春学专栏",image:journal,caption:"本站 AI 绘制同人展区配图"}
+];
+const illustrations = await Promise.all(images.map(async item=>{
+ const [thumb,medium]=await Promise.all([getImage({src:item.image,width:Math.min(400,item.image.width),format:"webp",quality:68}),getImage({src:item.image,width:Math.min(1200,item.image.width),format:"webp",quality:80})]);
+ return {id:item.id,title:item.title,caption:item.caption,thumb:thumb.src,medium:medium.src,full:medium.src,thumbWidth:Number(thumb.attributes.width),mediumWidth:Number(medium.attributes.width),width:Number(medium.attributes.width),height:Number(medium.attributes.height),source:""};
+}));
+const groups=[
+ {id:"wallpapers",no:"01",label:"SCREEN / WALLPAPER",title:"青春的六个瞬间",description:"从首页走进每幅画面。保留横屏原构图，点按放大查看。",layout:"wide",items:wallpaper},
+ {id:"posters",no:"02",label:"KEY VISUALS",title:"三季的记忆",description:"三张动画主视觉，与作品编年相互参照。",layout:"poster",items:posters},
+ {id:"illustrations",no:"03",label:"ARCHIVE / ILLUSTRATION",title:"档案馆的相册",description:"既有全员群像与本站展区插画，作品素材和 AI 绘制同人素材明确区分。",layout:"wide",items:illustrations}
+];
+---
+<MainGridLayout exhibit={true} title="视觉档案" description="春物主题站的六套壁纸、三季主视觉与馆藏插画">
+ <div class="visual-archive exhibit-page exhibit-content">
+  <a class="exhibit-link" href={url("/")}>首页 / 视觉档案</a>
+  <header class="visual-opening">
+   <div class="visual-intro">
+    <p class="visual-kicker">VISUAL ARCHIVE / 01—03</p>
+    <h1>记忆有颜色<span>。</span></h1>
+    <p>那些熟悉的面孔、春日天空，以及放学后的部室。把散落在各处的画面收进这一本相册。</p>
+    <div class="visual-jumps"><a href="#wallpapers" data-no-swup>壁纸 <span>06</span></a><a href="#posters" data-no-swup>主视觉 <span>03</span></a><a href="#illustrations" data-no-swup>馆藏插画 <span>05</span></a></div>
+   </div>
+   <div class="visual-contact" aria-hidden="true">
+    <div class="visual-film-title"><span>OREGAIRU / CONTACT SHEET</span><span>01—06</span></div>
+    <div class="visual-film">{wallpaper.map(item=><img src={item.thumb} width="288" height="162" alt="" loading="lazy" decoding="async"/>)}</div>
+    <div class="visual-film-title"><span>THE MOMENTS WE KEEP</span><span>✳</span></div>
+   </div>
+  </header>
+  <VisualGallery groups={groups} client:load />
+  <footer class="visual-source"><div><strong>关于来源</strong><p>本页是非官方粉丝站视觉索引，并非官方授权原画全集。壁纸来自站长提供的静态素材，现有来源链接并不代表已获公开传播许可；动画主视觉版权归权利人所有。AI 插画明确标注，不冒称原作。本站不提供原始素材包下载。</p></div><a href={url("/about/")}>查看馆藏与来源说明 ↗</a><a href={url("/works/")}>回到作品档案 ↗</a></footer>
+ </div>
+</MainGridLayout>
+<style>
+ .visual-archive{--gallery-line:color-mix(in oklab,var(--primary) 20%,transparent);--gallery-ink:var(--accent-ink);padding-bottom:2rem}
+ .visual-opening{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1rem,3vw,2rem);align-items:center;padding:clamp(1.3rem,3vw,2.5rem);border:1px solid var(--gallery-line);border-radius:1.1rem;background:linear-gradient(125deg,color-mix(in oklab,var(--primary) 9%,var(--card-bg)),var(--card-bg));margin:1rem 0 1.7rem}
+ .visual-kicker{font-size:.7rem;letter-spacing:.13em;font-weight:800;color:var(--gallery-ink)}
+ .visual-intro h1{font-weight:850;font-size:clamp(2.55rem,5vw,4.4rem);line-height:1.06;letter-spacing:-.06em;margin:.5rem 0 .7rem}
+ .visual-intro h1 span{color:var(--primary)}
+ .visual-intro>p:not(.visual-kicker){line-height:1.8;max-width:34rem;color:var(--text-75);font-size:.94rem}
+ .visual-jumps{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:1.1rem}
+ .visual-jumps a{border:1px solid var(--gallery-line);border-radius:.5rem;padding:.5rem .75rem;background:var(--card-bg);font-size:.78rem;font-weight:750;color:var(--gallery-ink)}
+ .visual-jumps a span{opacity:.7;margin-left:.35rem;font-variant-numeric:tabular-nums}
+ .visual-contact{background:#1b2631;padding:.72rem;border:1px solid #748ba555;border-radius:.75rem;color:#d9e6f0}
+ .visual-film{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin:.45rem 0}
+ .visual-film img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:.2rem}
+ .visual-film-title{display:flex;justify-content:space-between;align-items:center;gap:.5rem;letter-spacing:.1em;font-size:.58rem;font-weight:650;color:#c7dcef}
+ .visual-source{display:flex;align-items:start;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--gallery-line);padding:1.1rem 0 0;color:var(--text-75);font-size:.76rem}
+ .visual-source div{flex:1;min-width:min(100%,20rem)}
+ .visual-source strong{display:block;font-size:.9rem;color:var(--text-90);margin-bottom:.25rem}.visual-source p{line-height:1.7}
+ .visual-source a{color:var(--gallery-ink);font-weight:700}
+ @media(max-width:700px){.visual-opening{grid-template-columns:1fr;gap:.9rem;padding:1.2rem;margin:.75rem 0 1.2rem}.visual-intro h1{font-size:2.65rem}.visual-source{gap:.5rem}.visual-source div{flex-basis:100%}.visual-contact{padding:.55rem}}
+</style>

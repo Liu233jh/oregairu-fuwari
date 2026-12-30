@@ -1,92 +1,62 @@
-# 春物站维护交接文档（给 dot）
+# 春物站维护交接
 
-> 交接日期：2026-12-29
-> 站长：刘嘉辉（GitHub Liu233jh）
-> 本文档与 docs/SITE-SUMMARY.md 配套：总结讲现状，本文讲维护细节、坑和待办。
-> 密钥一律不在仓库/本文中，只在 Cloudflare 环境变量与各服务后台。
+基线：体验分支 `dot/preview`，本轮工程审核以提交 29738afa 为起点。新改动尚需体验服及站长验收，不意味着已经发布正式站。原 2026-12-29 交接记录可在 Git 历史查询；以下以现有代码与已留存的实测记录为准。
 
-## 1. 资产清单
+## 1. 环境与资产
 
-| 资产 | 位置 | 备注 |
-|---|---|---|
-| 代码仓库 | github.com/Liu233jh/oregairu-fuwari，main 分支 | 推 main 自动部署 |
-| 生产站 | https://oregairu.top/ | www 与 oregairu-fuwari.pages.dev 亦可访问 |
-| 托管 | Cloudflare Pages 项目 oregairu-fuwari | GitHub 登录 Cloudflare |
-| 数据库 | Cloudflare D1 oregairu-db（APAC） | Production/Preview 均绑定变量名 DB；注意两者目前是同一个库，预览测试会污染生产数据，待拆分 |
-| 域名 | oregairu.top，阿里云注册+实名（站长本人） | DNS 托管已转 Cloudflare，NS jacob/simone.ns.cloudflare.com；续费约 ¥39/年，别过期 |
-| 发信 | Resend，域名 oregairu.top 已 Verified | 发信地址「春物站 <noreply@oregairu.top>」；免费额度足够 |
-| 人机验证 | Cloudflare Turnstile 小部件 oregairu（Managed） | 覆盖 oregairu.top/www/pages.dev；Site Key 在前端代码中（公开），Secret 在 Pages 环境变量 TURNSTILE_SECRET |
-| 备选通道 | Mailjet 免费账号（业务验证审核中）、oregairu.mooo.com、oregairu.eu.org（等审核） | 当前不用，勿删 Resend 记录 |
+- 代码库：Liu233jh/oregairu-fuwari；Cloudflare Pages 项目 oregairu-fuwari。Production 使用 main，固定体验域使用 dot/preview。GitHub Pages 只是固定的历史静态快照。
+- 数据库：Production `DB` → `oregairu-db`；Preview `DB` → `oregairu-db-preview`，2026-12-30 已记录独立绑定实证。新部署仍需要在控制台逐项确认，不能依赖分支名称推断数据库。
+- 域名：oregairu.top（正式）、preview.oregairu.top（体验）；DNS 托管 Cloudflare，原注册商阿里云。备用 www 和 Pages 域名需复核实际跳转、页面规范地址和 TLS。
+- 邮件通过 Resend，发信地址为已验证域名的 noreply@oregairu.top。Turnstile 服务端核验 action、登记域名及当前请求来源；体验服邮件标题明确标注体验。历史 Mailjet/其他域名非当前依赖，不随意删除。
+- 体验环境必须用独立签名密钥和独立数据库；独立发信密钥仅限发信及站点域。体验服是测试环境，但发信仍可能投递真实邮件。不得复制生产用户、会话、评论、收藏及私密委托。
+- 域名 DNS：保留实际 Resend 后台所列 DKIM、SPF/返回路径及 DMARC 记录；历史文档记有 `resend._domainkey`、`rsend`、`send`、`_dmarc`。实际值由后台核对，不猜测或覆盖现配置。不要单独删除预览 DNS 记录而不核对关联 Pages 域名。
 
-## 2. 环境变量（Cloudflare Pages，Production+Preview 各一份，改后必须重新部署）
+## 2. 环境参数表（变量名，不含任何值或密钥）
 
-- RESEND_API_KEY（加密）：Resend 发信 key，只保留 send-only 的一把
-- MAIL_FROM：春物站 <noreply@oregairu.top>
-- CODE_PEPPER（加密）：验证码哈希盐，改了会让已发验证码失效（无大碍）
-- TURNSTILE_SECRET（加密）：缺失时发码接口直接 503 拒绝（fail-closed，勿改回跳过）
-- ADMIN_EMAIL（可选，未设）：管理员邮箱列表逗号分隔；未设时 _lib.js 有硬编码默认值，待办见第 7 节
+| 参数 | 用途 |
+|---|---|
+| DB | Cloudflare D1 binding，各环境独立 |
+| CODE_PEPPER | 验证码哈希及相关签名；更换会影响在途验证码 |
+| RESEND_API_KEY | Resend send-only 发信密钥 |
+| MAIL_FROM | 已验证域名的发信地址 |
+| TURNSTILE_SECRET | Turnstile 服务端私钥；缺失时新注册 fail-closed |
+| TURNSTILE_HOSTS | 可选，允许的 hostname 逗号列表，仅配置受控站点 |
+| PUBLIC_TURNSTILE_SITE_KEY | 前端公开站点键；构建期可按环境配置，不是私钥 |
+| ADMIN_MFA_KEY | 管理员二次验证秘密加密专用密钥；实际生成及配置按安全实施说明，各环境不同，勿误设占位符或直接轮换已启用密钥 |
+| ADMIN_EMAIL | 可选，服务端管理员邮箱名单；配置时名单权威，未设时使用已有 DB 角色，不含硬编码默认邮箱 |
+| CF_PAGES、CF_PAGES_BRANCH | Cloudflare 注入的构建目标；用于体验服标识与渲染差异 |
+| ASTRO_TELEMETRY_DISABLED | CI 禁用构建遥测 |
 
-## 3. 架构与代码地图
+修改配置后检查正确的 Preview/Production 标签页再重建。不要在提交、聊天、测试日志、页面响应或文档中放入任何真实秘钥、验证码、会话 Cookie、完整用户邮箱列表。体验发信及验证仍必须可控。
 
-- Astro 5 + Fuwari 主题 + Svelte 组件，pnpm；构建含 Pagefind，输出 dist/client
-- 后端 functions/api/*（Pages Functions），共享逻辑 functions/api/_lib.js
-  （json 响应带 Cache-Control: no-store、sha256、cookie、currentUser、sameOrigin CSRF 检查）
-- 前端关键组件：src/components/AuthButton.svelte（导航登录+Turnstile）、
-  Comments.svelte（评论/点赞/收藏+评论区登录+Turnstile）、ProfileCenter.svelte（个人中心）
-- 登录态广播事件 oregairu:auth / oregairu:react / oregairu:open-login，改登录流程勿破坏
-- 管理员：users.role='admin' 持久化；站长 QQ 邮箱账号 id=1 为管理员；
-  163 测试账号 id=3 为普通用户（season-1 有其测试评论+点赞，可保留或删）
-- 风格约定：蓝色主色 --primary（hue 247）、card-base、圆角 --r-sm/--r-lg/--r-xl、
-  粉色 --c-pink 仅点赞、图标用 ❄ ♥ ★ ✎ 符号不用 emoji；新功能保持统一风格、精致不对付
+## 3. 架构与代码
 
-## 4. 数据库 schema（线上实际，migrations/0001_init.sql 已与之对齐）
+- `astro.config.mjs`：Cloudflare 根路径构建，Fuwari 展区布局、Swup、Tailwind/Svelte。产物 `dist/client` 与 Pages Functions 一起部署。
+- `src/pages/`：四展区、角色页、作品编年、馆藏搜索、个人中心、后台、留言簿/委托箱及体验 QA 页面；静态文章存 `src/content/posts/`，在线文章存在 D1，通过 API 取得。保留现有 URL 及互动 target 命名空间。
+- `src/data/`：语录出处/展柜、作品时间线、壁纸、曲库、书封等稳定清单；`src/scripts/` 管理跨导航生命周期、公共读取合并及 UI。
+- `functions/api/_lib.js`：JSON、会话、身份、同源保护；`_rate.js`：原子限流；`auth/`：登录、注册、密码与验证；`react.js`、`comments.js`、`quote-favorites.js`、`me/`：互动和个人活动。
+- `guestbook/`、`commissions/` 等接口是公共留言与私密委托的独立业务域；站长往来内容不得进入公开页面、搜索索引、统计导出或错误日志。
+- `public/`：媒体及复制资产；所有音乐、图片、模型来源与权利待审见各专项文档。大壁纸分片由 `scripts/assemble-wallpaper-media.mjs` 组装。
 
-- users(id, email UNIQUE, password_hash 默认'', name, email_verified, role 默认'user', created_at)
-  注意昵称列是 name 不是 nickname，API 里 AS nickname
-- sessions(id=会话token的sha256, user_id, expires_at TEXT datetime)
-- login_codes(email PK, code_hash, expires_at INTEGER unix秒, created_at, attempts, last_sent)
-  INSERT 用位置参数 VALUES(?,?,?,?,0,?)，改列序必须同步改 request-code.js
-- comments(id, user_id, target_type='post', target_id=slug, body, status visible/deleted, created_at)
-- likes(post_slug, user_id)；favorites(user_id, target_type, target_id)
-- articles(id, slug UNIQUE, title, description, content, tags, status, created_at)
-- 改表结构前：先备份 D1，再核对线上实际 schema，不要凭迁移文件猜
+## 4. 数据库维护
 
-## 5. 安全现状（2026-12-29 加固后）
+以 `migrations/0001_init.sql` 至 `0010_article_writing.sql` 为可复现的新库起点，以目标数据库真实 schema 为迁移依据。迁移依次增加：基础账号/互动/文章，限流与会话索引，公共留言墙，私密委托与消息、头像资料、互动查询索引，以及候选版本的账号注销验证和管理员安全表。0009 新增自愿账户进度与隐私清理；0010 新增站长恢复草稿和版本历史。体验库和正式库的迁移必须分别核实。
 
-- 验证码：哈希存储、10 分钟过期、同邮箱 60 秒发码限流、错误满 5 次作废、
-  成功原子化一次性消费（DELETE ... AND code_hash=? 校验 changes=1）
-- Turnstile：发码前 Siteverify，校验 hostname 白名单与 action='login'，
-  导航与评论区两个登录入口都接入，发码后 reset 组件
-- 会话：HttpOnly+Secure+SameSite=Lax Cookie，30 天
-- CSRF：写接口 sameOrigin 检查（Origin 缺失时放行，待收紧评估）
-- 评论：禁链接、1-500 字、内容转义、软删除、管理员可删任意
-- API 响应 Cache-Control: no-store（_headers 不作用于 Functions，勿只改 _headers）
+特别注意：
+- `login_codes` 真实历史列顺序不同于旧业务假设；所有写入显式列名，不使用位置 INSERT。
+- `users.name` 为昵称，API 常以 nickname 返回。
+- `favorites` 对 (user_id,target_type,target_id) 唯一。文章和语录收藏必须按 target_type 隔离；语录排序依赖 created_at。体验旧库曾缺这一列，只在确认收藏为空后修正；此类结构漂移不会由 `CREATE TABLE IF NOT EXISTS` 自动修复。
+- 旧库可能没有迁移记录：发布前比较每表字段与索引、约束；空库可跑全量 SQL，现有库需逐条核对并保留记录。禁止清空用户表或直接重建数据库。
+- 新迁移须先本地合成/体验库验证，然后对目标正式库备份、获得明确授权后应用。任何迁移记录与实际 schema 不符均阻断发布。
 
-## 6. DNS 记录（Cloudflare zone oregairu.top，勿删）
+## 5. 当前安全原则与限制
 
-- TXT resend._domainkey = DKIM 公钥（Resend 后台可查原值）
-- CNAME rsend → rsend.forge.rmta.net；CNAME send → send.forge.rmta.net（SPF 经此）
-- TXT _dmarc = v=DMARC1; p=none;（观察期，后续可收紧 quarantine/reject）
-- CNAME www → oregairu-fuwari.pages.dev（DNS only）；根域名为 Pages 自动建的代理 CNAME
-- 删任何 Resend 记录都会导致验证码邮件失效
+- OTP 六位，10 分钟有效，最多 20 次输入；实际发送和请求分层限流，验证码哈希，消费原子化。密码配置、验证码与同源写接口均由服务端验证，不相信前端按钮可见性。具体最新限流与隐私策略看代码及测试，不把旧邮件流程当成现状。
+- 会话 Cookie HttpOnly、Secure、SameSite；API 私有响应 no-store。管理权限无默认硬编码邮箱。管理员权限仅服务端决定；隐藏管理员导航不等于鉴权。
+- 登录、重置、注册不应泄露账号身份、密码及私密内容；对错误/邮件超时的降级必须明确，不伪造发送成功。
+- 公开语录 183 条（历史 450 条）；4 条核至官方原典、53 条民间译本核验、126 条待核精选。退展 267 条。核验不等于版权许可，媒体分发授权仍需独立确认。
+- 已记录既往体验真实注册/管理员操作；普通账号密码重置、跨设备、移动弱网、WebGL 实机及不同邮箱投递仍需要完整复验。参见 [体验验收](PREVIEW-ACCEPTANCE.md)，不要把历史实测或本地模拟标记成本轮正式站通过。
 
-## 7. 待办（按优先级，来自 2026-12-29 外部审查）
+## 6. 维护与回滚
 
-1. 管理员邮箱硬编码：设 ADMIN_EMAIL 环境变量后删除 _lib.js 默认值；
-   支持后台撤销角色；CSRF 检查统一所有写接口
-2. 依赖升级：扫描曾报 289 项公告（多为构建/开发期），升级并清理无用依赖，升级后全站回归
-3. 主域名统一：RSS、robots、sitemap 仍指向 pages.dev，README 仍写旧 GitHub Pages，
-   统一为 oregairu.top 并做规范跳转
-4. 内容核对：450 条语录去重 444 条、427 条卷号为 0，未逐条核原著出处；
-   Live2D 模型原版权声明称不应公开分发，仓库直接提供模型文件，需确认授权或下架
-5. D1 预览/生产拆分；补可自动重跑的测试（发码/验证/评论/权限）
-6. 性能：外部网络实测 1.8-3.6s（本地约 0.5s），可继续压缩与缓存优化
-
-## 8. 运维要点
-
-- 部署：推 main → Cloudflare Pages 自动构建；改环境变量后手动 Retry deployment
-- 回归检查清单：三入口 200；/api/me 未登录 user:null；游客 my-activity 401、
-  admin/overview 403；无 Turnstile token 发码返回人机验证失败；评论/点赞计数同步
-- 邮件收不到先查 Resend 后台日志（Delivered/Bounced），再查 DNS 四条记录
-- 登录进不去先分清：Turnstile 组件是否加载、验证码是否过期/尝试过多、MAIL_FROM 是否被改
-- 不要 ICP 备案路线；不要把密钥写进仓库、聊天或文档
+从 [发布手册](RELEASE-RUNBOOK.md) 开始。CI 同时构建两个 Cloudflare 目标，运行离线链接、资源、模拟 API、数据库、主题等检查。先体验服，记录部署 SHA、截图、实际验收与待验收项，站长决策后才合并 main。发布失败用 Cloudflare 上一个已知良好的部署回滚（与代码版本对应），不回滚或删除兼容的新表，数据库数据恢复另行评审。任何实库写入均不属于普通构建操作。

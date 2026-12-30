@@ -1,5 +1,11 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
+import quoteProvenance from "../data/quote-provenance.json";
+import { quoteId, type Provenance } from "../scripts/quote-provenance";
+import {curatedCollection,quoteAliases,retiredQuoteIds} from "../scripts/quote-curation";
+
+const provenanceById: Record<string, Provenance> = quoteProvenance as Record<string, Provenance>;
+const pendingProvenance: Provenance = { status: "pending", reason: "新录入尚无原典核对记录，既有角色、卷次和译文均待确认。" };
 
 /**
  * 语录数据端点：/quotes-data.json
@@ -24,15 +30,18 @@ const CHAR_NAMES: Record<string, string> = {
 	hayama: "叶山隼人",
 	miura: "三浦优美子",
 	komachi: "比企谷小町",
+	sagami: "相模南",
+	meguri: "城廻巡",
+	"yukino-mother": "雪之下母亲",
 	unknown: "未识别",
 };
 
 export const GET: APIRoute = async () => {
 	const quotes = await getCollection("quotes");
 
-	const items = quotes
-		.sort((a, b) => a.data.order - b.data.order)
+	const items = curatedCollection(quotes)
 		.map((q, i) => ({
+			id: quoteId(q.id), // Stable collection ID; do not use sort position for favorites.
 			i: i + 1,
 			text: q.data.text,
 			char: q.data.character || "unknown",
@@ -41,6 +50,7 @@ export const GET: APIRoute = async () => {
 			featured: q.data.featured === true,
 			note: q.data.note || "",
 			volume: q.data.volume || 0,
+			provenance: provenanceById[quoteId(q.id)] ?? pendingProvenance,
 		}));
 
 	// 统计
@@ -50,14 +60,21 @@ export const GET: APIRoute = async () => {
 	const themeCount: Record<string, number> = {};
 	for (const it of items) for (const t of it.themes) themeCount[t] = (themeCount[t] || 0) + 1;
 
+	const provenanceCount: Record<Provenance["status"], number> = { verified: 0, edition: 0, pending: 0, paraphrase: 0, duplicate: 0 };
+	for (const it of items) provenanceCount[it.provenance.status]++;
+
 	return new Response(
 		JSON.stringify({
 			items,
+			aliases:quoteAliases,
+			retiredCount:retiredQuoteIds.length,
 			charNames: CHAR_NAMES,
 			charCount,
 			themeCount,
 			total: items.length,
-			featured: items.filter((it) => it.featured).length,
+			featured: items.filter((it) => it.featured).length, // legacy curation, not proof
+			provenanceCount,
+			verifiedFeatured: items.filter((it) => it.featured && it.provenance.status === "verified").length,
 		}),
 		{
 			headers: {

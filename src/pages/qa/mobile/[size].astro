@@ -1,0 +1,15 @@
+---
+export function getStaticPaths() {
+ if (process.env.CF_PAGES !== "1" || !process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === "main") return [];
+ return [{params:{size:"360"},props:{width:360,height:800}},{params:{size:"390"},props:{width:390,height:844}},{params:{size:"430"},props:{width:430,height:932}}];
+}
+const {width,height}=Astro.props;
+---
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta name="robots" content="noindex,nofollow"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{`体验服 · 移动端布局验收 ${width}px`}</title><style is:inline>
+ .mobile-qa-shell{margin:0;background:#e4ebf3;color:#243752;font:14px system-ui,sans-serif} .mobile-qa-shell{display:flex;min-height:100vh;align-items:center;flex-direction:column;gap:12px;padding:12px;min-width:max-content}.mobile-qa-shell header{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;text-align:center}.mobile-qa-shell header span{color:#506477;font-size:12px}.mobile-qa-shell nav{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}.mobile-qa-shell a{color:#205c8f;background:white;text-decoration:none;border:1px solid #bed1e2;border-radius:6px;padding:6px 9px}.mobile-qa-shell a[aria-current=page]{background:#205c8f;color:white}.mobile-qa-shell iframe{display:block;border:2px solid #607b95;border-radius:12px;background:white;box-shadow:0 10px 24px #24375225}
+</style></head>
+<body>
+ <main class="mobile-qa-shell"><header><strong>体验服 / 移动布局验收</strong><span>{width} × {height} CSS px · 非实体 iOS 模拟器</span><nav>{[360,390,430].map(n=><a href={'/qa/mobile/'+n+'/'} aria-current={n===width?"page":undefined}>{n}px</a>)}</nav><nav><a href="/club/?character=iroha" data-no-swup target="viewport">奉仕部</a><a href="/qa/live2d/controls/" data-no-swup target="viewport">控制台布局</a><a href="/works/" data-no-swup target="viewport">作品档案</a><a href="/articles/" data-no-swup target="viewport">春学专栏</a><a href="/guestbook/" data-no-swup target="viewport">留言簿</a><a href="/commissions/" data-no-swup target="viewport">委托箱</a><a href="/gallery/" data-no-swup target="viewport">视觉档案</a><a href="/about/" data-no-swup target="viewport">关于</a><a href="/archive/" data-no-swup target="viewport">归档</a><a href="/" data-no-swup target="viewport">首页</a></nav></header>
+ <iframe name="viewport" title="手机尺寸（真实 CSS 视口）" src="/club/?character=iroha" width={width} height={height} loading="eager"></iframe></main>
+</body></html>

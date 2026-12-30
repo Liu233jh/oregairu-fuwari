@@ -2,193 +2,190 @@
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
+import {Image} from "astro:assets";
+import quoteArt from "../assets/images/exhibition/quotes.webp";
+import {curatedCollection,retiredQuoteIds} from "../scripts/quote-curation";
+import {primaryQuoteRoles,quoteAvatarPath,sortQuoteReadingOrder} from "../scripts/quote-reading";
+import {url} from "../utils/url-utils";
+import quoteProvenance from "../data/quote-provenance.json";
+import {quoteSpoilerRequirement} from "../scripts/spoiler-policy";
+import "../styles/quote-share.css";
+import {quoteId,type Provenance,provenanceStatus} from "../scripts/quote-provenance";
 
-const quotes = await getCollection("quotes");
-
-/** 角色 id -> 中文名 */
-const CHAR_NAMES: Record<string, string> = {
-	yukino: "雪之下雪乃",
-	yui: "由比滨结衣",
-	hachiman: "比企谷八幡",
-	iroha: "一色彩羽",
-	totsuka: "户冢彩加",
-	kawasaki: "川崎沙希",
-	ebina: "海老名姬菜",
-	zaimokuza: "材木座义辉",
-	hiratsuka: "平冢静",
-	haruno: "雪之下阳乃",
-	hayama: "叶山隼人",
-	miura: "三浦优美子",
-	komachi: "比企谷小町",
-	unknown: "未识别",
+const quotes=curatedCollection(await getCollection("quotes"));
+const CHAR_NAMES:Record<string,string>={
+	yukino:"雪之下雪乃",yui:"由比滨结衣",hachiman:"比企谷八幡",iroha:"一色彩羽",
+	totsuka:"户冢彩加",kawasaki:"川崎沙希",ebina:"海老名姬菜",zaimokuza:"材木座义辉",
+	hiratsuka:"平冢静",haruno:"雪之下阳乃",hayama:"叶山隼人",miura:"三浦优美子",
+	komachi:"比企谷小町",sagami:"相模南",meguri:"城廻巡","yukino-mother":"雪之下母亲",unknown:"未识别",
 };
-
-/** 统计角色 */
-const charCount: Record<string, number> = {};
-for (const q of quotes) {
-	const c = q.data.character || "unknown";
-	charCount[c] = (charCount[c] || 0) + 1;
+const SHORT_NAMES:Record<string,string>={all:"全部",hachiman:"八幡",yukino:"雪乃",yui:"结衣",iroha:"一色"};
+const charCount:Record<string,number>={},themeCount:Record<string,number>={};
+for(const q of quotes){
+	const c=q.data.character||"unknown";
+	charCount[c]=(charCount[c]||0)+1;
+	for(const theme of q.data.themes||[])themeCount[theme]=(themeCount[theme]||0)+1;
 }
-const chars = Object.entries(charCount)
-	.filter(([c]) => c !== "unknown")
-	.sort((a, b) => b[1] - a[1]);
-
-/** 统计主题 */
-const themeCount: Record<string, number> = {};
-for (const q of quotes) {
-	for (const t of q.data.themes || []) {
-		themeCount[t] = (themeCount[t] || 0) + 1;
-	}
-}
-const themes = Object.entries(themeCount).sort((a, b) => b[1] - a[1]);
-
-/** 卡片数据（由 /quotes-data.json 端点提供，这里只用于统计展示） */
-const featuredCount = quotes.filter((q) => q.data.featured === true).length;
+const chars=Object.entries(charCount).sort((a,b)=>b[1]-a[1]);
+const themes=Object.entries(themeCount).sort((a,b)=>b[1]-a[1]);
+const initialItems=sortQuoteReadingOrder(quotes.map((q,i)=>({
+ id:quoteId(q.id),i:i+1,text:q.data.text,char:q.data.character||"unknown",charName:q.data.characterName||CHAR_NAMES[q.data.character]||"（未识别）",themes:q.data.themes||[],featured:q.data.featured===true,note:q.data.note||"",volume:q.data.volume||0,
+ provenance:(quoteProvenance as Record<string,Provenance>)[quoteId(q.id)]||{status:"pending",reason:""}
+}))).slice(0,24);
+const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c]);
 ---
-
-<MainGridLayout title="经典语录" description="春物经典语录">
-	<div class="mb-5">
-		<h1 class="text-3xl font-bold mb-2 flex items-center gap-2">
-			<Icon name="fa6-solid:quote-left" class="text-[var(--c-blue)]" />
-			经典语录
-		</h1>
-		<p class="text-90 text-sm">
-			共 <strong class="text-[var(--c-blue-deep)]">{quotes.length}</strong> 条
-			· 其中精选 <strong class="text-[var(--c-pink-dark)]">{featuredCount}</strong> 条
-		</p>
-	</div>
-
-	<!-- ══ 筛选区 ══ -->
-	<div class="card-base p-4 mb-5 flex flex-col gap-3">
-		<div>
-			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">范围</div>
-			<div class="chip-row" id="scope-filter">
-				<button class="chip active" data-scope="all">全部 <span class="opacity-75">{quotes.length}</span></button>
-				<button class="chip" data-scope="featured">⭐ 精选 <span class="opacity-75">{featuredCount}</span></button>
-			</div>
-		</div>
-
-		<div>
-			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按角色</div>
-			<div class="chip-row" id="char-filter">
-				<button class="chip active" data-char="all">全部</button>
-				{chars.map(([c, n]) => (
-					<button class="chip" data-char={c}>
-						{CHAR_NAMES[c] || c} <span class="opacity-75">{n}</span>
-					</button>
-				))}
-			</div>
-		</div>
-
-		<div>
-			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按主题</div>
-			<div class="chip-row" id="theme-filter">
-				<button class="chip active" data-theme="all">全部</button>
-				{themes.map(([t, n]) => (
-					<button class="chip" data-theme={t}>{t} <span class="opacity-75">{n}</span></button>
-				))}
-			</div>
-		</div>
-
-		<div class="flex items-center gap-2 pt-1 border-t border-[var(--line-divider)]">
-			<Icon name="fa6-solid:magnifying-glass" class="text-50 shrink-0" />
-			<input
-				id="q-search"
-				type="search"
-				placeholder="搜索语录内容、角色名…"
-				class="flex-1 bg-transparent outline-none text-sm py-1.5 border-b border-[var(--line-color)] focus:border-[var(--c-blue)] transition"
-				autocomplete="off"
-			/>
-			<button id="q-clear" class="chip hidden" title="清除搜索">✕</button>
-		</div>
-
-		<div id="q-status" class="flex items-center gap-2 flex-wrap text-xs text-50 pt-1">
-			<span id="q-count">—</span>
-			<button id="q-reset" class="chip hidden">重置全部筛选</button>
-		</div>
-	</div>
-
-	<!-- ══ 语录网格（内容由 src/scripts/quotes-page.ts 渲染） ══ -->
-	<div class="quote-grid" id="quote-grid"></div>
-
-	<div id="q-empty" class="hidden text-center py-20 text-50">
-		<Icon name="fa6-solid:face-meh" class="text-4xl mb-3" />
-		<p class="mb-3">没有符合条件的语录</p>
-		<button id="q-empty-reset" class="chip">清除筛选条件</button>
-	</div>
-
-	<nav id="q-pager" class="flex items-center justify-center gap-2 mt-8 mb-4 flex-wrap"></nav>
-
-	<div class="mt-6 text-center text-xs text-50 leading-relaxed pb-4">
-		<p>语录由脚本从原著全文中自动提取，角色归属经启发式识别，可能存在误差。</p>
-		<p class="mt-1">点击卡片上的角色名可筛选该角色的语录 · 筛选条件会同步到网址。</p>
-	</div>
+<MainGridLayout exhibit={true} title="语录档案" description="从春物人物出发，阅读、检索和收藏语录">
+ <div class="exhibit-page exhibit-content archive-quotes">
+  <a class="exhibit-link" href={url("/")}>首页 / 语录档案</a>
+  <header class="q-masthead">
+   <Image src={quoteArt} alt="" width={832} loading="eager" />
+   <div><p class="q-kicker">02 / THE WORDS · 语录档案</p><h1>那些留在青春里的话。</h1><p>听他们怎么说，从熟悉的角色开始。</p></div>
+   <span class="q-masthead-mark">OREGAIRU<br/>QUOTATION ARCHIVE</span>
+  </header>
+  <section class="q-characters" aria-labelledby="q-role-title">
+   <div class="q-role-heading"><h2 id="q-role-title">想听谁的话？</h2><span>按角色浏览 · {quotes.length} 条馆藏</span></div>
+   <div id="char-filter" class="q-role-rail" role="group" aria-label="主要角色">
+    {quickRoles.map(role=><button type="button" class:list={["q-role",{"active":role==="all"}]} data-role={role} data-quote-control disabled title={role==="all"?"全部角色":CHAR_NAMES[role]} aria-label={"查看"+(role==="all"?"全部角色":CHAR_NAMES[role])+"语录"} aria-pressed={role==="all"?"true":"false"}>
+     <img src={url(quoteAvatarPath(role)!)} alt="" width="50" height="50" decoding="async" />
+     <span class="q-role-copy"><strong>{SHORT_NAMES[role]}</strong><small>{role==="all"?quotes.length:charCount[role]} 条</small></span>
+    </button>)}
+   </div>
+  </section>
+  <section class="q-toolbar" aria-label="语录筛选">
+   <div class="q-tool-top">
+    <div id="scope-filter" class="q-scopes" aria-label="展示范围">
+     <button class="chip active" type="button" data-scope="all" data-quote-control disabled aria-pressed="true">全部语录</button>
+     <button class="chip" type="button" data-scope="favorites" data-quote-control disabled aria-pressed="false">☆ 我的收藏 <span id="q-fav-count"></span></button>
+    </div>
+    <div class="q-search-wrap"><Icon name="fa6-solid:magnifying-glass" aria-hidden="true"/><input aria-label="搜索语录" id="q-search" data-quote-control disabled type="search" placeholder="搜索语句、角色、主题…" autocomplete="off"/><button type="button" id="q-clear" class="chip hidden" aria-label="清除搜索">✕</button></div>
+   </div>
+   <div class="q-filter-row">
+    <label>角色 <select id="q-char-select" aria-label="筛选角色" data-quote-control disabled><option value="all">全部角色</option>{chars.map(([c,n])=><option value={c}>{CHAR_NAMES[c]||c} · {n}</option>)}</select></label>
+    <label>主题 <select id="q-theme-select" aria-label="筛选主题" data-quote-control disabled><option value="all">全部主题</option>{themes.map(([t,n])=><option value={t}>{t} · {n}</option>)}</select></label>
+    <details class="q-advanced" id="q-advanced">
+     <summary><Icon name="fa6-solid:sliders" aria-hidden="true" /> <span id="q-source-summary">出处筛选</span></summary>
+     <label>按校对状态筛选<select id="q-source-filter" aria-label="筛选出处校对状态" data-quote-control disabled><option value="all">全部出处</option><option value="verified">官方出处已核</option><option value="edition">民间译本已核</option><option value="pending">出处待核精选</option></select></label>
+     <p>语录来源可在每张卡片内展开查看；民间译本核对并不等于官方中译认证。</p>
+    </details>
+   </div>
+   <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href={url("/works/")}>调整追番 / 阅读进度 ↗</a><span id="q-spoiler-status" aria-live="polite"></span></div>
+   <p id="q-fav-status" class="q-fav-status" aria-live="polite">登录后收藏同步至个人中心。</p>
+  </section>
+  <div class="q-results" aria-label="语录列表">
+   <div class="q-result-heading"><h2 id="q-list-title">全部语录</h2><div><span id="q-count" aria-live="polite">正在加载馆藏…</span><button type="button" id="q-reset" class="chip hidden">清除筛选</button></div></div>
+   <div id="quote-grid" class="quote-grid" aria-busy="true">
+    {initialItems.map(it=><blockquote class="quote-card" data-char={it.char} data-tier={provenanceStatus(it.provenance)} data-spoiler-initial-risk={quoteSpoilerRequirement(it).kind!=="safe"?"true":undefined}>
+     <div class="q-card-top"><button type="button" class="q-char-btn" disabled>
+      {quoteAvatarPath(it.char)?<img class="q-card-avatar" src={url(quoteAvatarPath(it.char)!)} alt="" width="34" height="34" loading="lazy" decoding="async"/>:<span class="q-card-avatar" aria-hidden="true">言</span>}
+      <span class="q-char-copy"><strong>{it.charName}</strong><small>{[...it.themes.slice(0,2),...(["verified","edition"].includes(provenanceStatus(it.provenance))?[]:["归属待核"])].join(" · ")}</small></span>
+     </button></div>
+     <p>「{it.text}」</p><footer><div class="q-card-line"><span class="q-source"><span class="q-static-source">出处说明 ▾</span></span><div class="q-card-actions"><button type="button" class="q-share-btn" disabled>复制链接</button><button type="button" class="q-fav-btn" disabled>☆ 收藏</button></div></div></footer>
+    </blockquote>)}
+   </div>
+   <button type="button" id="q-load-retry" class="chip hidden">重新加载语录</button>
+   <div id="q-empty" class="hidden text-center py-12 text-50"><Icon name="fa6-solid:book-open" class="text-3xl mb-3"/><p class="mb-3" id="q-empty-text">没有符合条件的语录</p><button type="button" id="q-spoiler-reveal" hidden>仅查看此条</button><button type="button" id="q-empty-reset" class="chip">返回全部语录</button></div>
+   <nav id="q-pager" class="flex items-center justify-center gap-2 mt-6 mb-4 flex-wrap" aria-label="语录分页"></nav>
+  </div>
+  <footer class="q-archive-note"><div><strong>馆藏编辑说明</strong><p>从历史 450 条录入筛选出 {quotes.length} 条，移出 {retiredQuoteIds.length} 条重复、普通对白及不可靠整理。未核实不等于虚假；民间译本核对不等于官方中文译文认证。</p></div><a href={url("/posts/how-quotes-were-built/")}>查看建库与校对记录 ↗</a></footer>
+ </div>
 </MainGridLayout>
-
-<!-- 语录数据走 /quotes-data.json 端点（见 src/pages/quotes-data.json.ts），
-     不放在 DOM 里 —— 因为 Astro 会把 <script> 移出 <main>，
-     而 Swup 软导航只替换 <main>，数据会读不到。
-     渲染逻辑在 src/scripts/quotes-page.ts，由 page-init.ts 调度。 -->
-
 <style>
-	.q-mark {
-		background: color-mix(in oklab, var(--c-blue) 28%, transparent);
-		color: inherit;
-		border-radius: 3px;
-		padding: 0 2px;
-	}
-
-	.quote-card.is-featured {
-		border-color: color-mix(in oklab, var(--c-pink) 45%, transparent);
-		background: linear-gradient(
-			180deg,
-			color-mix(in oklab, var(--c-pink-soft) 55%, var(--card-bg)) 0%,
-			var(--card-bg) 42%
-		);
-	}
-	.quote-card.is-featured:hover {
-		border-color: var(--c-pink);
-		box-shadow: var(--sh-pink);
-	}
-	.quote-card.is-featured .q-char {
-		color: var(--c-pink-dark);
-	}
-
-	.q-badge {
-		position: absolute;
-		top: 0.6rem;
-		right: 0.7rem;
-		font-size: 0.62rem;
-		letter-spacing: 0.06em;
-		padding: 0.1rem 0.45rem;
-		border-radius: 999px;
-		background: linear-gradient(135deg, var(--c-pink), var(--c-pink-dark));
-		color: #fff;
-		font-weight: 600;
-		line-height: 1.6;
-	}
-
-	.q-char-btn {
-		background: none;
-		border: 0;
-		padding: 0;
-		cursor: pointer;
-		font: inherit;
-		transition: opacity 0.16s;
-	}
-	.q-char-btn:hover {
-		opacity: 0.7;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	#q-pager .chip[disabled] {
-		opacity: 0.35;
-		cursor: not-allowed;
-	}
-	#q-pager .chip[disabled]:hover {
-		transform: none;
-		border-color: color-mix(in oklab, var(--c-blue-soft) 70%, transparent);
-		color: rgba(0, 0, 0, 0.62);
-	}
+ .archive-quotes{--q-line:color-mix(in oklab,var(--primary) 17%,var(--line-divider));--q-ink:var(--accent-ink)}
+ .q-masthead{margin:.65rem 0 .85rem;min-height:8.8rem;display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;border-radius:.85rem;padding:1.25rem clamp(1.1rem,3vw,2.1rem);background:#26384e;color:white}
+ .q-masthead img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%;z-index:-2}
+ .q-masthead::after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#15253beb 3%,#253852b9 52%,#26384e22 100%),linear-gradient(0deg,#14223555,transparent);z-index:-1}
+ .q-kicker{font-size:.66rem;letter-spacing:.13em;font-weight:800;color:#d3e8fb}
+ .q-masthead h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:850;letter-spacing:-.04em;margin:.35rem 0;line-height:1.2}
+ .q-masthead div>p:last-child{font-size:.82rem;line-height:1.5;color:#edf4fb}
+ .q-masthead-mark{position:absolute;right:1.2rem;bottom:.8rem;font-size:.62rem;letter-spacing:.12em;font-weight:750;color:#e8f0ff;text-align:right}
+ .q-role-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin:.2rem 0 .55rem}
+ .q-role-heading h2{font-size:1.15rem;font-weight:800;line-height:1.3}
+ .q-role-heading>span{font-size:.72rem;color:var(--text-75)}
+ .q-role-rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+ .q-role{display:flex;align-items:center;justify-content:flex-start;gap:.55rem;padding:.55rem .65rem;min-width:0;border:1px solid var(--q-line);background:var(--card-bg);border-radius:.68rem;text-align:left;cursor:pointer;transition:background .18s,border-color .18s;color:var(--text-90)}
+ .q-role img{width:3.1rem;height:3.1rem;object-fit:cover;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--card-bg),0 0 0 3px var(--q-line)}
+ .q-role-copy{min-width:0}
+ .q-role-copy strong,.q-role-copy small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .q-role-copy strong{font-size:.9rem;font-weight:800;color:inherit}
+ .q-role-copy small{font-size:.71rem;color:var(--text-75);margin-top:.12rem}
+ .q-role.active{background:color-mix(in oklab,var(--primary) 9%,var(--card-bg));border-color:var(--primary);box-shadow:inset 0 -2px 0 var(--primary);color:var(--q-ink)}
+ .q-role:hover{border-color:var(--primary)}
+ .q-role:focus-visible,.q-advanced summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+ .q-role:disabled{cursor:wait}
+ .q-toolbar{margin:.7rem 0 .5rem;padding:.6rem 0 .55rem;border-bottom:1px solid var(--q-line);border-top:1px solid var(--q-line)}
+ .q-tool-top{display:flex;align-items:center;gap:.65rem;justify-content:space-between;margin-bottom:.45rem}
+ .q-scopes{display:flex;gap:.3rem;flex:none}
+ .q-scopes .chip{min-height:38px;font-size:.79rem}
+ .q-scopes span{opacity:.72;font-size:.69rem}
+ .q-search-wrap{display:flex;align-items:center;gap:.45rem;flex:0 1 28rem;min-width:0;padding:.4rem .65rem;color:var(--text-75);border:1px solid var(--q-line);border-radius:.5rem;background:var(--card-bg);min-height:40px}
+ .q-search-wrap:focus-within{outline:2px solid var(--primary)}
+ .q-search-wrap input{width:100%;min-width:0;outline:none;background:none;color:var(--text-90);font-size:.82rem}
+ .q-filter-row{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+ .q-filter-row>label{display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--text-75);font-weight:700;min-width:0}
+ .q-filter-row select{width:auto;min-width:7.5rem;max-width:13rem;border:1px solid var(--q-line);background:var(--card-bg);color:var(--text-90);border-radius:.42rem;padding:.42rem .5rem;font-size:.76rem;min-height:36px}
+ .q-advanced{margin-left:auto;position:relative;border-radius:.45rem;color:var(--text-75);font-size:.73rem}
+ .q-advanced summary{display:flex;align-items:center;gap:.4rem;color:var(--q-ink);border:1px solid var(--q-line);background:var(--card-bg);min-height:36px;padding:.3rem .6rem;border-radius:.42rem;cursor:pointer;font-weight:700;list-style:none}
+ .q-advanced summary::-webkit-details-marker{display:none}
+ .q-advanced summary::after{content:"▾";font-size:.74rem}
+ .q-advanced[open] summary::after{content:"▴"}
+ .q-advanced[open]{flex:1 1 100%;margin-left:0;background:var(--card-bg);padding:.45rem .65rem;border:1px solid var(--q-line)}
+ .q-advanced[open] summary{padding:0;border:0;min-height:1.5rem}
+ .q-advanced label{display:flex;align-items:center;gap:.55rem;margin:.45rem 0;flex-wrap:wrap}
+ .q-advanced p{font-size:.7rem;line-height:1.45}
+ .q-fav-status{font-size:.7rem;margin-top:.38rem;color:var(--text-75);line-height:1.4}
+ .archive-quotes #q-clear.hidden,.archive-quotes #q-reset.hidden{display:none!important}
+ .q-result-heading{display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.55rem .15rem .7rem}
+ .q-result-heading h2{font-size:1.2rem;font-weight:800;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+ .q-result-heading>div{display:flex;align-items:center;justify-content:flex-end;gap:.45rem;flex-wrap:wrap;color:var(--text-75);font-size:.71rem;text-align:right}
+ .q-result-heading .chip{font-size:.69rem}
+ :global(.archive-quotes #quote-grid){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:.7rem}
+ :global(.archive-quotes #quote-grid.hidden){display:none}
+ :global(.archive-quotes .quote-card){display:flex;flex-direction:column;min-width:0;padding:.92rem 1rem .8rem;border:1px solid var(--q-line);border-radius:.68rem;box-shadow:none;background:var(--card-bg);transform:none;animation:none;overflow:visible}
+ :global(.archive-quotes .quote-card::before){display:none}
+ :global(.archive-quotes .quote-card:hover){border-color:var(--primary);box-shadow:none;transform:none}
+ :global(.archive-quotes .q-card-top){display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin:0 0 .6rem}
+ :global(.archive-quotes .q-char-btn){display:flex;align-items:center;gap:.45rem;padding:.15rem 0;min-width:0;background:none;border:0;color:var(--text-90);font-weight:800;font-size:.81rem;cursor:pointer;text-align:left}
+ :global(.archive-quotes .q-char-btn:hover){color:var(--q-ink)}
+ :global(.archive-quotes .q-card-avatar){display:grid;place-items:center;width:2.12rem;height:2.12rem;border-radius:50%;object-fit:cover;flex:none;background:var(--btn-regular-bg);color:var(--q-ink);font-size:.79rem}
+ :global(.archive-quotes .q-char-copy){min-width:0}
+ :global(.archive-quotes .q-char-copy strong){display:block;line-height:1.3;overflow-wrap:anywhere}
+ :global(.archive-quotes .q-char-copy small){display:block;font-weight:500;font-size:.65rem;color:var(--text-75);line-height:1.4;margin-top:.13rem;overflow-wrap:anywhere}
+ :global(.archive-quotes .quote-card p){font-size:1rem;line-height:1.8;margin:0 0 .7rem;padding:0;color:var(--text-90);overflow-wrap:anywhere;flex:1}
+ :global(.archive-quotes .quote-card footer){display:block;padding:.5rem 0 0;border-top:1px solid var(--line-divider);margin-top:0}
+ :global(.archive-quotes .q-card-line){display:flex;align-items:start;justify-content:space-between;gap:.5rem}
+ :global(.archive-quotes .q-source){font-size:.69rem;line-height:1.45;min-width:0;color:var(--text-75);flex:1}
+ .q-static-source{display:inline-flex;padding:.15rem 0}
+ :global(.archive-quotes .q-source summary){list-style:none;display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;color:var(--text-75);padding:.15rem 0}
+ :global(.archive-quotes .q-source summary::-webkit-details-marker){display:none}
+ :global(.archive-quotes .q-source summary::after){content:" ▾";font-size:.65rem;color:var(--q-ink)}
+ :global(.archive-quotes .q-source[open] summary::after){content:" ▴"}
+ :global(.archive-quotes .q-source-status){display:block;font-size:.71rem;color:var(--q-ink);margin:.2rem 0}
+ :global(.archive-quotes .q-source-detail){overflow-wrap:anywhere;display:block;margin:.2rem 0}
+ :global(.archive-quotes .q-source a){color:var(--q-ink);text-decoration:underline}
+ :global(.archive-quotes .q-source-reason){display:block;overflow-wrap:anywhere;line-height:1.5}
+ :global(.archive-quotes .q-source-id){display:block;color:var(--text-75);font-size:.62rem;margin-top:.25rem}
+ :global(.archive-quotes .q-fav-btn){min-height:34px;padding:.28rem .55rem;flex:none;border-radius:.45rem;border:1px solid var(--q-line);font-size:.7rem;font-weight:750;color:var(--accent-ink);white-space:nowrap}
+ :global(.archive-quotes .q-fav-btn[aria-pressed=true]){background:var(--action-bg);color:var(--action-fg);border-color:var(--action-bg)}
+ :global(.archive-quotes .q-fav-btn:disabled){opacity:.6;cursor:wait}
+ :global(.archive-quotes .q-mark){background:color-mix(in oklab,var(--action-bg) 24%,transparent);color:inherit;border-radius:2px}
+ .q-archive-note{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;border-top:1px solid var(--q-line);padding:.85rem .1rem;color:var(--text-75);font-size:.73rem;line-height:1.55}
+ .q-archive-note strong{font-size:.8rem;color:var(--text-90)}.q-archive-note a{color:var(--q-ink);font-weight:750}
+ @media(max-width:760px){
+  .q-masthead{min-height:6.4rem;padding:.7rem .85rem;margin:.4rem 0 .6rem}
+  .q-masthead-mark{display:none}.q-masthead h1{font-size:1.7rem}
+  .q-role-rail{gap:.32rem}.q-role{gap:.3rem;flex-direction:column;align-items:center;text-align:center;padding:.48rem .12rem .42rem}
+  .q-role img{width:2.55rem;height:2.55rem}.q-role-copy strong{font-size:.74rem}.q-role-copy small{font-size:.64rem;margin-top:.04rem}
+  .q-role-heading{margin:0 0 .4rem}.q-role-heading h2{font-size:1.05rem}.q-role-heading>span{font-size:.63rem}
+  .q-tool-top{flex-wrap:wrap;gap:.42rem}.q-search-wrap{flex:1 1 100%;min-height:36px}.q-scopes .chip{min-height:35px}
+  .q-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+  .q-filter-row>label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem;font-size:.67rem}
+  .q-filter-row select{width:100%;min-width:0;max-width:none;padding:.4rem .3rem;font-size:.71rem}
+  .q-advanced{margin:0;grid-column:1/-1;justify-self:start}.q-advanced[open]{justify-self:stretch}
+  .q-advanced summary{min-height:32px;padding:.22rem .48rem}.q-advanced label select{width:auto;min-width:7rem}
+  .q-fav-status{font-size:.65rem}.q-result-heading h2{font-size:1.07rem}
+  :global(.archive-quotes #quote-grid){grid-template-columns:minmax(0,1fr);gap:.55rem}
+  :global(.archive-quotes .quote-card){padding:.8rem .85rem}
+  :global(.archive-quotes .quote-card p){font-size:.95rem}
+ }
+ @media(prefers-reduced-motion:reduce){.q-role{transition:none}}
 </style>

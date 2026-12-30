@@ -32,8 +32,8 @@ const quotesCollection = defineCollection({
 		volume: z.number().optional(),                     // 卷次
 		chapter: z.string().optional().default(""),        // 章节
 		themes: z.array(z.string()).optional().default([]),// 主题标签
-		note: z.string().optional().default(""),           // 出处依据 / 语境备注
-		featured: z.boolean().optional().default(false),   // 是否精选（人工核实）
+		note: z.string().optional().default(""),           // 旧录入的出处 / 语境线索（不表示已核实）
+		featured: z.boolean().optional().default(false),   // 旧精选标记（非出处核实；以 quote-provenance.json 为准）
 		score: z.number().optional().default(0),           // 格言度评分（自动提取的）
 		order: z.number().optional().default(999),         // 排序
 	}),

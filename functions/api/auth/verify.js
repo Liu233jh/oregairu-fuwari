@@ -1,32 +1,52 @@
-import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser } from '../_lib.js';
+import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser, configuredSecret } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
-import { validPassword, hashPassword } from './_password.js';
+import {sessionAuthority,recordDevice,auditSecurity} from '../_session-security.js';
+import { validateNickname } from '../_profiles.js';
+import { validPassword, validNewPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
-  const body = await readJson(request);
+  const body = await readJson(request,8192);
   const email = canonicalEmail(body?.email);
   const reset = body?.mode === 'password-reset';
   const existingOnly = body?.mode === 'login' || reset;
   const newPassword = body?.password;
   const createPassword = reset || (!existingOnly && newPassword !== undefined && newPassword !== '');
-  if (createPassword && !validPassword(newPassword)) return json({error:'密码需要15–128个字符，推荐使用长口令'},400);
-  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  // The preliminary limit and error are identical for every email. Only a
+  // live, purpose-bound OTP may reach the role-dependent password check.
+  if (createPassword && !validNewPassword(newPassword)) return json({error:PASSWORD_POLICY_MESSAGE},400);
+  const shortForAdmin = createPassword && !validPassword(newPassword,ADMIN_PASSWORD_MIN);
+  const code = typeof body?.code === 'string' ? body.code.normalize('NFKC').replace(/[\s-]+/g,'') : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
-  if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
+  if (!configuredSecret(env.CODE_PEPPER)) return json({ error: '登录服务暂不可用' }, 503);
   try {
     const now = Math.floor(Date.now()/1000);
     const ip = request.headers.get('cf-connecting-ip') || '';
-    if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now))
-      return json({ error: '请求过于频繁，请稍后再试' }, 429);
+    if (!await rateLimit(env, 'verify-ip', ip, 60, 600, now)) {
+      const retryAfter=600-now%600;
+      return json({error:'验证请求较多，约 '+Math.ceil(retryAfter/60)+' 分钟后可再试。'+(existingOnly&&!reset?'也可以使用密码登录。':''),reason:'verify_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
+    }
     const hash = await sha256(existingOnly ? JSON.stringify([reset?'password-reset':'existing-login',email,code,env.CODE_PEPPER]) : email + code + env.CODE_PEPPER);
-    const nickname = typeof body?.nickname === 'string' ? body.nickname.trim().slice(0,20) : '';
+    // Display names are independent of email. Existing names never change at login.
+    const nickname = validateNickname(body?.nickname) || '部员-' + rand(3).toUpperCase();
     const token = rand(32), sessionHash = await sha256(token);
     const eligible = 'email=? AND code_hash=? AND expires_at>? AND attempts<?';
     const args = [email, hash, now, MAX_CODE_ATTEMPTS];
     // Only derive a new password after checking the code is live. Every write below
     // still rechecks that code transactionally to prevent concurrent reuse.
     const liveCode = createPassword && await env.DB.prepare(`SELECT 1 AS valid FROM login_codes WHERE ${eligible}`).bind(...args).first();
+    // The environment allowlist is authoritative when configured; otherwise
+    // effectiveUser retains the existing database role. No role lookup runs
+    // for an invalid or consumed OTP, and the error does not contain an email.
+    if (liveCode && shortForAdmin) {
+      const account = typeof env.ADMIN_EMAIL==='string' ? null : await env.DB.prepare(
+        'SELECT role FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1'
+      ).bind(email,email).first();
+      if (adminPasswordRequired(env,email,account?.role)) return json({error:PASSWORD_POLICY_MESSAGE},400);
+    }
+    // In the unconfigured/fallback mode, recheck the role inside the atomic
+    // session/write batch as well, in case a user is promoted while deriving.
+    const guardShortDatabaseRole = shortForAdmin && typeof env.ADMIN_EMAIL!=='string' ? 1 : 0;
     const passwordHash = liveCode ? await hashPassword(newPassword,env.CODE_PEPPER) : '';
     if (createPassword && !liveCode) args[1]='__ineligible__';
     // D1 batch is one transaction. All writes are conditional on the same live
@@ -36,12 +56,13 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare(`INSERT OR IGNORE INTO users(email,password_hash,name,email_verified)
         SELECT ?,?,?,1 WHERE ?=0 AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})
         AND NOT EXISTS(SELECT 1 FROM users WHERE lower(email)=?)`)
-        .bind(email,reset?'':passwordHash,nickname||email.split('@')[0],existingOnly?1:0,...args,email),
+        .bind(email,reset?'':passwordHash,nickname,existingOnly?1:0,...args,email),
       env.DB.prepare(`INSERT INTO sessions(id,user_id,expires_at)
         SELECT ?,id,datetime('now','+30 days') FROM users WHERE lower(email)=?
         AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
+        AND (?=0 OR COALESCE(role,'')<>'admin')
         AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`)
-        .bind(sessionHash,email,email,...args),
+        .bind(sessionHash,email,email,guardShortDatabaseRole,...args),
       ...(reset && liveCode ? [
         env.DB.prepare(`UPDATE users SET password_hash=?,email_verified=1 WHERE lower(email)=?
           AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)
@@ -49,6 +70,11 @@ export async function onRequestPost({ request, env }) {
         env.DB.prepare(`DELETE FROM sessions WHERE id<>? AND user_id=(SELECT user_id FROM sessions WHERE id=?)
           AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(sessionHash,sessionHash,...args)
       ] : []),
+      // A valid, purpose-bound OTP is proof of mailbox ownership, including
+      // existing legacy accounts whose email_verified flag was never set.
+      env.DB.prepare(`UPDATE users SET email_verified=1 WHERE lower(email)=?
+        AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)
+        AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(email,sessionHash,...args),
       env.DB.prepare(`UPDATE login_codes SET code_hash='',expires_at=0,attempts=?
         WHERE ${eligible} AND EXISTS(SELECT 1 FROM sessions WHERE id=?)`)
         .bind(MAX_CODE_ATTEMPTS,...args,sessionHash),
@@ -57,6 +83,14 @@ export async function onRequestPost({ request, env }) {
     ]);
     const user = results.at(-1)?.results?.[0];
     if (!user || results[1]?.meta?.changes !== 1 || results.at(-2)?.meta?.changes !== 1) {
+      // A concurrent database-role promotion may have prevented the session
+      // from being created. Recheck only while the same OTP is still live.
+      if (liveCode && guardShortDatabaseRole) {
+        const promoted = await env.DB.prepare(`SELECT 1 AS valid FROM users WHERE lower(email)=?
+          AND role='admin' AND (SELECT count(*) FROM users WHERE lower(email)=?)=1
+          AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(email,email,...args).first();
+        if (promoted) return json({error:PASSWORD_POLICY_MESSAGE},400);
+      }
       const wrong = await env.DB.prepare(`UPDATE login_codes SET attempts=attempts+1
         WHERE email=? AND expires_at>? AND attempts<? AND code_hash<>?
         RETURNING attempts`).bind(email,now,MAX_CODE_ATTEMPTS,hash).first();
@@ -67,6 +101,9 @@ export async function onRequestPost({ request, env }) {
       if (state.attempts>=MAX_CODE_ATTEMPTS) return json({error:'验证码尝试次数已用完，请重新获取',reason:'code_exhausted'},400);
       return json({error:'账号需要站长核对，请联系站长',reason:'account_conflict'},409);
     }
-    return json({user:effectiveUser(env,user)},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+    await recordDevice(env,sessionHash,reset?'reset':'email',request);
+    const roleUser=effectiveUser(env,user);
+    if(roleUser.role==='admin')await auditSecurity(env,user.id,reset?'session.password-reset':'session.email-login');
+    return json({user:await sessionAuthority(env,roleUser,sessionHash,1),...(body?.mode==="register"?{registrationOutcome:results[0]?.meta?.changes===1?"created":"existing"}:{})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
   } catch { return json({error:'登录服务暂不可用，请稍后再试'},503); }
 }

@@ -1,4 +1,12 @@
+import {getSpoilerMode,getSpoilerProgress,isSpoilerVisible,quoteSpoilerRequirement,quoteRelatedLinks,SPOILER_CHANGE_EVENT} from "./spoiler-mode";
+import {quoteShareMarkup,bindQuoteSharing} from "./quote-share";
+let revealedQuote="";
+function visibleQuote(q:QuoteItem){return isSpoilerVisible(quoteSpoilerRequirement(q),getSpoilerProgress(),getSpoilerMode())||q.id===revealedQuote&&q.id===state.quote;}
 import { url } from "../utils/url-utils";
+import {loadQuoteData} from "./quote-data";
+import {escapeHtml, highlightQuote} from "./quote-highlight";
+import {canonicalQuoteId,isCuratedQuoteId} from "./quote-curation";
+import {quoteAvatarPath,quoteReadingScope,sortQuoteReadingOrder} from "./quote-reading";
 /**
  * 语录页逻辑
  *
@@ -10,23 +18,59 @@ import { url } from "../utils/url-utils";
  * 避免模块里硬编码 319 条语录。
  */
 
-type QuoteItem = {
-	i: number;
-	text: string;
-	char: string;
-	charName: string;
-	themes: string[];
-	featured: boolean;
-	note: string;
-	volume: number;
-};
+import {provenanceLabel, provenanceStatus, provenanceFilter, countProvenance, sourceDetails, sourceLink, type QuoteItem, type ProvenanceFilter} from "./quote-provenance";
 
-type State = { scope: string; char: string; theme: string; q: string; page: number };
+type State = { scope: string; char: string; theme: string; q: string; page: number; quote: string; source: ProvenanceFilter };
 
+const favoriteIds = new Set<string>();
+const busyIds = new Set<string>();
+let favoriteUser: number | null = null;
+let favoriteState: "loading" | "guest" | "ready" | "error" = "loading";
+let favoriteEpoch = 0;
+let favoriteNotice = "";
+function isQuotePage() { return !!grid?.isConnected && document.getElementById("quote-grid")===grid; }
+function setFavoriteNotice(value: string){ favoriteNotice=value; if(isQuotePage()) render(); }
+async function refreshFavorites(){
+ const epoch=++favoriteEpoch;
+ favoriteUser=null;favoriteIds.clear();busyIds.clear();favoriteState="loading";favoriteNotice="";
+ if(isQuotePage()) render();
+ try{
+  const response=await fetch("/api/quote-favorites",{cache:"no-store"});
+  const data=await response.json();
+  if(epoch!==favoriteEpoch)return;
+  if(response.status===401){favoriteState="guest";}
+  else if(response.ok && typeof data.userId==="number" && Array.isArray(data.ids)){
+   favoriteUser=data.userId; data.ids.forEach((id: unknown)=>{if(typeof id==="string")favoriteIds.add(id)});
+   favoriteState="ready";
+  }else favoriteState="error";
+ }catch{if(epoch!==favoriteEpoch)return;favoriteState="error";}
+ if(isQuotePage())render();
+}
+async function favoriteQuote(id: string) {
+ if(favoriteState==="guest"){
+  setFavoriteNotice("登录后即可收藏并跨设备同步。");
+  window.dispatchEvent(new CustomEvent("oregairu:open-login"));return;
+ }
+ if(favoriteState==="error"){void refreshFavorites();return;}
+ if(favoriteState!=="ready"||!favoriteUser||busyIds.has(id)||!allItems.some(q=>q.id===id))return;
+ const epoch=favoriteEpoch,user=favoriteUser,active=!favoriteIds.has(id);
+ busyIds.add(id); if(isQuotePage())render();
+ try{
+  const response=await fetch("/api/quote-favorites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,active,userId:user})});
+  const data=await response.json();
+  if(epoch!==favoriteEpoch)return;
+  if(response.status===401||response.status===409||(data.userId!==user && response.ok)){void refreshFavorites();return;}
+  if(!response.ok||data.id!==id||data.active!==active)throw Error("save failed");
+  if(active)favoriteIds.add(id);else favoriteIds.delete(id);
+  window.dispatchEvent(new CustomEvent("oregairu:activity-changed"));
+  favoriteNotice=active?"已收藏 · 已同步至账户":"已取消收藏";
+ }catch{if(epoch===favoriteEpoch)favoriteNotice="收藏操作未能确认，请稍后刷新重试。";}
+ finally{if(epoch===favoriteEpoch){busyIds.delete(id);if(isQuotePage())render();}}
+}
 const PAGE_SIZE = 24;
 
 let bound = false;
-let state: State = { scope: "all", char: "all", theme: "all", q: "", page: 1 };
+let state: State = { scope: "all", char: "all", theme: "all", q: "", page: 1, quote: "", source: "all" };
 let allItems: QuoteItem[] = [];
 let charNames: Record<string, string> = {};
 
@@ -38,44 +82,41 @@ let resetBtn: HTMLElement | null = null;
 let searchInput: HTMLInputElement | null = null;
 let clearBtn: HTMLElement | null = null;
 
-function escapeHtml(s: string) {
-	return s.replace(/[&<>"']/g, (c) =>
-		({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
-	);
-}
-
-function highlight(text: string, kw: string) {
-	const safe = escapeHtml(text);
-	if (!kw) return safe;
-	const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	return safe.replace(new RegExp(escaped, "gi"), (m) => `<mark class="q-mark">${m}</mark>`);
-}
 
 function readURL() {
 	const p = new URLSearchParams(location.search);
-	state.scope = p.get("scope") === "featured" ? "featured" : "all";
+	state.scope = quoteReadingScope(p);
+	state.quote = canonicalQuoteId(p.get("quote") || "");
+	state.source = provenanceFilter(p.get("source"));
+	if(state.source==="duplicate"||state.source==="paraphrase")state.source="all";
 	state.char = p.get("char") || "all";
 	state.theme = p.get("theme") || "all";
 	state.q = p.get("q") || "";
 	state.page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
 	if (searchInput) searchInput.value = state.q;
+	const advanced=document.getElementById("q-advanced") as HTMLDetailsElement|null;
+	if(advanced && state.source!=="all") advanced.open=true;
 }
 
 function writeURL() {
 	const p = new URLSearchParams();
-	if (state.scope === "featured") p.set("scope", "featured");
+	if (state.scope !== "all") p.set("scope", state.scope);
+	if (state.quote) p.set("quote",state.quote);
+	if (state.source !== "all") p.set("source",state.source);
 	if (state.char !== "all") p.set("char", state.char);
 	if (state.theme !== "all") p.set("theme", state.theme);
 	if (state.q) p.set("q", state.q);
 	if (state.page > 1) p.set("page", String(state.page));
 	const qs = p.toString();
-	history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+	history.replaceState(history.state, "", location.pathname+(qs ? `?${qs}` : "")+location.hash);
 }
 
 function filtered(): QuoteItem[] {
 	const kw = state.q.trim().toLowerCase();
 	return allItems.filter((it) => {
-		if (state.scope === "featured" && !it.featured) return false;
+		if (state.scope === "favorites" && !favoriteIds.has(it.id)) return false;
+		if (state.quote && it.id!==state.quote) return false;
+		if (state.source !== "all" && provenanceStatus(it.provenance) !== state.source) return false;
 		if (state.char !== "all" && it.char !== state.char) return false;
 		if (state.theme !== "all" && !(it.themes || []).includes(state.theme)) return false;
 		if (kw) {
@@ -108,70 +149,113 @@ function renderPager(totalPages: number) {
 	pager.innerHTML = btns.join("");
 }
 
+function sourceMarkup(it: QuoteItem,open=false) {
+ const p=it.provenance,status=provenanceStatus(p),link=sourceLink(p);
+ const details=status==="verified"?sourceDetails(p):status==="edition"?(sourceDetails(p)||"译本已核"):"原典暂未定位 · 旧录入归属待核";
+ const brief=escapeHtml(details);
+ const label=escapeHtml(provenanceLabel(p));
+ return '<details class="q-source" data-qproof="'+escapeHtml(it.id)+'" '+(open?'open':'')+'><summary>出处说明</summary><strong class="q-source-status">'+label+'</strong><span class="q-source-detail">'+
+ (link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+brief+' ↗</a>':brief)+'</span>'+
+ (p?.reason?'<span class="q-source-reason">'+escapeHtml(p.reason)+'</span>':'')+
+ quoteRelatedLinks(it).map(l=>'<a class="q-source-detail" href="'+escapeHtml(url(l.path))+'">'+escapeHtml(l.label)+' ↗</a>').join("")+
+ '<small class="q-source-id">档案编号 '+escapeHtml(it.id)+' / NO. '+String(it.i).padStart(3,"0")+'</small></details>';
+}
+function cardMarkup(it:QuoteItem,kw:string,open=false){
+ const status=provenanceStatus(it.provenance),avatar=quoteAvatarPath(it.char);
+ const avatarMarkup=avatar?'<img class="q-card-avatar" src="'+escapeHtml(url(avatar))+'" alt="" width="34" height="34" loading="lazy" decoding="async"/>':'<span class="q-card-avatar" aria-hidden="true">言</span>';
+ const attribution=status==="verified"||status==="edition"?"":"（归属待核）";
+ return `<blockquote class="quote-card" data-char="${escapeHtml(it.char)}" data-tier="${status}">
+ <div class="q-card-top"><button type="button" class="q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="查看该角色语录${attribution}">${avatarMarkup}<span class="q-char-copy"><strong>${escapeHtml(it.charName)}</strong><small>${escapeHtml([...(it.themes||[]).slice(0,2),...(attribution?["归属待核"]:[])].join(" · "))}</small></span></button></div>
+ <p>「${highlightQuote(it.text,kw)}」</p>
+ <footer><div class="q-card-line">${sourceMarkup(it,open)}<div class="q-card-actions">${quoteShareMarkup(it.id)}${favoriteMarkup(it)}</div></div></footer></blockquote>`;
+}
+function favoriteMarkup(it:QuoteItem){
+ const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
+ return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(busy?"☆ 收藏":active?"★ 已收藏":"☆ 收藏")+'</button>';
+}
 function render() {
-	if (!grid) return;
-	const list = filtered();
+	if (!grid?.isConnected) return;
+	const focusedFavorite=(document.activeElement as HTMLElement|null)?.dataset.qfav;
+	const candidates=filtered();
+    const enabled=getSpoilerMode(),progress=getSpoilerProgress();
+    const list=candidates.filter(q=>isSpoilerVisible(quoteSpoilerRequirement(q),progress,enabled)||(q.id===revealedQuote&&q.id===state.quote));
+    const hidden=candidates.length-list.length;
+    const info=document.getElementById("q-spoiler-status");
+    if(info)info.textContent=hidden?"无剧透模式已隐藏 "+hidden+" 条 · 随追番或阅读进度解锁":"";
+    const reveal=document.getElementById("q-spoiler-reveal");
+    if(reveal)reveal.hidden=!(state.quote&&hidden===1);
 	const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-	if (state.page > totalPages) state.page = totalPages;
+	if (state.page > totalPages && (state.scope!=="favorites"||favoriteState==="ready")) state.page = totalPages;
 
 	const start = (state.page - 1) * PAGE_SIZE;
 	const pageItems = list.slice(start, start + PAGE_SIZE);
 	const kw = state.q.trim();
 
-	grid.innerHTML = pageItems
-		.map(
-			(it) => `
-		<blockquote class="quote-card${it.featured ? " is-featured" : ""}" data-char="${it.char}">
-			${it.featured ? '<span class="q-badge">精选</span>' : ""}
-			<p>「${highlight(it.text, kw)}」</p>
-			<footer>
-				<button class="q-char q-char-btn" data-jump-char="${it.char}" title="筛选该角色的语录">
-					—— ${escapeHtml(it.charName)}
-				</button>
-				${
-					it.featured && it.note
-						? `<span class="q-meta" title="${escapeHtml(it.note)}">第${it.volume || "?"}卷</span>`
-						: it.themes && it.themes.length
-							? `<span class="q-meta">${it.themes.slice(0, 2).join(" · ")}</span>`
-							: ""
-				}
-			</footer>
-		</blockquote>`,
-		)
-		.join("");
+	const openProofs=new Set(Array.from(grid.querySelectorAll<HTMLDetailsElement>("[data-qproof][open]")).map(el=>el.dataset.qproof));
+	grid.innerHTML=pageItems.map(it=>cardMarkup(it,kw,openProofs.has(it.id))).join("");
+	if(focusedFavorite){ const next=Array.from(grid.querySelectorAll<HTMLButtonElement>("[data-qfav]")).find(b=>b.dataset.qfav===focusedFavorite); if(next&&!next.disabled) next.focus({preventScroll:true}); }
 
 	emptyBox?.classList.toggle("hidden", list.length > 0);
 	grid.classList.toggle("hidden", list.length === 0);
 
 	const parts: string[] = [];
-	if (state.scope === "featured") parts.push("仅精选");
+	
+	if (state.source !== "all") parts.push(provenanceLabel({status:state.source,reason:""}));
+	if (state.scope === "favorites") parts.push("我的收藏");
+	if (state.quote) parts.push("指定语录");
 	if (state.char !== "all") parts.push(`角色「${charNames[state.char] || state.char}」`);
 	if (state.theme !== "all") parts.push(`主题「${state.theme}」`);
 	if (kw) parts.push(`关键词「${kw}」`);
-	const cond = parts.length ? ` · 已筛选：${parts.join(" + ")}` : "";
+	const resultTitle=document.getElementById("q-list-title");
+	if(resultTitle) resultTitle.textContent=(state.char!=="all"?(charNames[state.char]||"所选角色")+"的语录":state.scope==="favorites"?"我的收藏":"全部语录");
 	if (statusEl) {
 		statusEl.textContent = list.length
-			? `共 ${list.length} 条${cond}${totalPages > 1 ? ` · 第 ${state.page}/${totalPages} 页` : ""}`
+			? `共 ${list.length} 条${totalPages > 1 ? ` · 第 ${state.page}/${totalPages} 页` : ""}`
 			: "没有匹配结果";
+		statusEl.title=parts.length?"已筛选："+parts.join(" + "):"";
 	}
 	resetBtn?.classList.toggle("hidden", parts.length === 0);
 	clearBtn?.classList.toggle("hidden", !kw);
 
-	renderPager(totalPages);
+	const sourceSelect=document.getElementById("q-source-filter") as HTMLSelectElement|null;
+ if(sourceSelect){
+  const counts=countProvenance(allItems);
+  sourceSelect.value=state.source;
+  for(const option of Array.from(sourceSelect.options)){
+   const filter=provenanceFilter(option.value);
+   option.textContent=filter==="all"?"全部出处":(filter==="pending"?"待核精选":filter==="verified"?"官方已核":"译本已核")+" ("+counts[filter]+")";
+  }
+
+ }
+ const sourceSummary=document.getElementById("q-source-summary");
+ if(sourceSummary)sourceSummary.textContent=state.source==="all"?"出处筛选":provenanceLabel({status:state.source,reason:""});
+ const favCount=document.getElementById("q-fav-count");
+ const activeFavs=[...favoriteIds].filter(isCuratedQuoteId).length;
+ if(favCount)favCount.textContent=favoriteState==="ready"?String(activeFavs):"";
+ const favStatus=document.getElementById("q-fav-status");
+ if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?(favoriteIds.size>activeFavs?"收藏已同步；历史条目可在个人中心管理。":"收藏已与本账户同步。"):favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
+ const emptyText=document.getElementById("q-empty-text");
+ if(emptyText) emptyText.textContent=hidden?"这部分语录可能包含尚未阅读的剧情。":state.quote&&!isCuratedQuoteId(state.quote)?"这条历史语录已移出公开展柜。":state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
+ renderPager(totalPages);
 
 	document.querySelectorAll("#scope-filter .chip").forEach((b) => {
-		b.classList.toggle("active", ((b as HTMLElement).dataset.scope || "all") === state.scope);
+		const active=((b as HTMLElement).dataset.scope || "all") === state.scope;
+		b.classList.toggle("active",active);
+		b.setAttribute("aria-pressed",String(active));
 	});
-	document.querySelectorAll("#char-filter .chip").forEach((b) => {
-		b.classList.toggle("active", ((b as HTMLElement).dataset.char || "all") === state.char);
+	document.querySelectorAll<HTMLButtonElement>("#char-filter [data-role]").forEach(b=>{
+		const active=b.dataset.role===state.char;
+		b.classList.toggle("active",active);
+		b.setAttribute("aria-pressed",String(active));
 	});
-	document.querySelectorAll("#theme-filter .chip").forEach((b) => {
-		b.classList.toggle("active", ((b as HTMLElement).dataset.theme || "all") === state.theme);
-	});
+	const roleSelect=document.getElementById("q-char-select") as HTMLSelectElement|null;
+ if(roleSelect)roleSelect.value=state.char;
+ const themeSelect=document.getElementById("q-theme-select") as HTMLSelectElement|null;
+ if(themeSelect)themeSelect.value=state.theme;
 }
 
 function resetAll() {
-	state = { scope: "all", char: "all", theme: "all", q: "", page: 1 };
+	state = { scope: "all", char: "all", theme: "all", q: "", page: 1, quote: "", source: "all" };
 	if (searchInput) searchInput.value = "";
 	writeURL();
 	render();
@@ -190,21 +274,25 @@ export async function initQuotes() {
 	searchInput = document.getElementById("q-search") as HTMLInputElement | null;
 	clearBtn = document.getElementById("q-clear");
 
+	const targetGrid=grid;
 	// ── 取数据 ──
 	// ⚠️ 不塞在页面 DOM 里：Astro 会把 <script> 移出 <main>，
 	//    而 Swup 只替换 <main>，软导航后数据就不在 DOM 中了。
 	//    改成 fetch 静态 JSON，模块内缓存，二次导航无请求。
-	if (!allItems.length) {
+	const retry=document.getElementById("q-load-retry") as HTMLButtonElement|null;
+ if(retry){retry.onclick=()=>void initQuotes();retry.classList.add("hidden");}
+ if (!allItems.length) {
 		if (statusEl) statusEl.textContent = "正在加载语录…";
 		try {
-			const res = await fetch(url("/quotes-data.json"));
-			if (!res.ok) throw new Error("HTTP " + res.status);
-			const data = await res.json();
-			allItems = data.items || [];
+			const data = await loadQuoteData();
+			allItems = sortQuoteReadingOrder((data.items || []).filter(it=>isCuratedQuoteId(it.id)));
 			charNames = data.charNames || {};
 		} catch (err) {
 			console.error("[quotes] 数据加载失败", err);
-			if (statusEl) statusEl.textContent = "语录数据加载失败：" + String((err as Error).message || err);
+			if (!targetGrid.isConnected || grid!==targetGrid) return;
+			if (statusEl) statusEl.textContent = "暂时无法加载完整语录，当前展示馆藏预览。";
+			targetGrid.setAttribute("aria-busy","false");
+			retry?.classList.remove("hidden");
 			return;   // ★ 不设 qInit 标记，下次导航会重试
 		}
 	}
@@ -213,26 +301,49 @@ export async function initQuotes() {
 		return;
 	}
 
+	if(!targetGrid.isConnected || grid!==targetGrid)return;
 	// 数据就绪后才打标记
 	grid.dataset.qInit = "1";
+ revealedQuote="";
+ bindQuoteSharing(id=>{const item=allItems.find(q=>q.id===canonicalQuoteId(id));if(!item||!isCuratedQuoteId(item.id)||!visibleQuote(item))return;return {id:item.id,text:item.text,charName:item.charName,provenanceLabel:provenanceLabel(item.provenance),attributionPending:!["verified","edition"].includes(provenanceStatus(item.provenance))};},url('/quotes/'));
+ grid.setAttribute("aria-busy","false");
+	document.querySelectorAll<HTMLButtonElement|HTMLSelectElement|HTMLInputElement>(".archive-quotes [data-quote-control]").forEach(el=>el.disabled=false);
 
 	// 事件（全局只绑一次；都在 document 上，不受 <main> 替换影响）
 	if (!bound) {
 		bound = true;
+  const modeChanged=()=>{revealedQuote="";if(isQuotePage()){state.page=1;render();}};
+  window.addEventListener(SPOILER_CHANGE_EVENT,modeChanged);
+  window.addEventListener("oregairu:progress-change",modeChanged);
+  document.addEventListener("click",e=>{if((e.target as HTMLElement).closest("#q-spoiler-reveal")&&isQuotePage()&&state.quote){revealedQuote=state.quote;render();}});
+  document.addEventListener("change",e=>{
+   const field=e.target as HTMLSelectElement;
+   if(!isQuotePage())return;
+   if(field.id==="q-source-filter")state.source=provenanceFilter(field.value);
+   else if(field.id==="q-char-select")state.char=field.value;
+   else if(field.id==="q-theme-select")state.theme=field.value;
+   else return;
+   state.quote="";state.page=1;writeURL();render();
+  });
+  window.addEventListener("oregairu:auth",()=>{if(isQuotePage())void refreshFavorites();else{++favoriteEpoch;favoriteIds.clear();favoriteUser=null;}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isQuotePage()&&!busyIds.size)void refreshFavorites();});
+  document.addEventListener("click",e=>{
+   const fav=(e.target as HTMLElement).closest<HTMLButtonElement>("[data-qfav]");
+   if(fav&&!fav.disabled&&isQuotePage())void favoriteQuote(fav.dataset.qfav||"");
+  });
 
 		document.addEventListener("click", (e) => {
 			const t = e.target as HTMLElement;
 			const btn = t.closest(".chip") as HTMLElement | null;
-			if (!btn) return;
+			if (!btn || !isQuotePage()) return;
 			const parent = btn.parentElement;
 			if (!parent) return;
 
 			if (parent.id === "scope-filter") {
 				state.scope = btn.dataset.scope || "all";
-			} else if (parent.id === "char-filter") {
-				state.char = btn.dataset.char || "all";
-			} else if (parent.id === "theme-filter") {
-				state.theme = btn.dataset.theme || "all";
+				state.quote="";
+				if(state.scope==="favorites"&&favoriteState==="guest")window.dispatchEvent(new CustomEvent("oregairu:open-login"));
+				if(state.scope==="favorites"&&favoriteState==="error")void refreshFavorites();
 			} else {
 				return;
 			}
@@ -241,15 +352,15 @@ export async function initQuotes() {
 			render();
 		});
 
-		// 点卡片上的角色名 → 筛选该角色
+		// 主角快捷入口与卡片署名统一使用相同的角色筛选，旧深链保持兼容。
 		document.addEventListener("click", (e) => {
-			const btn = (e.target as HTMLElement).closest("[data-jump-char]") as HTMLElement | null;
-			if (!btn || !document.getElementById("quote-grid")) return;
-			state.char = btn.dataset.jumpChar || "all";
-			state.page = 1;
+			const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("#char-filter [data-role],.archive-quotes [data-jump-char]");
+			if (!btn || btn.disabled || !isQuotePage()) return;
+			state.char = btn.dataset.role || btn.dataset.jumpChar || "all";
+			state.quote="";state.page = 1;
 			writeURL();
 			render();
-			window.scrollTo({ top: 0, behavior: "smooth" });
+			if(btn.dataset.jumpChar)document.querySelector(".q-characters")?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 		});
 
 		// 分页
@@ -275,8 +386,9 @@ export async function initQuotes() {
 			if (el.id !== "q-search") return;
 			window.clearTimeout(timer);
 			timer = window.setTimeout(() => {
+				if(!el.isConnected||!isQuotePage())return;
 				state.q = el.value.trim();
-				state.page = 1;
+				state.quote="";state.page = 1;
 				writeURL();
 				render();
 			}, 180);
@@ -287,6 +399,7 @@ export async function initQuotes() {
 			if (!(e.target as HTMLElement).closest("#q-clear")) return;
 			if (searchInput) searchInput.value = "";
 			state.q = "";
+			state.quote="";
 			state.page = 1;
 			writeURL();
 			render();
@@ -307,5 +420,5 @@ export async function initQuotes() {
 	}
 
 	readURL();
-	render();
+	void refreshFavorites();
 }

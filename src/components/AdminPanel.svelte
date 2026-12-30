@@ -1,24 +1,28 @@
 <script>
- import {onDestroy} from 'svelte';
- let user=null,data=null,loading=true,msg='',updated='';
+ import {onMount} from 'svelte';
+ import MemberAvatar from './MemberAvatar.svelte';
+ let user=null,data=null,loading=true,msg='',updated='',epoch=0;
+ let guestbook=null,commissions=null;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
+  const id=++epoch;
   try{
-   user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;
-   if(!user||user.role!=='admin'){data=null;loading=false;return}
-   const d=await(await fetch('/api/admin/overview',{cache:'no-store'})).json();
-   if(d.error){data=null;msg=d.error}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
-  }catch{msg='加载失败，稍后再试'}
-  loading=false;
+   const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('session unavailable');
+   const identity=await me.json();if(id!==epoch)return;user=identity.user;
+   if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null;msg='';return}
+   void loadCorrespondence(id);
+   const r=await fetch('/api/admin/overview',{cache:'no-store'});const d=await r.json();if(id!==epoch)return;
+   if(!r.ok||d.error){data=null;msg=d.error||'后台暂时无法读取'}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
+  }catch{if(id===epoch){msg='加载失败，稍后再试';data=null}}
+  finally{if(id===epoch)loading=false}
  }
- async function delComment(c){if(!confirm('删除这条评论？'))return;await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load()}
- const timer=typeof window!=='undefined'?setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000):null;
- if(typeof window!=='undefined'){
-  window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+ async function loadCorrespondence(id){
+  const read=async(path)=>{try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}};
+  const [g,c]=await Promise.all([read('/api/guestbook?summary=1'),read('/api/commissions?summary=1&admin=1')]);
+  if(id===epoch&&user?.role==='admin'){guestbook=g;commissions=c}
  }
- onDestroy(()=>timer&&clearInterval(timer));
- load();
+ async function delComment(c){if(!confirm('删除这条评论？'))return;try{const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok){msg='删除失败，请重试。';return}await load()}catch{msg='删除失败，请重试。'}}
+ onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null}load()};const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};load()}};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)}})
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],
@@ -26,22 +30,23 @@
 </script>
 {#if loading}
  <section class="card-base p-10 text-center opacity-60" style="border-radius:var(--radius-large)">加载中… ❄</section>
+{:else if msg&&!user}<section class="card-base p-8 text-center"><p class="msg" role="alert">{msg}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {:else if !user||user.role!=='admin'}
  <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
   <p class="text-4xl mb-3">❄</p>
-  <h1 class="text-xl font-bold">这里什么都没有</h1>
-  <p class="opacity-60 mt-2">{user?'这个页面只有站长能看':'请先用站长邮箱登录'}</p>
+  <h1 class="text-xl font-bold">站长专用入口</h1>
+  <p class="opacity-60 mt-2">{user?(user.adminMfaRequired?'请先完成管理员二次验证。':'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。'):'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+  {#if user?.adminMfaRequired}<div class="gate-actions"><a class="primary" href="/me/security/">完成站长二次验证</a></div>{/if}
+  {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
   <a class="back" href="/">← 回首页</a>
  </section>
 {:else if data}
  <section class="card-base p-5 md:p-8" style="border-radius:var(--radius-large)">
   <div class="flex items-center justify-between flex-wrap gap-3">
-   <div>
-    <h1 class="text-2xl md:text-3xl font-bold">站长后台</h1>
-    <p class="opacity-60 mt-1 text-sm">{user.email} · 管理员{#if updated} · 更新于 {updated}{/if}</p>
-   </div>
+   <div class="admin-ident"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="3.3rem" eager={true}/><div><h1 class="text-2xl md:text-3xl font-bold">站长后台</h1><p class="opacity-60 mt-1 text-sm">{user.email} · 管理员{#if updated} · 更新于 {updated}{/if}</p></div></div>
    <div class="flex gap-2">
     <a class="ghost" href="/admin/">✎ 写文章</a>
+    <a class="ghost" href="/me/security/">账号安全</a>
     <button class="primary" on:click={load}>刷新</button>
    </div>
   </div>
@@ -52,6 +57,11 @@
    {/each}
   </div>
 
+  <h2 class="h">部室通信管理</h2>
+  <div class="management-links">
+   <a href="/guestbook/?view=reports"><div><strong>公开留言簿</strong><small>举报、置顶、精选与内容管理</small></div><span>{guestbook?guestbook.reports+' 条待处理举报':'打开管理'} ↗</span></a>
+   <a href="/admin/commissions/"><div><strong>私密委托箱</strong><small>查收来信、回复、处理与结案</small></div><span>{commissions?commissions.pending+' 封待处理':'打开信箱'} ↗</span></a>
+  </div>
   <h2 class="h">点赞排行</h2>
   {#each data.topLiked as t}
    <div class="row"><span class="truncate">{t.slug}</span><span class="badge">♥ {t.n}</span></div>
@@ -62,7 +72,7 @@
   {#each data.recentComments as c (c.id)}
    <div class="row items-start">
     <span class="min-w-0">
-     <b>{c.nickname||'访客'}</b> <small class="opacity-50">{fmt(c.created_at)} · {c.slug}</small>
+     <span class="admin-author"><MemberAvatar avatarUrl={c.avatarUrl} nickname={c.nickname} size="1.6rem"/><b>{c.nickname||'访客'}</b></span> <small class="opacity-50">{fmt(c.created_at)} · {c.slug}</small>
      <span class="block mt-0.5 break-words">{c.content}</span>
     </span>
     <button class="ghost small danger flex-none" on:click={()=>delComment(c)}>删除</button>
@@ -82,27 +92,36 @@
   <h2 class="h">最近用户 <span class="sub">{data.recentUsers.length} 人</span></h2>
   {#each data.recentUsers as u (u.id)}
    <div class="row">
-    <span class="min-w-0 truncate"><b>{u.nickname||'访客'}</b> <small class="opacity-50">{u.email}</small></span>
+    <div class="admin-user"><MemberAvatar avatarUrl={u.avatarUrl} nickname={u.nickname} size="2rem"/><span class="min-w-0"><b>{u.nickname||'访客'}</b> <small class="opacity-50">{u.email}</small></span></div>
     {#if u.role==='admin'}<span class="badge">管理员</span>{/if}
    </div>
   {/each}
  </section>
+{:else}
+ <section class="card-base p-8 text-center"><h1 class="text-xl font-bold">站长后台暂不可读</h1><p class="msg">{msg||'暂时无法读取站长数据。'}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {/if}
 <style>
- .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)}
- .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--primary);color:#fff;font-weight:800;transition:.15s}
+ .admin-ident,.admin-user,.admin-author{display:flex;align-items:center;gap:.5rem;min-width:0}.admin-ident p,.admin-user span,.admin-author b{overflow-wrap:anywhere}.admin-author{display:inline-flex;vertical-align:middle}.admin-user small{display:block}
+ .management-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+ .management-links a{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border:1px solid var(--line-divider);border-radius:var(--r-lg);padding:.85rem;background:color-mix(in oklab,var(--primary) 5%,var(--card-bg))}
+ .management-links a:hover{border-color:var(--primary)}.management-links strong{display:block}.management-links small{display:block;opacity:.7;font-size:.72rem}
+ .management-links a>span{font-weight:700;font-size:.78rem;color:var(--accent-ink);flex:none}
+ @media(max-width:700px){.management-links{grid-template-columns:1fr}}
+ .gate-actions{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+ .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--accent-ink)}
+ .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:.15s}
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)}
  .ghost{padding:.6rem 1.1rem;border-radius:var(--r-sm);font-weight:700;background:var(--btn-regular-bg);transition:.15s;display:inline-block}
- .ghost:hover{color:var(--primary)}
+ .ghost:hover{color:var(--accent-ink)}
  .ghost.small{padding:.35rem .8rem;font-size:.85rem} .ghost.danger:hover{color:var(--c-pink-dark)}
  .msg{color:var(--c-pink-dark);font-size:.9rem;margin-top:.6rem}
  .stat{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:1.1rem .5rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);transition:.18s}
  .stat:hover{transform:translateY(-2px);box-shadow:var(--sh-blue-sm)}
- .stat .icon{font-size:1.2rem;color:var(--primary)} .stat b{font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums} .stat small{opacity:.55;font-weight:700}
+ .stat .icon{font-size:1.2rem;color:var(--accent-ink)} .stat b{font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums} .stat small{opacity:.55;font-weight:700}
  .h{font-weight:800;font-size:1.1rem;margin:2rem 0 .6rem} .h .sub{font-size:.85rem;font-weight:400;opacity:.5}
  .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.75rem .4rem;border-bottom:1px solid var(--line-divider)}
  
- .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:#fff;background:var(--primary);flex:none}
- .badge.draft{background:#94a3b8}
+ .badge{font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px;color:var(--action-fg);background:var(--action-bg);flex:none}
+ .badge.draft{background:var(--btn-regular-bg);color:var(--base-text)}
  .empty{opacity:.5;padding:1rem 0;text-align:center}
 </style>

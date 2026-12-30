@@ -1,25 +1,184 @@
 ---
-
 import { getEntry, render } from "astro:content";
 import Markdown from "@components/misc/Markdown.astro";
-import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+import club from "../assets/images/exhibition/club.webp";
+import wallpaperCatalog from "../data/hero-wallpapers.json";
 
 const aboutPost = await getEntry("spec", "about");
-
-if (!aboutPost) {
-	throw new Error("About page content not found");
-}
-
-const { Content } = await render(aboutPost);
+if (!aboutPost) throw new Error("About page content not found");
+const { Content, headings } = await render(aboutPost);
+// rehype-autolink-headings appends a visual "#" span to each heading; Astro
+// includes it in headings.text. Strip just that final decorative marker from
+// the directory label, not the slug, so old shared anchors keep working.
+const manualSections = [
+	...headings.filter(h=>h.depth===2).map(h=>({slug:h.slug,label:h.text.replace(/\s*#\s*$/,"").trim()})),
+	{slug:"wallpaper-credits",label:"壁纸来源清单"},
+];
+const routes=[
+	{title:"作品档案",desc:"动画与小说的发行编年",path:"/works/"},
+	{title:"语录档案",desc:"来源分层、核对与收藏",path:"/quotes/"},
+	{title:"奉仕部",desc:"角色互动与部室通信",path:"/club/"},
+	{title:"春学专栏",desc:"作品解读与站长新文",path:"/articles/"},
+	{title:"视觉档案",desc:"壁纸、海报与馆藏插画",path:"/gallery/"},
+	{title:"馆藏索引",desc:"按发表年份检索文章",path:"/archive/"},
+];
 ---
-<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
-        <div class="card-base z-10 px-9 py-6 relative w-full ">
-            <Markdown class="mt-2">
-                <Content />
-            </Markdown>
-        </div>
-    </div>
+<MainGridLayout exhibit={true} title="关于与来源说明" description="春物非官方档案馆的站点定位、资料来源、制作原则和版权声明">
+	<div class="exhibit-page exhibit-content about-museum">
+		<a class="exhibit-link" href={url("/")}>首页 / 关于与来源说明</a>
+		<header class="about-banner">
+			<img src={club.src} width={club.width} height={club.height} alt="" decoding="async" />
+			<div class="about-banner-text">
+				<p>OREGAIRU FAN ARCHIVE <span>档案馆手册</span></p>
+				<h1>关于本站<span>。</span></h1>
+				<p>从阅读笔记出发，留下一间可以重返春物的奉仕部。<br/>关于我们收录什么、如何校对，以及这些素材从哪里来。</p>
+				<div class="about-banner-links"><a href={url("/changelog/")}>站点更新历程 ↗</a><a href="https://github.com/Liu233jh/oregairu-fuwari" target="_blank" rel="noopener noreferrer">项目源码 ↗</a></div>
+			</div>
+			<span class="about-banner-label" aria-hidden="true">FAN-MADE · 非官方</span>
+		</header>
+		<div class="about-overview">
+		<section class="about-environment" aria-label="站点环境">
+			<div>
+				<span class="about-caption">站点版本 · ENVIRONMENT</span>
+				<h2>两套环境，一个档案馆。</h2>
+				<p>正式服与先行体验服各自部署、账号和业务数据隔离。体验服功能须经站长验收后才能进入正式服；账号不能直接跨环境通用。</p>
+			</div>
+			<div class="about-env-links">
+				<a href="https://oregairu.top/" data-no-swup><strong>正式服</strong><span>oregairu.top ↗</span></a>
+				<a href="https://preview.oregairu.top/" data-no-swup><strong>先行体验服</strong><span>preview.oregairu.top ↗</span></a>
+			</div>
+		</section>
+		<section class="about-map" aria-label="档案馆导览">
+			<div class="about-section-title"><h2>馆内导览</h2><span>THE COLLECTION</span></div>
+			<div class="about-route-grid">{routes.map((route,i)=><a href={url(route.path)}><span class="route-number">{String(i+1).padStart(2,"0")}</span><div><strong>{route.title}</strong><small>{route.desc}</small></div><span class="route-arrow" aria-hidden="true">↗</span></a>)}</div>
+		</section>
+		</div>
+		<section class="about-record" aria-label="完整站点说明">
+			<div class="about-section-title about-record-heading"><h2>来源与维护手册</h2><a href={url("/changelog/")}>查看建设历程 ↗</a></div>
+			<details class="about-mobile-toc">
+				<summary><strong>手册目录</strong><span>{manualSections.length} 章</span></summary>
+				<nav aria-label="手册章节（移动端）">
+					{manualSections.map((section,i)=><a href={"#"+section.slug} data-no-swup><span aria-hidden="true">{String(i+1).padStart(2,"0")}</span>{section.label}</a>)}
+				</nav>
+			</details>
+			<div class="about-record-grid">
+				<nav class="about-toc" aria-label="手册章节">
+					<div class="about-toc-head"><strong>手册目录</strong><span>{manualSections.length} 章</span></div>
+					{manualSections.map((section,i)=><a href={"#"+section.slug} data-no-swup><span aria-hidden="true">{String(i+1).padStart(2,"0")}</span>{section.label}</a>)}
+				</nav>
+				<div class="about-copy">
+					<Markdown class="about-markdown"><Content /></Markdown>
+					<section class="wallpaper-credits" id="wallpaper-credits" aria-labelledby="wallpaper-heading">
+						<h2 id="wallpaper-heading">壁纸来源清单</h2>
+						<p>首页六幅壁纸源于站长提供的本地合集；展柜中保留了对应的创意工坊页面。压缩后的静态图仅作站内预览，未确认公开再分发授权前不提供原文件下载。</p>
+						<ul>{wallpaperCatalog.map(scene=><li><span>{scene.title}</span><a href={"https://steamcommunity.com/sharedfiles/filedetails/?id="+scene.workshop} target="_blank" rel="noopener noreferrer">来源 #{scene.workshop} ↗</a></li>)}</ul>
+						<p>其它视觉材料见<a class="exhibit-link" href={url("/gallery/")}>视觉档案</a>中的逐项来源。版权、归属或出处如有问题，欢迎通过<a class="exhibit-link" href={url("/commissions/")}>奉仕部委托箱</a>或本页公开联系方式反馈。</p>
+					</section>
+				</div>
+			</div>
+		</section>
+	</div>
 </MainGridLayout>
+<style>
+	.about-museum{--about-line:color-mix(in oklab,var(--primary) 14%,var(--line-divider));--about-ink:var(--accent-ink)}
+	.about-museum.exhibit-page.exhibit-content{max-width:1120px}
+	/* Sticky only when the About page is mounted; overflow:hidden on the
+	   shared main would otherwise trap it in a non-scrolling ancestor. */
+	:global(#main-grid > main:has(.about-museum)){overflow:visible;overflow:clip}
+	.about-banner{min-height:10.6rem;position:relative;display:flex;align-items:center;padding:1.05rem clamp(1rem,3vw,2rem);border-radius:.95rem;isolation:isolate;overflow:hidden;background:#24374b;color:#fff}
+	.about-banner img{position:absolute;inset:0 0 0 auto;width:64%;height:100%;object-fit:cover;object-position:55% 43%;z-index:-2}
+	.about-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1d3046 3%,#23394f 37%,#263d52a9 61%,#26374b24 100%);z-index:-1}
+	.about-banner-text{max-width:37rem}
+	.about-banner-text>p:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;font-size:.66rem;font-weight:800;letter-spacing:.12em;color:#c5dff4}
+	.about-banner-text>p:first-child span{border-left:1px solid #88b4d3;padding-left:.65rem;font-size:.73rem;font-weight:600;letter-spacing:.06em}
+	.about-banner h1{font-size:clamp(2.1rem,4.2vw,3rem);line-height:1.15;font-weight:850;margin:.28rem 0 .42rem}
+	.about-banner h1 span{color:#8fc4ee}
+	.about-banner-text>p{font-size:.87rem;line-height:1.65;color:#e9f3fa}
+	.about-banner-links{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.55rem}
+	.about-banner-links a{color:#e9f6ff;font-size:.77rem;font-weight:750;padding:.35rem .65rem;border:1px solid #c0ddf076;border-radius:.3rem;background:#2034495a}
+	.about-banner-links a:hover{background:#243d56}
+	.about-banner-label{position:absolute;right:.9rem;bottom:.9rem;background:#15283ad9;border:1px solid #aecbe974;padding:.35rem .55rem;font-size:.58rem;font-weight:750;letter-spacing:.06em}
+	.about-overview{display:grid;grid-template-columns:minmax(15rem,.82fr) minmax(0,1.4fr);gap:1rem;margin:.78rem 0 1.05rem;align-items:stretch}
+	.about-environment{display:flex;flex-direction:column;justify-content:center;gap:.55rem;padding:.75rem .85rem;background:var(--card-bg);border:1px solid var(--about-line);border-radius:.66rem}
+	.about-environment>div:first-child{min-width:0}
+	.about-caption{display:block;color:var(--about-ink);font-size:.62rem;font-weight:750;letter-spacing:.1em}
+	.about-environment h2{font-size:1.18rem;font-weight:800;line-height:1.3;margin:.28rem 0}
+	.about-environment p{color:var(--text-75);font-size:.79rem;line-height:1.55}
+	.about-env-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+	.about-env-links a{display:block;padding:.36rem .45rem;border-left:2px solid var(--primary);background:color-mix(in oklab,var(--btn-regular-bg) 65%,var(--card-bg));border-radius:.25rem;min-width:0}
+	.about-env-links strong,.about-env-links span{display:block;overflow-wrap:anywhere}
+	.about-env-links strong{font-size:.83rem}
+	.about-env-links span{font-size:.62rem;color:var(--about-ink);margin-top:.15rem;overflow-wrap:anywhere}
+	.about-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:.65rem;padding:.2rem 0 .5rem;border-bottom:1px solid var(--about-line)}
+	.about-section-title h2{font-size:1.25rem;font-weight:850;line-height:1.3}
+	.about-section-title span,.about-section-title a{color:var(--about-ink);font-weight:750;font-size:.68rem;letter-spacing:.08em}
+	.about-map{min-width:0;margin:0}
+	.about-route-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 .6rem}
+	.about-route-grid a{display:flex;align-items:center;gap:.4rem;padding:.62rem .22rem;border-bottom:1px solid var(--about-line)}
+	.route-number{font-size:.75rem;font-weight:750;color:var(--about-ink);font-variant-numeric:tabular-nums}
+	.about-route-grid a strong,.about-route-grid a small{display:block;overflow-wrap:anywhere}
+	.about-route-grid a strong{font-size:.89rem;font-weight:750}
+	.about-route-grid a small{color:var(--text-75);font-size:.66rem;margin-top:.12rem}
+	.route-arrow{margin-left:auto;color:var(--about-ink);font-size:.79rem}
+	.about-route-grid a:hover strong{color:var(--about-ink)}
+	.about-record-grid{display:grid;grid-template-columns:minmax(8.4rem,10rem) minmax(0,1fr);gap:1rem;align-items:start;margin-top:.75rem}
+	.about-mobile-toc{display:none}
+	.about-toc{position:sticky;top:5.2rem;display:flex;flex-direction:column;gap:.18rem;padding:.65rem;background:var(--card-bg);border:1px solid var(--about-line);border-radius:.65rem;max-height:calc(100dvh - 6rem);overflow:auto}
+	.about-toc-head{display:flex;align-items:center;justify-content:space-between;gap:.3rem;padding:0 .15rem .45rem;border-bottom:1px solid var(--about-line);margin-bottom:.18rem}
+	.about-toc-head strong{font-size:.8rem;font-weight:800;color:var(--text-90)}
+	.about-toc-head span{font-size:.65rem;color:var(--about-ink);white-space:nowrap}
+	.about-toc a,.about-mobile-toc nav a{display:flex;align-items:baseline;gap:.42rem;min-width:0;border-radius:.35rem;padding:.44rem .22rem;font-size:.75rem;line-height:1.35;color:var(--text-90);overflow-wrap:anywhere}
+	.about-toc a span,.about-mobile-toc nav a span{font-size:.62rem;font-weight:750;color:var(--about-ink);font-variant-numeric:tabular-nums;flex:none}
+	.about-toc a:hover,.about-mobile-toc nav a:hover{color:var(--about-ink);background:var(--btn-regular-bg)}
+	.about-copy{min-width:0;padding:clamp(.9rem,2.1vw,1.55rem);border-radius:.75rem;background:var(--card-bg);border:1px solid var(--about-line)}
+	.about-copy :global(.about-markdown){font-size:.90rem;line-height:1.7;color:var(--text-90);overflow-wrap:anywhere}
+	.about-copy :global(.about-markdown h2){scroll-margin-top:5.5rem;font-size:1.27rem;line-height:1.35;font-weight:800;margin:1.4rem 0 .6rem;padding-left:.62rem;border-left:3px solid var(--primary);color:var(--text-90)}
+	.about-copy :global(.about-markdown h2:first-child){margin-top:0}
+	/* The real headings keep their id attributes. Hide the decorative anchor
+	   glyph locally; the index above offers stable links to each section. */
+	.about-copy :global(.about-markdown h2 .anchor){display:none}
+	.about-copy :global(.about-markdown p){margin:.62rem 0}
+	.about-copy :global(.about-markdown ul){margin:.6rem 0}
+	.about-copy :global(.about-markdown li){margin:.22rem 0}
+	.about-copy :global(.about-markdown table){width:100%;font-size:.83rem;table-layout:auto;margin:.6rem 0 .85rem}
+	.about-copy :global(.about-markdown th),.about-copy :global(.about-markdown td){overflow-wrap:anywhere;padding:.45rem .42rem;vertical-align:top}
+	.about-copy :global(.about-markdown thead th){background:color-mix(in oklab,var(--btn-regular-bg) 70%,var(--card-bg));color:var(--text-90)}
+	.about-copy :global(.about-markdown th:first-child),.about-copy :global(.about-markdown td:first-child){min-width:3.3rem}
+	.wallpaper-credits{border-top:1px solid var(--about-line);padding-top:1.1rem;margin-top:1.2rem;scroll-margin-top:5.5rem}
+	.wallpaper-credits h2{font-size:1.4rem;font-weight:800;margin-bottom:.4rem}
+	.wallpaper-credits p{font-size:.85rem;line-height:1.7;color:var(--text-75)}
+	.wallpaper-credits ul{margin:.65rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem .8rem}
+	.wallpaper-credits li{display:flex;flex-direction:column;gap:.18rem;padding:.4rem .1rem .5rem;border-bottom:1px solid var(--about-line);font-size:.84rem;font-weight:650;overflow-wrap:anywhere}
+	.wallpaper-credits li a{font-size:.69rem;color:var(--about-ink)}
+	a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+	@media(max-width:900px){
+		.about-overview{grid-template-columns:minmax(0,1fr);gap:.75rem;margin:.65rem 0 .9rem}
+		.about-environment{padding:.65rem .72rem;gap:.45rem}
+		.about-env-links a{padding:.45rem .55rem}
+		.about-record-grid{display:block;margin-top:.55rem}
+		.about-toc{display:none}
+		.about-mobile-toc{display:block;margin-top:.65rem;border:1px solid var(--about-line);background:var(--card-bg);border-radius:.55rem}
+		.about-mobile-toc summary{display:flex;align-items:center;gap:.55rem;cursor:pointer;padding:.7rem .75rem;list-style:none}
+		.about-mobile-toc summary::-webkit-details-marker{display:none}
+		.about-mobile-toc summary strong{font-size:.83rem;font-weight:800;color:var(--text-90)}
+		.about-mobile-toc summary span{margin-left:auto;color:var(--about-ink);font-size:.7rem}
+		.about-mobile-toc summary::after{content:"▾";color:var(--about-ink);font-size:.8rem}
+		.about-mobile-toc[open] summary::after{content:"▴"}
+		.about-mobile-toc nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem;padding:.2rem .65rem .6rem;border-top:1px solid var(--about-line)}
+		.about-mobile-toc nav a{min-height:2.2rem;align-items:center}
+		.about-mobile-toc summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+	}
+	@media(max-width:640px){
+		.about-banner{min-height:9.2rem;padding:.85rem .82rem}.about-banner img{width:83%}.about-banner::after{background:linear-gradient(90deg,#1d3046 2%,#23394fe0 38%,#263d5269 100%)}.about-banner-label{display:none}.about-banner-text>p:last-of-type{font-size:.73rem}.about-banner h1{font-size:2rem}
+		.about-banner-links{gap:.42rem}.about-banner-links a{font-size:.68rem;padding:.3rem .45rem}
+		.about-route-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .45rem}
+		.about-route-grid a{gap:.3rem;padding:.48rem .08rem}.about-route-grid a small{font-size:.65rem}
+		.about-copy{padding:.72rem}
+		.about-copy :global(.about-markdown){font-size:.83rem;line-height:1.65}
+		.about-copy :global(.about-markdown h2){font-size:1.14rem;margin:1.1rem 0 .55rem}
+		.about-copy :global(.about-markdown table){font-size:.73rem}.about-copy :global(.about-markdown th),.about-copy :global(.about-markdown td){padding:.32rem .22rem}
+		.wallpaper-credits ul{grid-template-columns:1fr}
+	}
+</style>

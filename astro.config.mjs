@@ -1,3 +1,4 @@
+import "./scripts/assemble-wallpaper-media.mjs";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import tailwind from "@astrojs/tailwind";
@@ -70,10 +71,11 @@ export default defineConfig({
 			animationClass: "transition-swup-", // see https://swup.js.org/options/#animationselector
 			// the default value `transition-` cause transition delay
 			// when the Tailwind class `transition-all` is used
-			containers: ["main", "#toc"],
-			smoothScrolling: true,
+			containers: ["main", "#sidebar", "#toc"],
+			smoothScrolling: false,
 			cache: true,
-			preload: false,
+			preload: { hover: true, visible: false },
+			loadOnIdle: false,
 			accessibility: true,
 			updateHead: true,
 			updateBodyClass: false,
@@ -132,7 +134,7 @@ export default defineConfig({
 			}
 		}),
         svelte(),
-		sitemap({ filter: page => !/\/(?:admin(?:\/panel)?|me)\/?$/.test(new URL(page).pathname) }),
+		sitemap({ filter: page => !/\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/[^/]+)*|commissions)\/?$/.test(new URL(page).pathname) && !new URL(page).pathname.includes("/qa/") && !/\/404(?:\.html)?\/?$/.test(new URL(page).pathname) }),
 		// Keystatic 本地写作界面：http://localhost:4321/keystatic
 		...(IS_CF_PAGES ? [] : [react(), markdoc(), keystatic()]),
 	],

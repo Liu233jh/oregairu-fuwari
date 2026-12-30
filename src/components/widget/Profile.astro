@@ -4,46 +4,89 @@ import { profileConfig } from "../../config";
 import { url } from "../../utils/url-utils";
 import ImageWrapper from "../misc/ImageWrapper.astro";
 
+// The original Fuwari Profile represents the blog author. This site instead has
+// a fictional character as the collection's guide; maintainer/contact details
+// belong in the About page and footer, not in a role-character card.
 const config = profileConfig;
+const routes = [
+	{ name: "她的语录", icon: "fa6-solid:quote-left", path: "/quotes/?char=yukino", detail: "按角色浏览" },
+	{ name: "雪乃档案", icon: "fa6-solid:id-card", path: "/character/", detail: "人物资料" },
+	{ name: "部室互动", icon: "fa6-solid:door-open", path: "/club/", detail: "进入奉仕部" },
+];
 ---
-<div class="card-base p-3">
-    <a aria-label="Go to About Page" href={url('/about/')}
-       class="group block relative mx-auto mt-1 lg:mx-0 lg:mt-0 mb-3
-       max-w-[12rem] lg:max-w-none overflow-hidden rounded-xl active:scale-95">
-        <div class="absolute transition pointer-events-none group-hover:bg-black/30 group-active:bg-black/50
-        w-full h-full z-50 flex items-center justify-center">
-            <Icon name="fa6-regular:address-card"
-                  class="transition opacity-0 scale-90 group-hover:scale-100 group-hover:opacity-100 text-white text-5xl">
-            </Icon>
-        </div>
-        <ImageWrapper width={384} src={config.avatar || ""} alt="Profile Image of the Author" class="mx-auto lg:w-full h-full lg:mt-0 "></ImageWrapper>
-    </a>
-    <div class="px-2">
-        <div class="font-bold text-xl text-center mb-1 dark:text-neutral-50 transition">{config.name}</div>
-        <div class="h-1 w-5 bg-[var(--primary)] mx-auto rounded-full mb-2 transition"></div>
-        <div class="text-center text-neutral-400 mb-2.5 transition">{config.bio}</div>
-        <div class="flex flex-wrap gap-2 justify-center mb-1">
-            {/*
-              ⚠️ 原来这里写的是 href={item.url}，**没走 url()**。
-                 部署到 GitHub Pages 项目页（有 base）之后，配置里那两个站内链接
-                （/quotes/、/character/）就会指向站点根 → 404。
-                 外链（如 B 站）要保持原样，所以只对以单个 / 开头的做前缀。
-            */}
-            {config.links.length > 1 && config.links.map(item =>
-                    <a rel="me" aria-label={item.name}
-                       href={item.url.startsWith('/') && !item.url.startsWith('//') ? url(item.url) : item.url}
-                       target="_blank" class="btn-regular rounded-lg h-10 w-10 active:scale-90">
-                        <Icon name={item.icon} class="text-[1.5rem]"></Icon>
-                    </a>
-            )}
-            {config.links.length == 1 && <a rel="me" aria-label={config.links[0].name}
-                                            href={config.links[0].url.startsWith('/') && !config.links[0].url.startsWith('//') ? url(config.links[0].url) : config.links[0].url}
-                                            target="_blank"
-                                            class="btn-regular rounded-lg h-10 gap-2 px-3 font-bold active:scale-95">
-                <Icon name={config.links[0].icon} class="text-[1.5rem]"></Icon>
-                {config.links[0].name}
-            </a>}
-        </div>
-    </div>
-</div>
+<section class="card-base club-guide" aria-labelledby="club-guide-heading">
+	<div class="guide-label"><span aria-hidden="true"></span>CLUBROOM / GUIDE</div>
+	<div class="guide-identity">
+		<ImageWrapper width={192} src={config.avatar || ""} alt="雪之下雪乃的角色插画" class="guide-portrait" />
+		<div class="guide-copy">
+			<h2 id="club-guide-heading">奉仕部导览</h2>
+			<p class="guide-name">{config.name}</p>
+			<p class="guide-role">{config.bio}</p>
+		</div>
+	</div>
+	<nav class="guide-links" aria-label="雪乃与奉仕部的相关展区">
+		{routes.map((route) => (
+			<a href={url(route.path)}>
+				<Icon name={route.icon} class="guide-icon" aria-hidden="true" />
+				<span class="guide-link-text">
+					<strong>{route.name}</strong>
+					<small>{route.detail}</small>
+				</span>
+				<span class="guide-arrow" aria-hidden="true">↗</span>
+			</a>
+		))}
+	</nav>
+</section>
 
+<style>
+	.club-guide {
+		--guide-ink: var(--accent-ink);
+		--guide-line: color-mix(in oklab, var(--primary) 13%, var(--line-divider));
+		padding: .95rem;
+		border: 1px solid var(--guide-line);
+	}
+	.guide-label {
+		display:flex; align-items:center; gap:.35rem; margin-bottom:.75rem;
+		font-size:.59rem; font-weight:750; letter-spacing:.1em; color:var(--guide-ink);
+	}
+	.guide-label span {
+		width:.35rem; height:.35rem; border-radius:50%; background:currentColor; flex:none;
+	}
+	.guide-identity { display:flex; align-items:center; gap:.7rem; min-width:0; }
+	.guide-identity :global(.guide-portrait) {
+		width:4.65rem; height:4.65rem; flex:0 0 4.65rem; border-radius:.6rem;
+		border:1px solid var(--guide-line); background:var(--btn-regular-bg);
+	}
+	.guide-copy { min-width:0; }
+	.guide-copy h2 { font-size:1rem; line-height:1.4; color:var(--text-90); font-weight:800; }
+	.guide-name { margin-top:.2rem; font-size:.78rem; color:var(--guide-ink); font-weight:700; }
+	.guide-role { margin-top:.14rem; font-size:.67rem; line-height:1.5; color:var(--text-75); }
+	.guide-links { margin-top:.9rem; border-top:1px solid var(--guide-line); }
+	.guide-links a {
+		display:flex; align-items:center; gap:.55rem; min-height:44px;
+		padding:.5rem .25rem; color:var(--text-90); text-decoration:none;
+		border-bottom:1px solid var(--guide-line);
+	}
+	.guide-links a:last-child { border-bottom:0; padding-bottom:.25rem; }
+	.guide-links a:hover { background:color-mix(in oklab,var(--guide-ink) 5%,var(--card-bg)); color:var(--guide-ink); }
+	.guide-links a:focus-visible { outline:2px solid var(--primary); outline-offset:2px; border-radius:.35rem; }
+	.guide-icon { width:.93rem; height:.93rem; flex:none; color:var(--guide-ink); }
+	.guide-link-text { flex:1; min-width:0; }
+	.guide-link-text strong { display:block; font-size:.8rem; font-weight:700; line-height:1.25; }
+	.guide-link-text small { display:block; font-size:.65rem; line-height:1.35; color:var(--text-75); margin-top:.17rem; }
+	.guide-arrow { font-size:.72rem; color:var(--guide-ink); flex:none; }
+	@media (max-width:1023px) {
+		.club-guide { padding:.8rem .85rem; }
+		.guide-label { margin-bottom:.5rem; }
+		.guide-identity :global(.guide-portrait) { width:3.8rem; height:3.8rem; flex-basis:3.8rem; }
+		.guide-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.2rem; margin-top:.55rem; }
+		.guide-links a { padding:.55rem .25rem; border-bottom:0; gap:.35rem; }
+		.guide-links a:last-child { padding-bottom:.55rem; }
+		.guide-link-text small,.guide-arrow { display:none; }
+		.guide-link-text strong { font-size:.75rem; }
+	}
+	@media(max-width:350px) {
+		.guide-links a { gap:.23rem; padding-inline:.1rem; }
+		.guide-icon { width:.8rem; height:.8rem; }
+	}
+</style>

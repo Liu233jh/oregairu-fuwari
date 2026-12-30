@@ -1,10 +1,53 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+/novel-covers/v1/*
+  Cache-Control: public, max-age=31536000, immutable
+/vendor/katex/0.16.27/*
+  Cache-Control: public, max-age=31536000, immutable
 /favicon/*
   Cache-Control: public, max-age=2592000
+/avatars/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /pagefind/*
   Cache-Control: public, max-age=86400
 /api/*
   Cache-Control: no-store
 /live2d/*
   Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+# The fixed preview alias is not a production indexing target.
+https://preview.oregairu.top/*
+  X-Robots-Tag: noindex, nofollow
+
+# The moving preview alias must revalidate hashed assets during deployment propagation.
+https://preview.oregairu.top/_astro/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/hero-wallpapers/v1/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Preview media must revalidate: a stale edge can briefly serve an HTML fallback
+# for a newly deployed filename. Never cache that response for a year.
+https://preview.oregairu.top/hero-wallpapers/v1/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Error document itself is never a canonical/indexable page.
+# Unknown content and asset requests receive this document with HTTP 404.
+/404
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/404.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/me/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+/commissions/*
+  X-Robots-Tag: noindex, nofollow
+/qa/*
+  X-Robots-Tag: noindex, nofollow

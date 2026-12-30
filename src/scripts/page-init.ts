@@ -12,34 +12,47 @@
  */
 
 let live2dMod:any=null;
-import { initQuotes } from "./quotes-page";
-import { initHeroTyping, destroyHeroTyping } from "./hero-typing";
-import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
-import { initPageBleed, destroyPageBleed } from "./page-bleed";
+let quoteModule: Promise<typeof import("./quotes-page")> | null = null;
+import { initHeroWallpaper } from "./hero-wallpaper";
+import { initHeroTyping } from "./hero-typing";
+import { initHeroScroll } from "./hero-scroll";
 
 let scheduled = false;
+let dispatchVersion = 0;
+// Swup emits content:replace, page:view and popstate. Only a replacement
+// of the actual main DOM requires remounting the page-owned controllers.
+let initializedMain: HTMLElement | null | undefined;
 
 async function dispatch() {
-	// 先清理上一页遗留的实例（避免 Pixi 内存泄漏 / 定时器空转 / 监听器堆积）
-	live2dMod?.destroyLive2D();
-	destroyHeroTyping();
-	destroyHeroScroll();
-	destroyPageBleed();
-
-	// 再按当前 DOM 判断该初始化什么
-	// （这些都是幂等的：不在对应页面时直接 return）
-	try {
-		await initQuotes();
-	} catch (err) {
-		console.error("[page-init] quotes", err);
+	const main = document.querySelector<HTMLElement>("main");
+	if (main === initializedMain) return;
+	initializedMain = main;
+	const version = ++dispatchVersion;
+	const root = document.querySelector('.l2d-console:not([data-layout-preview="true"])');
+	// Live2D owns the root; repeated Swup events for identical DOM must not
+	// destroy its canvas. Unmount immediately on navigation away.
+	if (!root) live2dMod?.destroyLive2D();
+	else if (live2dMod) live2dMod.initLive2D();
+	else {
+		import("./live2d-page").then(m=>{
+			live2dMod = m;
+			if (document.querySelector('.l2d-console:not([data-layout-preview="true"])') === root) m.initLive2D();
+		}).catch(err=>console.error("[page-init] live2d",err));
 	}
-
+	initHeroWallpaper();
+	// Both init functions clean up the previously bound node themselves.
 	initHeroTyping();
 	initHeroScroll();
-	initPageBleed();
-	if (document.querySelector(".l2d-stage")) {
-		// Live2D 是角色页主内容：立即加载，不等空闲（旧版 idle 最多白等 1.5s）
-		import("./live2d-page").then(m=>{live2dMod=m;return m.initLive2D();}).catch((err)=>console.error("[page-init] live2d",err));
+	if (document.getElementById("quote-grid")) {
+		try {
+			quoteModule ??= import("./quotes-page").catch(e=>{quoteModule=null;throw e});
+			const m=await quoteModule;
+			if(version===dispatchVersion) await m.initQuotes();
+		} catch(err) {
+			// Permit retry after a failed module import, without invalidating a newer page.
+			if (version === dispatchVersion) initializedMain = undefined;
+			console.error("[page-init] quotes",err);
+		}
 	}
 }
 
@@ -79,7 +92,12 @@ function boot() {
 
 // 悬停/触摸角色链接即预热运行时+模型，点进去时已在缓存里
 const warmed = new Set<string>();
+const runtimeWarmed = new Set<string>();
 function warmLive2D(href: string) {
+	// The unified stage owns its own near-viewport loading and role selection.
+	if (document.querySelector('.l2d-console[data-selectable="true"]')) return;
+	const connection = (navigator as any).connection;
+	if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
 	const map: Record<string,string> = { "/character/":"yukino", "/yui/":"yui", "/iroha/":"iroha" };
 	const key = Object.keys(map).find(k => href.endsWith(k));
 	if (!key || warmed.has(key)) return;
@@ -87,16 +105,21 @@ function warmLive2D(href: string) {
 	const base = href.slice(0, -key.length);
 	const name = map[key];
 	for (const src of ["pixi.min.js","live2dcubismcore.min.js","cubism4.min.js"]) {
-		const l=document.createElement("link"); l.rel="preload"; l.as="script"; l.href=`${base}/live2d/runtime/${src}`; document.head.appendChild(l);
+		const href=`${base}/live2d/runtime/${src}`;
+		if (runtimeWarmed.has(href)) continue;
+		runtimeWarmed.add(href);
+		const l=document.createElement("link"); l.rel="preload"; l.as="script"; l.href=href; l.setAttribute("fetchpriority","low"); document.head.appendChild(l);
 	}
 	const model=`${base}/live2d/models/${name}/${name}_seihuku.model3.json`;
-	fetch(model).then(r=>r.json()).then(j=>{
+	fetch(model,{priority:"low"} as RequestInit).then(r=>r.json()).then(j=>{
 		const dir=model.slice(0, model.lastIndexOf("/")+1);
 		const files=[j?.FileReferences?.Moc, ...(j?.FileReferences?.Textures||[])].filter(Boolean);
-		for (const f of files) fetch(dir+f).catch(()=>{});
+		for (const f of files) fetch(dir+f,{priority:"low"} as RequestInit).catch(()=>{});
 	}).catch(()=>{});
 }
-document.addEventListener("pointerover", (e)=>{ const a=(e.target as HTMLElement).closest?.("a"); if(a) warmLive2D(a.href); }, {passive:true});
+let warmTimer:ReturnType<typeof setTimeout>|undefined;
+document.addEventListener("pointerover", (e)=>{ const a=(e.target as HTMLElement).closest?.("a"); if(warmTimer!==undefined)clearTimeout(warmTimer); if(a)warmTimer=setTimeout(()=>warmLive2D(a.href),180); }, {passive:true});
+document.addEventListener("pointerout",()=>{if(warmTimer!==undefined)clearTimeout(warmTimer)},{passive:true});
 document.addEventListener("touchstart", (e)=>{ const a=(e.target as HTMLElement).closest?.("a"); if(a) warmLive2D(a.href); }, {passive:true});
 
 boot();

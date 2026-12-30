@@ -1,10 +1,12 @@
 ---
+import SpoilerGate from "../components/SpoilerGate.astro";
+import {articleSpoilerRequirement,quoteSpoilerRequirement} from "../scripts/spoiler-policy";
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import Live2DConsole from "../components/Live2DConsole.astro";
-import { pickTopQuotes, countQuotes, countStrongQuotes } from "../scripts/quote-pick";
+import { pickTopQuotes, countQuotes, quoteAudit, quoteId } from "../scripts/quote-pick";
 import { LIVE2D_CHARACTERS } from "../scripts/live2d-model-info";
 
 // 角色印象色（雪乃蓝 / 结衣粉 / 一色黄）注入成 CSS 变量，供头部标签使用
@@ -18,8 +20,6 @@ const charThemeVars = [
 const quotes = await getCollection("quotes");
 const yuiQuotes = pickTopQuotes(quotes, "yui", 6);
 const yuiTotal = countQuotes(quotes, "yui");
-// 「她说」只显示达到金句门槛的（人工精选 / 网络核实 / 萌娘语录段）
-const yuiStrong = countStrongQuotes(quotes, "yui");
 
 const PROFILE = [
 	["姓名", "由比滨结衣（由比ヶ浜 結衣）"],
@@ -34,7 +34,7 @@ const PROFILE = [
 ];
 ---
 
-<MainGridLayout title="由比滨结衣" description="由比滨结衣 · Live2D 角色页">
+<MainGridLayout exhibit={true} title="由比滨结衣" description="由比滨结衣 · Live2D 角色页">
 	<div class="mb-6 flex items-end justify-between flex-wrap gap-3">
 		<div>
 			<h1 class="text-3xl font-bold mb-1">由比滨结衣</h1>
@@ -48,6 +48,7 @@ const PROFILE = [
 		</div>
 	</div>
 
+	<div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
 	<Live2DConsole character="yui" />
 
 	<!-- ══ 资料 ══ -->
@@ -70,31 +71,32 @@ const PROFILE = [
 			<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
 				<Icon name="fa6-solid:heart" class="text-[var(--c-pink)]" /> 性格分析
 			</h2>
-			<div class="space-y-3 text-sm leading-relaxed text-90">
-				<p><strong class="text-[var(--c-pink-dark)]">读空气的人</strong> —— 全作最会看气氛的角色。别人还没开口，她就已经知道对方想要什么，然后先一步配合上去。</p>
-				<p><strong class="text-[var(--c-pink-dark)]">习惯性讨好</strong> —— 为了不让关系变坏，会把自己的真心往后放。「只要大家开心就好」既是她的温柔，也是她的自我压抑。</p>
-				<p><strong class="text-[var(--c-blue-deep)]">其实很坚强</strong> —— 被拒绝、被误解、被冷落之后，她还是会第二天照常笑着出现。原作的成长线就是她学会「说出自己想要的」。</p>
-				<p><strong class="text-[var(--c-blue-deep)]">料理与点心</strong> —— 侍奉部的常驻投喂担当。做饼干、做饭团，用食物表达那些说不出口的话。</p>
-				<p><strong class="text-[var(--c-blue-deep)]">对雪乃的执着</strong> —— 一开始是仰慕，后来是并肩。她是唯一能把雪乃从「正确」里拽出来的人之一。</p>
-			</div>
+			<SpoilerGate rule={articleSpoilerRequirement("character-guide")}><div class="space-y-3 text-sm leading-relaxed text-90">
+				<p><strong class="text-[var(--c-pink-dark)]">读空气的人</strong> —— 很在意对话中的沉默和他人的反应，常主动缓和尴尬，但也会误判。</p>
+				<p><strong class="text-[var(--c-pink-dark)]">习惯性讨好</strong> —— 为了维持关系，她常推迟表达自身愿望。动画后半段，她开始正视这种做法的代价。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">其实很坚强</strong> —— 她能够在不确定的关系中继续主动联系朋友，却不意味着每一次笑容都没有代价。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">料理与点心</strong> —— 第一话的饼干委托便是她进入奉仕部的契机，日常相处也常借助这样的小事展开。</p>
+				<p><strong class="text-[var(--c-blue-deep)]">与雪乃的友谊</strong> —— 结衣与雪乃的友谊是三人故事的一条重要主线，并不只是恋爱竞争的背景。</p>
+			</div></SpoilerGate>
 		</div>
 	</div>
 
-	<!-- ══ 结衣语录 ══ -->
+	<!-- ══ 结衣语录候选 ══ -->
 	<div class="mb-8">
 		<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-			<Icon name="fa6-solid:quote-left" class="text-[var(--c-pink)]" /> 她说
-			<span class="text-xs font-normal text-50">（{ yuiQuotes.length > 0 ? `${yuiQuotes.length} 句金句` : "暂无" } · 库里共 {yuiTotal} 条）</span>
+			<Icon name="fa6-solid:quote-left" class="text-[var(--c-pink)]" /> 角色语录候选
+			<span class="text-xs font-normal text-50">（{ yuiQuotes.length > 0 ? `${yuiQuotes.length} 条展示` : "暂无" } · 库里共 {yuiTotal} 条）</span>
 			<a href={url("/quotes/?char=yui")} class="text-xs font-normal link-underline text-50 ml-auto">查看全部 →</a>
 		</h2>
 		{yuiQuotes.length > 0 ? (
 			<div class="quote-grid">
 				{yuiQuotes.map((q) => (
 					<blockquote class="quote-card" data-char="yui">
-						<p>「{q.data.text}」</p>
+						<SpoilerGate rule={quoteSpoilerRequirement({id:quoteId(q.id),provenance:quoteAudit(q)})}><p>「{q.data.text}」</p>
 						<footer>
-							<span class="q-char">—— 由比滨结衣</span>
-						</footer>
+							<span class="q-char">{quoteAudit(q).status === "verified" ? "官方出处已核" : quoteAudit(q).status === "edition" ? "民间译本已核" : "旧录入归属：由比滨结衣 · 待核"}</span>
+						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
+						</footer></SpoilerGate>
 					</blockquote>
 				))}
 			</div>

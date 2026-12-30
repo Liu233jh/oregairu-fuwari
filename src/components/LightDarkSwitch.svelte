@@ -2,7 +2,7 @@
 import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/constants.ts";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import Icon from "@iconify/svelte";
+import Icon from "./LocalIcon.svelte";
 import {
 	applyThemeToDocument,
 	getStoredTheme,

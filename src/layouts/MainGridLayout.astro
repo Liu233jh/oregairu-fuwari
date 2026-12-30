@@ -22,6 +22,8 @@ interface Props {
 	lang?: string;
 	setOGTypeArticle?: boolean;
 	headings?: MarkdownHeading[];
+	exhibit?: boolean;
+	home?: boolean;
 }
 
 const {
@@ -31,6 +33,8 @@ const {
 	lang,
 	setOGTypeArticle,
 	headings = [],
+	exhibit = false,
+	home = false,
 } = Astro.props;
 const hasBannerCredit =
 	siteConfig.banner.enable && siteConfig.banner.credit.enable;
@@ -64,7 +68,7 @@ const mainPanelTop = siteConfig.banner.enable
      不想在样式里硬编码 5.5rem / 35vh 这种跟 banner 开关联动的值 -->
 <div class="absolute w-full z-30 pointer-events-none" style={`top: ${mainPanelTop}; --main-panel-top: ${mainPanelTop}`}>
     <!-- The pointer-events-none here prevent blocking the click event of the TOC -->
-    <div class="relative max-w-[var(--page-width)] mx-auto pointer-events-auto">
+    <div id="page-width-shell" class="relative max-w-[var(--page-width)] mx-auto pointer-events-auto">
         <div id="main-grid" class="transition duration-700 w-full left-0 right-0 grid grid-cols-[17.5rem_auto] grid-rows-[auto_1fr_auto] lg:grid-rows-[auto]
     mx-auto gap-4 px-0 md:px-4"
         >
@@ -82,10 +86,10 @@ const mainPanelTop = siteConfig.banner.enable
             </a>}
 
 
-            <SideBar class="mb-4 row-start-2 row-end-3 col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation" headings={headings}></SideBar>
-
-            <main id="swup-container" class="transition-swup-fade col-span-2 lg:col-span-1 overflow-hidden">
-                <div id="content-wrapper" class="onload-animation">
+            <!-- Put the SSR route marker before the sidebar in document order.
+                 Swup replaces this exact main element atomically on navigation. -->
+            <main id="swup-container" data-exhibit={String(exhibit)} data-home={String(home)} class="transition-swup-fade row-start-1 col-start-1 col-span-2 lg:col-start-2 lg:col-span-1 overflow-hidden">
+                <div id="content-wrapper" class:list={[{"onload-animation": !home}]}>
                     <!-- the overflow-hidden here prevent long text break the layout-->
                     <!-- make id different from windows.swup global property -->
                     <slot></slot>
@@ -94,6 +98,8 @@ const mainPanelTop = siteConfig.banner.enable
                     </div>
                 </div>
             </main>
+
+            {exhibit ? <div id="sidebar" hidden aria-hidden="true"></div> : <SideBar class="mb-4 col-start-1 row-start-2 row-end-3 col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation" headings={headings}></SideBar>}
 
             <div class="footer col-span-2 onload-animation block lg:hidden">
                 <Footer></Footer>

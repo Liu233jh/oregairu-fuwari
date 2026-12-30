@@ -14,7 +14,7 @@
     "format": "biome format --write ./src",
     "lint": "biome check --write ./src",
     "preinstall": "npx only-allow pnpm",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node scripts/assemble-wallpaper-media.mjs && node --test tests/*.test.mjs",
     "check:build": "node scripts/check-production-build.mjs"
   },
   "dependencies": {

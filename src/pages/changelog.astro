@@ -1,0 +1,76 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+import entries from "../data/site-changelog.json";
+
+const grouped = [...new Set(entries.map(entry=>entry.date))].map(date=>({date,entries:entries.filter(entry=>entry.date===date)}));
+const repo = "https://github.com/Liu233jh/oregairu-fuwari";
+---
+<MainGridLayout exhibit={true} title="站点更新历程" description="有 GitHub 历史依据的春物档案馆建设记录，区分体验与正式发布">
+	<div class="exhibit-page exhibit-content changelog-page">
+		<a class="exhibit-link" href={url("/about/")}>关于本站 / 站点更新历程</a>
+		<header class="log-header">
+			<div><p>CHANGELOG / ARCHIVE MILESTONES <span>建设日志</span></p><h1>一点一点，<br class="log-mobile-break" />走成现在的样子<span>。</span></h1>
+				<p>只记录可以回查的主要变更，不把计划或未验收的预览功能写成正式版发布。</p></div>
+			<div class="log-stamp" aria-hidden="true"><span>EST.</span><strong>2026</strong><small>SEPTEMBER / 09</small></div>
+		</header>
+		<div class="log-intro">
+			<p><strong>记录口径：</strong>按代码库提交时间（北京时间）归档。一次条目可以对应多次相关提交；此页不是线上部署证明，正式服与体验服功能以实际环境为准。</p>
+			<div><a href={repo+"/commits/dot/preview/"} target="_blank" rel="noopener noreferrer">GitHub 提交记录 ↗</a><a href={url("/about/")}>关于与来源 ↗</a><a href={url("/archive/")}>馆藏索引 ↗</a></div>
+		</div>
+		<div class="log-timeline">
+			{grouped.map(group=><section class="log-day" aria-labelledby={"log-date-"+group.date}>
+				<div class="log-date">
+					<time datetime={group.date} id={"log-date-"+group.date}>{group.date.slice(0,4)}<strong>{group.date.slice(5).replace("-"," / ")}</strong></time>
+					<span>{group.entries.length} 个节点</span>
+				</div>
+				<ol class="log-events">{group.entries.map(entry=><li class="log-entry">
+					<div class="log-meta"><span>{entry.type}</span><time datetime={entry.date+"T"+entry.time+":00+08:00"}>{entry.time}</time></div>
+					<h2>{entry.title}</h2>
+					<p>{entry.detail}</p>
+					<div class="log-entry-links">
+						<div aria-label="相关展区">{entry.links.map(link=><a href={url(link.href)}>{link.label} ↗</a>)}</div>
+						<div class="commit-links" aria-label="相关 GitHub 提交">{entry.commits.map(commit=><a href={repo+"/commit/"+commit} target="_blank" rel="noopener noreferrer" title={"查阅提交 "+commit}>{commit.slice(0,8)} ↗</a>)}</div>
+					</div>
+				</li>)}</ol>
+			</section>)}
+		</div>
+		<p class="log-end">较早的完整变更可直接查看 <a href={repo+"/commits/dot/preview/"} target="_blank" rel="noopener noreferrer">GitHub 历史记录</a>。内容勘误或站点建议，欢迎通过<a href={url("/commissions/")}>委托箱</a>向站长反馈。</p>
+	</div>
+</MainGridLayout>
+<style>
+	.changelog-page{--log-line:color-mix(in oklab,var(--primary) 15%,var(--line-divider));--log-ink:var(--accent-ink)}
+	.log-header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1rem;border-radius:.9rem;isolation:isolate;overflow:hidden;background:#233a4f;color:#edf7fe;padding:clamp(1.25rem,3vw,2.2rem)}
+	.log-header:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,transparent 0 26px,#b0cfeb0d 26px 27px),linear-gradient(115deg,#1b3146,#2e526d)}
+	.log-header p:first-child{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;font-size:.65rem;font-weight:750;letter-spacing:.12em;color:#add2ec}
+	.log-header p:first-child span{font-size:.72rem;border-left:1px solid #8bb1cc;padding-left:.65rem}
+	.log-header h1{font-size:clamp(2rem,4.7vw,3.25rem);font-weight:850;line-height:1.2;letter-spacing:.02em;margin:.45rem 0}
+	.log-header h1 span{color:#a3d4f7}
+	.log-header p:last-child{font-size:.84rem;color:#e1eef9;line-height:1.65}
+	.log-mobile-break{display:none}
+	.log-stamp{display:grid;justify-items:center;gap:.1rem;border:1px solid #91b5d483;padding:.8rem .9rem;border-radius:.35rem;color:#bddcf4;min-width:7.8rem}
+	.log-stamp strong{font-size:1.65rem;line-height:1.25;font-variant-numeric:tabular-nums;color:#f4f9ff}
+	.log-stamp span,.log-stamp small{font-size:.59rem;font-weight:700;letter-spacing:.09em}
+	.log-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem 1.3rem;padding:.85rem .1rem;border-bottom:1px solid var(--log-line)}
+	.log-intro p{font-size:.8rem;line-height:1.65;color:var(--text-75)}
+	.log-intro div{display:flex;gap:.8rem;flex-wrap:wrap}
+	.log-intro a,.log-end a{font-size:.75rem;font-weight:750;color:var(--log-ink)}
+	.log-day{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.9rem;padding-top:1rem}
+	.log-date{padding:.45rem 0}
+	.log-date time{display:block;color:var(--log-ink);font-size:.83rem;font-weight:650;font-variant-numeric:tabular-nums}
+	.log-date time strong{display:block;font-size:1.6rem;line-height:1.2;letter-spacing:.025em;font-weight:850}
+	.log-date>span{font-size:.7rem;color:var(--text-75)}
+	.log-events{border-left:1px solid var(--log-line);list-style:none;margin:0;padding:0 0 0 1rem}
+	.log-entry{position:relative;border-bottom:1px solid var(--log-line);padding:.7rem .3rem .85rem 0;min-width:0}
+	.log-entry::before{content:"";position:absolute;top:1.1rem;left:-1.23rem;width:.44rem;height:.44rem;border-radius:50%;outline:3px solid var(--page-bg);background:var(--primary)}
+	.log-meta{display:flex;align-items:center;justify-content:space-between;font-size:.67rem;color:var(--log-ink);font-weight:750;letter-spacing:.06em}
+	.log-entry h2{font-size:1.14rem;line-height:1.45;font-weight:800;margin:.35rem 0 .2rem}
+	.log-entry p{font-size:.82rem;line-height:1.6;color:var(--text-75)}
+	.log-entry-links{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+	.log-entry-links>div{display:flex;flex-wrap:wrap;gap:.2rem .55rem}
+	.log-entry-links a{font-size:.7rem;color:var(--log-ink);font-weight:700}
+	.commit-links a{font-weight:600;font-family:ui-monospace,monospace;border:1px solid var(--log-line);padding:.1rem .35rem;background:var(--card-bg);border-radius:.25rem}
+	.log-end{font-size:.77rem;text-align:center;color:var(--text-75);margin-top:1.2rem;line-height:1.6}
+	a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+	@media(max-width:680px){.log-header{padding:1.1rem .9rem}.log-header h1{font-size:1.9rem}.log-header p:last-child{font-size:.77rem}.log-stamp{display:none}.log-mobile-break{display:block}.log-day{display:block;padding-top:1rem}.log-date{display:flex;align-items:baseline;gap:.6rem;padding:.2rem 0 .6rem}.log-date time strong{display:inline;font-size:1.25rem;margin-left:.35rem}.log-events{margin-left:.3rem;padding-left:.85rem}.log-entry:before{left:-1.07rem}.log-entry h2{font-size:1.06rem}.log-entry p{font-size:.79rem}}
+</style>

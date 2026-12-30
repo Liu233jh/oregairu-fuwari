@@ -17,8 +17,12 @@ export async function rateLimit(env, scope, subject, max, seconds, now = Math.fl
   return result.meta?.changes === 1;
 }
 
-export async function pruneAuthRecords(env, now = Math.floor(Date.now()/1000)) {
-  // Bounded cleanup; never delete a live code or session.
-  await env.DB.prepare('DELETE FROM auth_rate_limits WHERE key IN (SELECT key FROM auth_rate_limits WHERE expires_at < ? LIMIT 200)').bind(now).run();
-  await env.DB.prepare('DELETE FROM login_codes WHERE email IN (SELECT email FROM login_codes WHERE expires_at < ? AND last_sent < ? LIMIT 200)').bind(now, now - 3600).run();
+export async function pruneAuthRecords(env, now = Math.floor(Date.now()/1000), reads = []) {
+  // Same bounded cleanup and ordering in a single D1 transaction. Optional
+  // read-only statements (e.g. the password account lookup) run afterwards.
+  return env.DB.batch([
+    env.DB.prepare('DELETE FROM auth_rate_limits WHERE key IN (SELECT key FROM auth_rate_limits WHERE expires_at < ? LIMIT 200)').bind(now),
+    env.DB.prepare('DELETE FROM login_codes WHERE email IN (SELECT email FROM login_codes WHERE expires_at < ? AND last_sent < ? LIMIT 200)').bind(now, now - 3600),
+    ...reads,
+  ]);
 }

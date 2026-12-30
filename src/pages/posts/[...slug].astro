@@ -1,4 +1,6 @@
 ---
+import SpoilerGate from "../../components/SpoilerGate.astro";
+import {articleSpoilerRequirement} from "../../scripts/spoiler-policy";
 import path from "node:path";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
@@ -12,8 +14,9 @@ import { licenseConfig } from "src/config";
 import ImageWrapper from "../../components/misc/ImageWrapper.astro";
 import PostMetadata from "../../components/PostMeta.astro";
 import Comments from "../../components/Comments.svelte";
-import LikeButton from "../../components/LikeButton.svelte";
-import { profileConfig, siteConfig } from "../../config";
+import ArticleActions from "../../components/LikeButton.svelte";
+import ReadingTools from "../../components/ReadingTools.svelte";
+import { siteEditorConfig, siteConfig } from "../../config";
 import { formatDateToYYYYMMDD } from "../../utils/date-utils";
 
 export async function getStaticPaths() {
@@ -25,9 +28,7 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const { Content, headings } = await entry.render();
-
-const { remarkPluginFrontmatter } = await entry.render();
+const { Content, headings, remarkPluginFrontmatter } = await entry.render();
 
 const jsonLd = {
 	"@context": "https://schema.org",
@@ -37,9 +38,10 @@ const jsonLd = {
 	keywords: entry.data.tags,
 	author: {
 		"@type": "Person",
-		name: profileConfig.name,
-		url: Astro.site,
+		name: siteEditorConfig.name,
+		url: new URL(siteEditorConfig.about, Astro.site).href,
 	},
+	publisher: {"@type":"Organization",name:siteConfig.title,url:Astro.site},
 	datePublished: formatDateToYYYYMMDD(entry.data.published),
 	inLanguage: entry.data.lang
 		? entry.data.lang.replace("_", "-")
@@ -49,8 +51,10 @@ const jsonLd = {
 ---
 <MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang={entry.data.lang} setOGTypeArticle={true} headings={headings}>
     <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
-        <div id="post-container" class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
+    <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
+    <SpoilerGate rule={articleSpoilerRequirement(entry.slug)} main={true}>
+    <div class="w-full rounded-[var(--radius-large)] relative mb-4">
+        <div id="post-container" data-reader-shell class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
             {}
         ]}>
             <!-- word count and reading time -->
@@ -73,7 +77,7 @@ const jsonLd = {
 
             <!-- title -->
             <div class="relative onload-animation">
-                <div
+                <h1
                     data-pagefind-body data-pagefind-weight="10" data-pagefind-meta="title"
                     class="transition w-full block font-bold mb-3
                     text-3xl md:text-[2.25rem]/[2.75rem]
@@ -82,7 +86,7 @@ const jsonLd = {
                     before:absolute before:top-[0.75rem] before:left-[-1.125rem]
                 ">
                     {entry.data.title}
-                </div>
+                </h1>
             </div>
 
             <!-- metadata -->
@@ -104,14 +108,19 @@ const jsonLd = {
             }
 
 
-            <Markdown class="mb-6 markdown-content onload-animation">
-                <Content />
-            </Markdown>
+            <ReadingTools client:load />
+            <div data-reader-content class="reader-prose">
+                <Markdown class="mb-6 markdown-content onload-animation">
+                    <Content />
+                </Markdown>
+            </div>
 
             {licenseConfig.enable && <License title={entry.data.title} slug={entry.slug} pubDate={entry.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
 
         </div>
     </div>
+
+    <ArticleActions slug={entry.slug} client:load />
 
     <div class="flex flex-col md:flex-row justify-between mb-4 gap-4 overflow-hidden w-full">
         <a href={entry.data.nextSlug ? getPostUrlBySlug(entry.data.nextSlug) : "#"}
@@ -119,7 +128,7 @@ const jsonLd = {
             {entry.data.nextSlug && <div class="btn-card rounded-2xl w-full h-[3.75rem] max-w-full px-4 flex items-center !justify-start gap-4" >
                 <Icon name="material-symbols:chevron-left-rounded" class="text-[2rem] text-[var(--primary)]" />
                 <div class="overflow-hidden transition overflow-ellipsis whitespace-nowrap max-w-[calc(100%_-_3rem)] text-black/75 dark:text-white/75">
-                    {entry.data.nextTitle}
+                    <span data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(entry.data.nextSlug || ""))} data-spoiler-safe={String(articleSpoilerRequirement(entry.data.nextSlug || "").kind==="safe")}><span data-spoiler-content>{entry.data.nextTitle}</span><span data-spoiler-placeholder>含剧透的相邻文章</span></span>
                 </div>
             </div>}
         </a>
@@ -128,13 +137,13 @@ const jsonLd = {
            class:list={["w-full font-bold overflow-hidden active:scale-95", {"pointer-events-none": !entry.data.prevSlug}]}>
             {entry.data.prevSlug && <div class="btn-card rounded-2xl w-full h-[3.75rem] max-w-full px-4 flex items-center !justify-end gap-4">
                 <div class="overflow-hidden transition overflow-ellipsis whitespace-nowrap max-w-[calc(100%_-_3rem)] text-black/75 dark:text-white/75">
-                    {entry.data.prevTitle}
+                    <span data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(entry.data.prevSlug || ""))} data-spoiler-safe={String(articleSpoilerRequirement(entry.data.prevSlug || "").kind==="safe")}><span data-spoiler-content>{entry.data.prevTitle}</span><span data-spoiler-placeholder>含剧透的相邻文章</span></span>
                 </div>
                 <Icon name="material-symbols:chevron-right-rounded" class="text-[2rem] text-[var(--primary)]" />
             </div>}
         </a>
     </div>
 
-<LikeButton slug={entry.slug} client:only="svelte" />
-<Comments slug={entry.slug} client:only="svelte" />
+<Comments slug={entry.slug} client:load />
+    </SpoilerGate>
 </MainGridLayout>

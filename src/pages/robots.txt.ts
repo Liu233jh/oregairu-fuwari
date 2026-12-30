@@ -5,6 +5,8 @@ User-agent: *
 Disallow: /api/
 Disallow: /admin/
 Disallow: /me/
+Disallow: /commissions/
+Disallow: /qa/
 
 Sitemap: ${new URL("sitemap-index.xml", import.meta.env.SITE).href}
 `.trim();

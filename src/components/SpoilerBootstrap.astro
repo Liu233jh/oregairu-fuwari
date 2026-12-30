@@ -1,0 +1,20 @@
+<script is:inline>
+ try{document.documentElement.dataset.spoilerMode=localStorage.getItem("oregairu:spoiler-mode:v1")==="1"?"on":"off"}catch{}
+</script>
+<style is:global>
+ [data-spoiler-placeholder]{display:none}
+ [data-spoiler-content]{display:contents}
+ html[data-spoiler-mode="on"] [data-spoiler-rule]:not([data-spoiler-safe="true"]):not([data-spoiler-state="visible"]) > [data-spoiler-content]{display:none!important}
+ html[data-spoiler-mode="on"] [data-spoiler-rule]:not([data-spoiler-safe="true"]):not([data-spoiler-state="visible"]) > [data-spoiler-placeholder]{display:block!important}
+ html[data-spoiler-mode="on"] [data-spoiler-initial-risk]{display:none!important}
+ html[data-spoiler-mode="on"] body:has([data-spoiler-main="true"]:not([data-spoiler-safe="true"]):not([data-spoiler-state="visible"])) #toc-wrapper{display:none!important}
+ [data-spoiler-toggle],[data-spoiler-reveal]{border:1px solid var(--line-divider);border-radius:.65rem;padding:.45rem .75rem;background:var(--card-bg);color:var(--accent-ink);font-size:.78rem;font-weight:700}
+ [data-spoiler-toggle][aria-pressed="true"]{border-color:var(--primary);background:color-mix(in oklab,var(--primary) 12%,var(--card-bg))}
+ .spoiler-note{padding:.85rem;border-radius:.8rem;background:var(--card-bg);border:1px solid var(--line-divider);line-height:1.65;color:var(--text-75);font-size:.86rem}
+ .spoiler-note a{margin-left:.65rem;color:var(--accent-ink)}
+ .spoiler-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:.3rem 0 .7rem;font-size:.78rem;color:var(--text-75)}
+</style>
+<script>
+ import {initSpoiler} from "../scripts/spoiler-mode";
+ initSpoiler();
+</script>
