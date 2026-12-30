@@ -2,6 +2,7 @@
  import { onMount } from "svelte";
  import { seasons, volumes, milestones, episodeKeys, volumeKeys } from "../data/works-timeline";
  import { url } from "../utils/url-utils";
+ import novelCovers from "../data/novel-covers.json";
  const storageKey="oregairu:watch-progress:v1";
  const validKeys=new Set([...episodeKeys,...volumeKeys]);
  let checked=new Set<string>();
@@ -73,7 +74,25 @@
   <p class="source-note">日本播出／发行顺序；第 1 季的 13 话含 TV 番外。B 站播放受地区及会员权限影响；第三季 OVA 未核实 B 站正版入口，列发行资料。三季封面由站长提供；OVA 采用对应发行方官方剧照或发行图，保留原有版权标识。</p>
  {:else}
   <div class="timeline-caption"><span>NOVEL CHRONICLE / 2011 — 2026</span><span>14 正卷 · 4 短篇／番外卷</span></div>
-  <article id="novel-books" class="bookshelf"><div class="shelf-head"><div><p class="kicker">MAIN SERIES</p><h3>原著卷册收藏架</h3><p>点击一本书标记已读，主线与番外均可独立记录。</p></div><button on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div><div class="books">{#each volumes as v,i}<button class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}><small>{v.includes(".5")?"EXTRA":"VOLUME"}</small><strong>{v}</strong><span>{checked.has("v-"+v)?"✓ 已读":v.includes(".5")?"番外":"未读"}</span></button>{/each}</div><a href="https://e-comi.shogakukan.co.jp/books/09D180850000d0000000?page=2" target="_blank" rel="noopener noreferrer">小学馆原著卷册目录 ↗</a></article>
+  <article id="novel-books" class="bookshelf">
+   <div class="shelf-head"><div><p class="kicker">MAIN SERIES / GAGAGA BUNKO</p><h3>原著卷册收藏架</h3><p>日本原版 18 卷 · 点击封面标记已读，正卷与番外独立记录。</p></div><button on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div>
+   <div class="books">
+    {#each volumes as v,i}
+     <div class="book-slot">
+      <button class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
+       <span class="cover-frame">
+        <span class="cover-placeholder" aria-hidden="true"><small>{v.includes(".5")?"EXTRA":"NOVEL"}</small><strong>{v}</strong><small>GAGAGA BUNKO</small></span>
+        <img src={novelCovers[v].cover} alt={"《春物》第 "+v+" 卷日文版封面"} loading="lazy" decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{if(e.currentTarget.naturalWidth<10)e.currentTarget.classList.add("cover-unavailable")}} />
+        {#if checked.has("v-"+v)}<span class="book-check" aria-hidden="true">✓</span>{/if}
+       </span>
+       <span class="book-meta"><strong>第 {v} 卷</strong><span class="book-state">{checked.has("v-"+v)?"✓ 已读":v.includes(".5")?"番外 · 未读":"未读"}</span></span>
+      </button>
+      <a class="book-publisher" href={novelCovers[v].publisher} target="_blank" rel="noopener noreferrer" aria-label={"第 "+v+" 卷 · 小学馆官方书目"}>官方书目 ↗</a>
+     </div>
+    {/each}
+   </div>
+   <div class="shelf-sources"><a href="https://e-comi.shogakukan.co.jp/books/09D180850000d0000000?page=2" target="_blank" rel="noopener noreferrer">小学馆原著卷册目录 ↗</a><span>日文版 ISBN 对应书影 · <a href="https://openlibrary.org/dev/docs/api/covers" target="_blank" rel="noopener noreferrer">Open Library</a> 提供日文版书影展示接口（非本站复制）。渡航 著 · ぽんかん⑧ 绘 · 小学馆 GAGAGA 文库；版权归权利人所有。</span></div>
+  </article>
   <div class="novel-rail">{#each milestones as m}<article class="novel-node"><p>{m.year} <small>{m.date}</small></p><div><h3>{m.title}</h3><span>{m.desc}</span></div><a href={m.source} target="_blank" rel="noopener noreferrer">出版资料 ↗</a></article>{/each}</div>
  {/if}
 </section>
@@ -145,12 +164,33 @@
  .ova-thumb{display:grid;place-items:center;flex:none;width:6.3rem;height:3.65rem;border-radius:.42rem;overflow:hidden;background:color-mix(in oklab,var(--season) 16%,var(--card-bg));border:1px solid var(--edge)}.ova-thumb img{max-width:100%;width:100%;height:100%;object-fit:contain}.ova-source{font-size:.62rem;color:var(--ink);font-weight:650;display:block;margin-top:.15rem}.ova-caption{font-size:.6rem;letter-spacing:.07em;font-weight:750;color:var(--ink)}.ova h4{font-size:.86rem;font-weight:800}.ova h4 span{font-weight:500;font-size:.69rem;opacity:.75;margin-left:.3rem}.ova-actions{margin-left:auto;display:flex;align-items:center;gap:.65rem;font-size:.72rem;font-weight:700;color:var(--ink)}.ova-actions button{padding:.25rem .55rem;white-space:nowrap}
  .bookshelf{scroll-margin-top:6rem;padding:1.2rem;border-radius:.95rem;border:1px solid var(--edge);background:var(--card-bg)}
  .shelf-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem}.shelf-head h3{font-size:1.3rem;font-weight:850;margin:.3rem 0}.shelf-head p:last-child{font-size:.77rem;opacity:.75}
- .books{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.45rem;margin:.95rem 0}
- .books button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:2/3;position:relative;gap:.2rem;border:1px solid var(--edge);border-left:4px solid color-mix(in oklab,var(--ink) 50%,var(--card-bg));border-radius:.25rem .5rem .5rem .25rem;background:linear-gradient(145deg,color-mix(in oklab,var(--ink) calc(10% + var(--book-offset)*4%),var(--card-bg)),var(--card-bg));color:var(--ink)}
- .books small{font-size:.49rem;font-weight:850;letter-spacing:.05em}.books strong{font-size:clamp(.95rem,2vw,1.35rem);font-weight:850}.books span{font-size:.65rem}.books button.extra{border-left-color:#ce9a4c}.books button.read{background:color-mix(in oklab,var(--ink) 34%,var(--card-bg));border-color:var(--ink)}.bookshelf>a{font-size:.76rem;font-weight:750;color:var(--ink)}
+ .books{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1rem .72rem;margin:1.05rem 0 1rem}
+ .book-slot{display:flex;flex-direction:column;min-width:0;gap:.3rem}
+ .books button{min-width:0;text-align:left;display:flex;flex-direction:column;position:relative;padding:.35rem;border:1px solid var(--edge);border-radius:.5rem;background:var(--card-bg);color:var(--ink);box-shadow:0 3px 10px #1020330b;transition:transform .18s,border-color .18s,box-shadow .18s}
+ .books button:hover{transform:translateY(-2px);border-color:var(--ink);box-shadow:0 7px 16px #1020331c}
+ .books button.extra{border-color:color-mix(in oklab,#ce9a4c 60%,var(--edge))}
+ .books button.read{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+ .cover-frame{aspect-ratio:2/3;width:100%;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:.22rem .36rem .36rem .22rem;background:color-mix(in oklab,var(--ink) 9%,var(--card-bg));isolation:isolate}
+ .cover-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;gap:.35rem;align-items:center;justify-content:center;background:linear-gradient(155deg,color-mix(in oklab,var(--ink) calc(14% + var(--book-offset)*4%),var(--card-bg)),var(--card-bg));border-left:4px solid color-mix(in oklab,var(--ink) 55%,var(--card-bg));color:var(--ink)}
+ .cover-placeholder small{font-size:clamp(.38rem,.7vw,.58rem);font-weight:800;letter-spacing:.07em}
+ .cover-placeholder strong{font-size:clamp(1.2rem,3vw,2rem);font-weight:850}
+ .extra .cover-placeholder{border-left-color:#ce9a4c}
+ .cover-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:var(--card-bg)}
+ .cover-frame img.cover-unavailable{display:none}
+ .book-check{position:absolute;right:.25rem;top:.25rem;display:grid;place-items:center;color:#fff;background:#286da4;border:1px solid #fff;border-radius:50%;width:1.5rem;height:1.5rem;font-size:.8rem;font-weight:850;box-shadow:0 1px 5px #0004}
+ .book-meta{display:flex;align-items:center;justify-content:space-between;gap:.18rem;padding:.48rem .2rem .28rem;line-height:1.2;flex-wrap:wrap}
+ .book-meta strong{font-size:clamp(.7rem,1.1vw,.91rem);font-weight:800;color:var(--text-90)}
+ .book-state{font-size:.62rem;font-weight:650;white-space:nowrap;color:var(--ink)}
+ .book-publisher{align-self:flex-start;font-size:.61rem;color:var(--ink);font-weight:650;padding:0 .24rem}
+ .shelf-sources{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.48rem;color:var(--text-75);font-size:.67rem;line-height:1.55}
+ .shelf-sources>a,.shelf-sources span>a{font-weight:750;color:var(--ink)}
+ @media(min-width:1250px){.books{grid-template-columns:repeat(9,minmax(0,1fr))}}
+ @media(max-width:850px){.books{grid-template-columns:repeat(4,minmax(0,1fr))}}
+ @media(max-width:640px){.bookshelf{padding:.8rem}.books{grid-template-columns:repeat(3,minmax(0,1fr));gap:.62rem .4rem}.books button{padding:.23rem}.book-meta{padding:.35rem .12rem .18rem;gap:.16rem}.book-state,.book-publisher{font-size:.58rem}.shelf-head h3{font-size:1.14rem}.shelf-head p:last-child{font-size:.7rem}.book-check{width:1.25rem;height:1.25rem;font-size:.64rem}}
+ @media(prefers-reduced-motion:reduce){.books button{transition:none}}
  .novel-rail{display:grid;gap:.55rem;margin-top:.8rem}.novel-node{display:grid;grid-template-columns:5rem 1fr auto;gap:.9rem;align-items:center;padding:.8rem 1rem;border-left:3px solid var(--ink);background:var(--card-bg);border-radius:.5rem}.novel-node>p{font-size:1rem;font-weight:800;color:var(--ink)}.novel-node>p small{font-size:.65rem;display:block}.novel-node h3{font-size:1rem;font-weight:800}.novel-node span{font-size:.75rem;opacity:.75}.novel-node a{font-size:.74rem;color:var(--ink);font-weight:700}
  a:hover{text-decoration:underline;text-underline-offset:.2rem}button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
  @media(max-width:800px){.viewer-desk{grid-template-columns:minmax(0,1fr);gap:.75rem}.view-controls{border-right:none;padding-right:0}.view-controls .kicker{margin-bottom:.3rem}.progress-panel{padding-top:.65rem;border-top:1px solid var(--edge)}}
- @media(max-width:640px){.timeline-head{padding:.9rem;gap:.9rem;grid-template-columns:minmax(0,1fr)}.timeline-copy{padding-block:.15rem}.timeline-copy h1{font-size:clamp(1.95rem,7.6vw,2.45rem);line-height:1.12;margin:.35rem 0 .45rem}.timeline-copy h1>span{display:inline}.timeline-copy h1>span:last-child{display:inline-block}.timeline-lead{font-size:.78rem}.archive-year{margin-top:.65rem;gap:.45rem}.archive-year small{font-size:.6rem}.timeline-film{padding:.42rem .42rem .38rem}.timeline-poster-stack{gap:.35rem}.timeline-poster-stack figcaption{flex-wrap:wrap;gap:.15rem;padding:.4rem .08rem .17rem}.film-header,.film-footer{font-size:.48rem}.film-header{padding-bottom:.5rem}.viewer-desk{padding:.8rem .9rem}.mode button{padding:.53rem .35rem}.progress-panel{gap:.5rem}.progress-main{min-width:0}.progress-actions button{padding:.35rem .45rem;font-size:.66rem}.progress-heading{gap:.28rem}.progress-heading h3{font-size:.76rem}.next{font-size:.65rem}.next span{display:block}.season{grid-template-columns:1fr}.year{flex-direction:row;align-items:baseline;gap:.5rem;padding:.2rem 0 .3rem 1.1rem;margin-left:.25rem}.year-dot{top:.7rem}.year::before{display:none}.year strong{font-size:1.25rem}.season-content{padding:.65rem;gap:.7rem;grid-template-columns:84px minmax(0,1fr)}.poster span{font-size:.42rem;padding:.6rem .2rem .25rem}.season-kicker span{display:block;margin:0}.season-desc{font-size:.73rem}.episodes{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(1.8rem,1fr));gap:.22rem}.episodes button{min-height:1.85rem}.season-links{gap:.35rem .6rem}.ova{padding:.5rem .65rem;gap:.4rem}.ova-thumb{width:3.5rem;height:2.65rem}.ova-caption{font-size:.5rem}.ova h4{font-size:.75rem}.ova-source{font-size:.55rem}.ova-actions{gap:.35rem}.ova-actions button{padding:.2rem .35rem;font-size:.68rem}.books{grid-template-columns:repeat(6,minmax(0,1fr));gap:.3rem}.books small{font-size:.44rem}.novel-node{grid-template-columns:3.8rem 1fr;gap:.4rem .6rem;padding:.6rem .75rem}.novel-node a{grid-column:2}.timeline-caption{font-size:.6rem}.source-note{font-size:.68rem}}
+ @media(max-width:640px){.timeline-head{padding:.9rem;gap:.9rem;grid-template-columns:minmax(0,1fr)}.timeline-copy{padding-block:.15rem}.timeline-copy h1{font-size:clamp(1.95rem,7.6vw,2.45rem);line-height:1.12;margin:.35rem 0 .45rem}.timeline-copy h1>span{display:inline}.timeline-copy h1>span:last-child{display:inline-block}.timeline-lead{font-size:.78rem}.archive-year{margin-top:.65rem;gap:.45rem}.archive-year small{font-size:.6rem}.timeline-film{padding:.42rem .42rem .38rem}.timeline-poster-stack{gap:.35rem}.timeline-poster-stack figcaption{flex-wrap:wrap;gap:.15rem;padding:.4rem .08rem .17rem}.film-header,.film-footer{font-size:.48rem}.film-header{padding-bottom:.5rem}.viewer-desk{padding:.8rem .9rem}.mode button{padding:.53rem .35rem}.progress-panel{gap:.5rem}.progress-main{min-width:0}.progress-actions button{padding:.35rem .45rem;font-size:.66rem}.progress-heading{gap:.28rem}.progress-heading h3{font-size:.76rem}.next{font-size:.65rem}.next span{display:block}.season{grid-template-columns:1fr}.year{flex-direction:row;align-items:baseline;gap:.5rem;padding:.2rem 0 .3rem 1.1rem;margin-left:.25rem}.year-dot{top:.7rem}.year::before{display:none}.year strong{font-size:1.25rem}.season-content{padding:.65rem;gap:.7rem;grid-template-columns:84px minmax(0,1fr)}.poster span{font-size:.42rem;padding:.6rem .2rem .25rem}.season-kicker span{display:block;margin:0}.season-desc{font-size:.73rem}.episodes{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(1.8rem,1fr));gap:.22rem}.episodes button{min-height:1.85rem}.season-links{gap:.35rem .6rem}.ova{padding:.5rem .65rem;gap:.4rem}.ova-thumb{width:3.5rem;height:2.65rem}.ova-caption{font-size:.5rem}.ova h4{font-size:.75rem}.ova-source{font-size:.55rem}.ova-actions{gap:.35rem}.ova-actions button{padding:.2rem .35rem;font-size:.68rem}.novel-node{grid-template-columns:3.8rem 1fr;gap:.4rem .6rem;padding:.6rem .75rem}.novel-node a{grid-column:2}.timeline-caption{font-size:.6rem}.source-note{font-size:.68rem}}
  @media(prefers-reduced-motion:reduce){.track span,.episodes button,.mode button{transition:none}}
 </style>

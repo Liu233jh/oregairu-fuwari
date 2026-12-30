@@ -17,7 +17,7 @@ export const seasons = [
 
 export const volumes=["1","2","3","4","5","6","6.5","7","7.5","8","9","10","10.5","11","12","13","14","14.5"] as const;
 export const milestones=[
- {year:"2011",date:"03 月",title:"第 1 卷",desc:"原著小说开始刊行。",source:"https://e-comi.shogakukan.co.jp/books/091990700000d0000000"},
+ {year:"2011",date:"03 月",title:"第 1 卷",desc:"原著小说开始刊行。",source:"https://www.shogakukan.co.jp/books/09451262"},
  {year:"2015",date:"06 月",title:"第 11 卷",desc:"刊行进入故事后期。",source:"https://gagagabunko.jp/lineup/201506.html"},
  {year:"2018",date:"11 月",title:"第 13 卷",desc:"接近主线收束。",source:"https://gagagabunko.jp/lineup/201811.html"},
  {year:"2019",date:"11 月",title:"第 14 卷",desc:"原著主线完结。",source:"https://gagagabunko.jp/lineup/201911.html"},
