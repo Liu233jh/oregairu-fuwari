@@ -1,7 +1,8 @@
 import {auditMutation} from './_session-security.js';
 import{json,currentUser,sameOrigin,cookie,sha256}from'./_lib.js';
 import {currentMember,memberFromRow,MEMBER_SESSION_SQL,avatarFields,displayNickname} from './_profiles.js';
-import{publicTarget}from'./_targets.js';
+import{publicTarget,publicTargetPredicate}from'./_targets.js';
+import {interactionSession,interactionActor,identityResult} from './_public-interaction.js';
 const commentColumns="c.id,c.user_id,c.body AS content,c.created_at,u.name AS nickname";
 const commentWhere=" WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC,c.id ASC LIMIT 200";
 const commentJoin=" FROM comments c JOIN users u ON u.id=c.user_id";
@@ -13,22 +14,27 @@ function articleResponse(user,rows,likes,favs){
 }
 export async function onRequestGet({request,env}){
  const slug=new URL(request.url).searchParams.get('slug')||'';
- if(!await publicTarget(env,slug))return json({error:'文章不存在或未发布'},404);
+ const target=publicTargetPredicate(slug);
+ if(target.sql==='0')return json({error:'文章不存在或未发布'},404);
  const db=env.DB,token=cookie(request,'session');
  const hash=token&&/^[a-f0-9]{64}$/.test(token)?await sha256(token):null;
  try{
   const viewer=hash?"(SELECT user_id FROM sessions WHERE id=? AND expires_at>datetime('now'))":"-1";
   const params=hash?[hash,slug]:[slug];
   const results=await db.batch([
+   ...(target.lookup?[db.prepare('SELECT '+target.sql+' AS valid').bind(...target.args)]:[]),
    ...(hash?[db.prepare(MEMBER_SESSION_SQL).bind(hash)]:[]),
    db.prepare(withAvatars).bind(slug),
    db.prepare('SELECT COUNT(*) n,COALESCE(MAX(user_id='+viewer+'),0) active FROM likes WHERE post_slug=?').bind(...params),
    db.prepare("SELECT COUNT(*) n,COALESCE(MAX(user_id="+viewer+"),0) active FROM favorites WHERE target_type='post' AND target_id=?").bind(...params),
   ]);
+  if(target.lookup&&!results.shift().results?.[0]?.valid)return json({error:'文章不存在或未发布'},404);
   const user=hash?await memberFromRow(env,results.shift().results?.[0]):null;
   return articleResponse(user,results[0].results,results[1].results?.[0],results[2].results?.[0]);
  }catch{
-  // Preserve old deployments without the additive profile table.
+  // Preserve old deployments without the additive profile table. Re-check
+  // the publication predicate before performing any fallback reads.
+  if(!await publicTarget(env,slug))return json({error:'文章不存在或未发布'},404);
   const user=await currentMember(env,request),viewer=user?.id??0;
   const [rows,likes,favs]=await Promise.all([
    db.prepare(withAvatars).bind(slug).all().catch(()=>db.prepare(noAvatars).bind(slug).all()),
@@ -40,15 +46,30 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
- const user=await currentUser(env,request);if(!user)return json({error:'先登录'},401);
- const{slug,content,userId}=await request.json().catch(()=>({}));
- if(userId!==undefined&&userId!==user.id)return json({error:'登录状态已变更，请刷新后重试'},409);
- const text=typeof content==='string'?content.trim():'';if(!slug||text.length<1||text.length>500)return json({error:'评论1-500字'},400);
- if(!await publicTarget(env,slug))return json({error:'文章不存在或未发布'},404);
- if(/https?:\/\//i.test(text))return json({error:'评论暂不允许链接'},400);
+ const hash=await interactionSession(request);
+ if(!hash)return json({error:'先登录'},401);
+ const {slug,content,userId}=await request.json().catch(()=>({}));
+ const text=typeof content==='string'?content.trim():'';
+ const contentOK=!!slug&&text.length>=1&&text.length<=500;
+ const links=/https?:\/\//i.test(text);
+ const target=publicTargetPredicate(slug),db=env.DB,identity=interactionActor(hash),guard=interactionActor(hash,userId);
  const created_at=new Date().toISOString().slice(0,19).replace('T',' ');
- const r=await env.DB.prepare("INSERT INTO comments(user_id,target_type,target_id,body,created_at) VALUES(?,'post',?,?,?)").bind(user.id,slug,text,created_at).run();
- return json({id:r.meta.last_row_id,created_at});
+ const write=contentOK&&target.sql!=='0'&&!links;
+ const results=await db.batch([
+  db.prepare(identity.sql).bind(...identity.args),
+  ...(contentOK&&target.lookup?[db.prepare('SELECT '+target.sql+' AS valid').bind(...target.args)]:[]),
+  ...(write?[db.prepare("INSERT INTO comments(user_id,target_type,target_id,body,created_at) SELECT actor.id,'post',?,?,? FROM ("+guard.sql+") actor WHERE "+target.sql)
+   .bind(slug,text,created_at,...guard.args,...target.args)]:[])
+ ]);
+ const id=identityResult(results[0]);
+ if(id===null)return json({error:'先登录'},401);
+ if(userId!==undefined&&userId!==id)return json({error:'登录状态已变更，请刷新后重试'},409);
+ if(!contentOK)return json({error:'评论1-500字'},400);
+ if(target.sql==='0'||(target.lookup&&!results[1]?.results?.[0]?.valid))return json({error:'文章不存在或未发布'},404);
+ if(links)return json({error:'评论暂不允许链接'},400);
+ const result=results.at(-1);
+ if(result?.meta?.changes!==1)return json({error:'登录或文章状态已变化，请刷新后重试'},409);
+ return json({id:result.meta.last_row_id,created_at});
 }
 export async function onRequestDelete({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);

@@ -14,8 +14,8 @@ export async function onRequestPost({request,env}){
   const limited=seconds=>{const retryAfter=seconds-now%seconds;return json({error:'密码尝试次数较多，约 '+Math.ceil(retryAfter/60)+' 分钟后可再试，或立即使用邮箱验证码登录。',reason:'password_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)})};
   if(!await rateLimit(env,'password-ip',ip,60,600,now))return limited(600);
   if(!await rateLimit(env,'password-email',email,20,900,now))return limited(900);
-  await pruneAuthRecords(env);
-  const account=await env.DB.prepare('SELECT id,email,name AS nickname,role,password_hash,email_verified FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1').bind(email,email).first();
+  const [, ,accountRows]=await pruneAuthRecords(env,now,[env.DB.prepare('SELECT id,email,name AS nickname,role,password_hash,email_verified FROM users WHERE lower(email)=? AND (SELECT count(*) FROM users WHERE lower(email)=?)=1').bind(email,email)]);
+  const account=accountRows?.results?.[0]??null;
   const valid=await verifyPassword(password,account?.password_hash,env.CODE_PEPPER);
   if(!valid||!account||account.email_verified!==1)return failed();
   // Short ordinary passwords remain valid hashes, but if the account is

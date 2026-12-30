@@ -14,13 +14,19 @@
 let live2dMod:any=null;
 let quoteModule: Promise<typeof import("./quotes-page")> | null = null;
 import { initHeroWallpaper } from "./hero-wallpaper";
-import { initHeroTyping, destroyHeroTyping } from "./hero-typing";
-import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
+import { initHeroTyping } from "./hero-typing";
+import { initHeroScroll } from "./hero-scroll";
 
 let scheduled = false;
 let dispatchVersion = 0;
+// Swup emits content:replace, page:view and popstate. Only a replacement
+// of the actual main DOM requires remounting the page-owned controllers.
+let initializedMain: HTMLElement | null | undefined;
 
 async function dispatch() {
+	const main = document.querySelector<HTMLElement>("main");
+	if (main === initializedMain) return;
+	initializedMain = main;
 	const version = ++dispatchVersion;
 	const root = document.querySelector('.l2d-console:not([data-layout-preview="true"])');
 	// Live2D owns the root; repeated Swup events for identical DOM must not
@@ -34,19 +40,20 @@ async function dispatch() {
 		}).catch(err=>console.error("[page-init] live2d",err));
 	}
 	initHeroWallpaper();
-	destroyHeroTyping();
-	destroyHeroScroll();
+	// Both init functions clean up the previously bound node themselves.
+	initHeroTyping();
+	initHeroScroll();
 	if (document.getElementById("quote-grid")) {
 		try {
 			quoteModule ??= import("./quotes-page").catch(e=>{quoteModule=null;throw e});
 			const m=await quoteModule;
 			if(version===dispatchVersion) await m.initQuotes();
-		} catch(err) { console.error("[page-init] quotes",err); }
+		} catch(err) {
+			// Permit retry after a failed module import, without invalidating a newer page.
+			if (version === dispatchVersion) initializedMain = undefined;
+			console.error("[page-init] quotes",err);
+		}
 	}
-	// An older async dispatch must never re-bind a replaced page.
-	if (version !== dispatchVersion) return;
-	initHeroTyping();
-	initHeroScroll();
 }
 
 /**

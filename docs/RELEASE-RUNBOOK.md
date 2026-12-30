@@ -12,10 +12,12 @@ pnpm test
 CF_PAGES=1 CF_PAGES_BRANCH=dot/preview pnpm build
 CF_PAGES=1 CF_PAGES_BRANCH=dot/preview pnpm check:build
 python3 scripts/check-local-links.py
+node scripts/performance-budget.mjs --check
 # 再运行 main 构建及检查；不得用上一次 dist 假装重新构建。
 CF_PAGES=1 CF_PAGES_BRANCH=main pnpm build
 CF_PAGES=1 CF_PAGES_BRANCH=main pnpm check:build
 python3 scripts/check-local-links.py
+node scripts/performance-budget.mjs --check
 ```
 
 GitHub Actions CI 同时运行两个环境目标；它仅验证产物，不发布。保留 `pnpm test` 和完整产物检查，不能因新增功能屏蔽旧用例。
@@ -28,6 +30,7 @@ GitHub Actions CI 同时运行两个环境目标；它仅验证产物，不发�
 | `tests/performance-regression.test.mjs` 与静态产物 | 请求合并、过期数据保护、首屏重资源懒加载及弱网相关回归；不替代真实弱网/低性能设备实测 |
 | `scripts/check-local-links.py` | 扫描构建生成的 HTML href/src/poster/srcset 以及 CSS url() 中本地静态路径（忽略外部 URL、API、页内锚点、运行时生成链接）；不能证明外链、权限和 JS 动态功能正确 |
 | `scripts/check-production-build.mjs` | 路由、语录清单、首帧、主题、资源、体验环境和索引约束 |
+| `scripts/performance-budget.mjs --check` | 六个主要入口的 gzip HTML / CSS / 静态 JS 传输预算；CI 双环境超限即失败。仅构建估算，不含实际网络延迟、图像/媒体与动态模块，不替代真实 Web Vitals。 |
 
 外部音乐/图片/书封/模型即使文件存在，也不能证明分发授权。授权未明确的资源保持待审或移除，不擅自新增传播。
 

@@ -25,12 +25,13 @@ const isLocal = !(
 );
 const isPublic = src.startsWith("/");
 
-// TODO temporary workaround for images dynamic import
-// https://github.com/withastro/astro/issues/3373
+// Resolve only images. A catch-all ../../** glob imports every page and
+// component into this shared layout module; Astro then attaches every route
+// stylesheet to every page through its dynamic import graph.
 // biome-ignore lint/suspicious/noImplicitAnyLet: <check later>
 let img;
 if (isLocal) {
-	const files = import.meta.glob<ImageMetadata>("../../**", {
+	const files = import.meta.glob<ImageMetadata>("../../**/*.{avif,AVIF,webp,WEBP,png,PNG,jpg,JPG,jpeg,JPEG,gif,GIF,svg,SVG,tiff,TIFF}", {
 		import: "default",
 	});
 	let normalizedPath = path
@@ -41,8 +42,9 @@ if (isLocal) {
 		console.error(
 			`\n[ERROR] Image file not found: ${normalizedPath.replace("../../", "src/")}`,
 		);
+	} else {
+		img = await file();
 	}
-	img = await file();
 }
 
 const imageClass = "w-full h-full object-cover";
