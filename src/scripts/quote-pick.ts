@@ -13,13 +13,14 @@ export function quoteAudit(q: QuoteLike): Provenance {
 }
 function eligible(q: QuoteLike) {
  const status=quoteAudit(q).status;
- return status==="verified" || status==="pending";
+ return status==="verified" || status==="edition" || status==="pending";
 }
 /** Verified original evidence comes first. Legacy editorial scores may order only
  * the explicitly unverified candidates; they are never evidence of attribution. */
 export function pickTopQuotes<T extends QuoteLike>(quotes: T[], char: string, n=6): T[] {
  return quotes.filter(q=>q.data.character===char&&eligible(q)).sort((a,b)=>{
-  const verified=Number(quoteAudit(b).status==="verified")-Number(quoteAudit(a).status==="verified");
+  const rank=(q:QuoteLike)=>quoteAudit(q).status==="verified"?2:quoteAudit(q).status==="edition"?1:0;
+  const verified=rank(b)-rank(a);
   if(verified)return verified;
   const editorial=Number(!!b.data.featured)-Number(!!a.data.featured);
   if(editorial)return editorial;

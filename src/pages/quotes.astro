@@ -20,6 +20,9 @@ const CHAR_NAMES: Record<string, string> = {
 	hayama: "叶山隼人",
 	miura: "三浦优美子",
 	komachi: "比企谷小町",
+	sagami: "相模南",
+	meguri: "城廻巡",
+	"yukino-mother": "雪之下母亲",
 	unknown: "未识别",
 };
 
@@ -73,18 +76,19 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 			<div class="q-source-summary">
 				<label for="q-source-filter" class="text-xs font-semibold tracking-wider">出处校对</label>
 				<p id="q-source-counts" class="text-xs text-50" aria-live="polite">正在读取校对统计…</p>
-				<small>历史精选不等于已核实。原典出处已核实，也不代表已核实某个中文译本。</small>
+				<small>官方原典与民间译本校对分别标注；未吻合不等于虚假。人物与卷次仅在有上下文证据时更正。</small>
 			</div>
 			<select id="q-source-filter" aria-label="筛选出处校对状态" class="q-source-select">
 				<option value="all">全部出处状态</option>
-				<option value="verified">出处已核</option>
+				<option value="verified">官方出处已核</option>
+				<option value="edition">民间译本已核</option>
 				<option value="pending">出处待核</option>
 				<option value="paraphrase">疑似意译 / 整理</option>
 				<option value="duplicate">重复条目</option>
 			</select>
 		</div>
 		<div>
-			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按角色 <span class="font-normal opacity-75">· 旧录入线索</span></div>
+			<div class="text-xs font-semibold text-50 mb-2 tracking-wider">按角色 <span class="font-normal opacity-75">· 以出处校对状态为准</span></div>
 			<div class="chip-row" id="char-filter">
 				<button class="chip active" data-char="all">全部</button>
 				{chars.map(([c, n]) => (
@@ -213,7 +217,7 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
 	:global(.q-fav-btn:disabled){opacity:.6;cursor:wait}
 	:global(.q-source){font-size:.68rem;line-height:1.55;flex:1;min-width:0}
 	:global(.q-source-badge){display:inline-block;font-size:.67rem;font-weight:700;border:1px solid var(--line-divider);padding:.1rem .4rem;border-radius:.5rem;margin-bottom:.18rem}
-	:global(.q-source-badge[data-status="verified"]){color:var(--positive-ink)}
+	:global(.q-source-badge[data-status="verified"]),:global(.q-source-badge[data-status="edition"]){color:var(--positive-ink)}
 	:global(.q-source-detail){display:block;overflow-wrap:anywhere;opacity:.75}
 	:global(.q-source-detail a){text-decoration:underline;text-underline-offset:2px;color:var(--accent-ink)}
 	.q-source-filter{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.65rem .8rem;border:1px solid var(--line-divider);border-radius:.7rem;background:var(--btn-regular-bg)}

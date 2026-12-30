@@ -12,7 +12,7 @@ assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const audit=JSON.parse(readFileSync('src/data/quote-provenance.json','utf8'));
 assert.deepEqual(quotes.items.map(q=>q.id).sort(),Object.keys(audit).sort(),'Built quote IDs must match audit and favorites whitelist');
-const provenanceCount={verified:0,pending:0,paraphrase:0,duplicate:0};
+const provenanceCount={verified:0,edition:0,pending:0,paraphrase:0,duplicate:0};
 for(const q of quotes.items){
  assert.deepEqual(q.provenance,audit[q.id],q.id+' provenance not joined');
  provenanceCount[q.provenance.status]++;

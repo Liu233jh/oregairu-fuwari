@@ -74,7 +74,7 @@ test('missing or unverifiable metadata stays pending; only HTTPS evidence links 
 test('source status filtering and counts use status, never legacy curation',async()=>{
  const {provenanceStatus,provenanceFilter,countProvenance}=await import('../src/scripts/quote-provenance.ts');
  const entries=[{featured:true},{provenance:{status:'verified'}},{provenance:{status:'duplicate'}},{provenance:{status:'paraphrase'}},{featured:true,provenance:{status:'unknown'}}];
- assert.deepEqual(countProvenance(entries),{verified:1,pending:2,duplicate:1,paraphrase:1});
+ assert.deepEqual(countProvenance(entries),{verified:1,edition:0,pending:2,duplicate:1,paraphrase:1});
  assert.equal(provenanceFilter('verified'),'verified');
  assert.equal(provenanceFilter('garbage'),'all');
  assert.equal(provenanceStatus(entries[0].provenance),'pending');

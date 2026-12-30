@@ -155,7 +155,7 @@ function sourceMarkup(it: QuoteItem) {
  const p=it.provenance, status=provenanceStatus(p);
  const details=sourceDetails(p);
  const link=sourceLink(p);
- const hint=status==="verified" ? "核对范围以证据说明为准" : "旧录入角色、卷号仅供参考";
+ const hint=(status==="verified"||status==="edition") ? "核对范围以证据说明为准" : "旧录入角色、卷号仅供参考";
  const text=escapeHtml([details,hint].filter(Boolean).join(" · "));
  return '<div class="q-source"><span class="q-source-badge" data-status="'+status+'">'+provenanceLabel(p)+'</span><span class="q-source-detail">'+(link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+(text || "查看出处证据")+'</a>':text)+(p?.reason?'<br>'+escapeHtml(p.reason):"")+'</span></div>';
 }
@@ -221,7 +221,7 @@ function render() {
    option.textContent=filter==="all"?"全部出处状态 ("+allItems.length+")":provenanceLabel({status:filter,reason:""})+" ("+counts[filter]+")";
   }
   const summary=document.getElementById("q-source-counts");
-  if(summary)summary.textContent="已核 "+counts.verified+" · 待核 "+counts.pending+" · 疑似整理 "+counts.paraphrase+" · 重复 "+counts.duplicate;
+  if(summary)summary.textContent= "官方 "+counts.verified+" · 译本 "+counts.edition+" · 待核 "+counts.pending+" · 疑似整理 "+counts.paraphrase+" · 重复 "+counts.duplicate;
  }
  const favCount=document.getElementById("q-fav-count");
  if(favCount)favCount.textContent=favoriteState==="ready"?String(favoriteIds.size):"";

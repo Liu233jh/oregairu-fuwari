@@ -30,6 +30,8 @@ const CHAR_NAMES: Record<string, string> = {
 	miura: "三浦优美子",
 	komachi: "比企谷小町",
 	sagami: "相模南",
+	meguri: "城廻巡",
+	"yukino-mother": "雪之下母亲",
 	unknown: "未识别",
 };
 
@@ -58,7 +60,7 @@ export const GET: APIRoute = async () => {
 	const themeCount: Record<string, number> = {};
 	for (const it of items) for (const t of it.themes) themeCount[t] = (themeCount[t] || 0) + 1;
 
-	const provenanceCount: Record<Provenance["status"], number> = { verified: 0, pending: 0, paraphrase: 0, duplicate: 0 };
+	const provenanceCount: Record<Provenance["status"], number> = { verified: 0, edition: 0, pending: 0, paraphrase: 0, duplicate: 0 };
 	for (const it of items) provenanceCount[it.provenance.status]++;
 
 	return new Response(

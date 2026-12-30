@@ -92,7 +92,7 @@ const PROFILE = [
 					<blockquote class="quote-card" data-char="iroha">
 						<p>「{q.data.text}」</p>
 						<footer>
-							<span class="q-char">{quoteAudit(q).status === "verified" ? "原文出处已核" : "旧录入归属：一色彩羽 · 待核"}</span>
+							<span class="q-char">{quoteAudit(q).status === "verified" ? "官方出处已核" : quoteAudit(q).status === "edition" ? "民间译本已核" : "旧录入归属：一色彩羽 · 待核"}</span>
 						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
 						</footer>
 					</blockquote>
