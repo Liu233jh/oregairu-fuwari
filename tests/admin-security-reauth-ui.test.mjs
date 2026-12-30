@@ -79,3 +79,12 @@ test('actual auth APIs establish fresh-email session without revoking old sessio
  assert.equal(invalid.status,400);assert.equal(db.prepare('SELECT count(*) n FROM admin_mfa').get().n,0);
  assert.equal(db.prepare('SELECT count(*) n FROM admin_mfa_pending').get().n,0);
 });
+
+test('compiled MFA input patterns accept exactly six ASCII digits',async()=>{
+ const {compile}=await import('svelte/compiler');
+ const compiled=compile(security,{filename:'AccountSecurity.svelte',generate:'client'}).js.code;
+ assert.equal([...compiled.matchAll(/'pattern', "\[0-9\]\{6\}"/g)].length,2);
+ const pattern=/^[0-9]{6}$/;
+ for(const value of ['012345','123456','999999'])assert.ok(pattern.test(value));
+ for(const value of ['12345','1234567','12345a','123 45'])assert.ok(!pattern.test(value));
+});

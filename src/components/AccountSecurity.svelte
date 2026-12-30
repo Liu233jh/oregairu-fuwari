@@ -60,12 +60,14 @@
   await mutate({action:'begin-enroll',password:p},async d=>{pending=d;otp='';saved=false;message='请添加验证器，并先离线保存恢复码。现有二次验证仍未改变。';});
  }
  async function confirmBinding(){
+  if(!pending||!saved||!/^\d{6}$/.test(otp))return;
   await mutate({action:'confirm-enroll',enrollmentId:pending?.enrollmentId,code:otp,savedRecoveryCodes:saved},async()=>{
    clearEnrollment();message='管理员二次验证已绑定，本会话已验证。其他旧会话需要重新二次验证。';await refreshIdentity();
   });
  }
  async function verify(){
   const action=useRecovery?'recovery':'verify',code=useRecovery?recovery:otp;
+  if(useRecovery?!code:!/^\d{6}$/.test(code))return;
   await mutate({action,code},async d=>{
    otp='';recovery='';message=d.recoveryUsed?'一次性恢复码已使用，本会话已验证。请在安全环境内重新绑定验证器并保存新恢复码。':'本会话已完成管理员二次验证。';await refreshIdentity();
   });
@@ -96,7 +98,7 @@
     {:else if data.enrolled&&!data.verified}
      <form on:submit|preventDefault={verify}>
       {#if useRecovery}<label for="recovery">一次性恢复码</label><input id="recovery" bind:value={recovery} autocomplete="off" placeholder="输入离线保存的恢复码" maxlength="80" required>
-      {:else}<label for="verify-otp">身份验证器上的 6 位动态验证码</label><input id="verify-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" pattern="[0-9]{6}" required>{/if}
+      {:else}<label for="verify-otp">身份验证器上的 6 位动态验证码</label><input id="verify-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" pattern={"[0-9]{6}"} required>{/if}
       <div class="actions"><button class="primary" disabled={busy||(useRecovery?!recovery:!/^\d{6}$/.test(otp))}>{busy?'正在验证…':'验证本设备'}</button><button type="button" class="ghost" on:click={()=>{useRecovery=!useRecovery;otp='';recovery='';error=''}}>{useRecovery?'改用验证器':'使用离线恢复码'}</button></div>
      </form>
      <p class="muted">已绑定管理员无法通过重置邮箱密码取消二次验证。请保管设备和恢复码。</p>
@@ -107,7 +109,7 @@
       <ul class="recovery-grid">{#each pending.recoveryCodes as code}<li><code>{code}</code></li>{/each}</ul>
       <form on:submit|preventDefault={confirmBinding}>
        <label class="check"><input type="checkbox" bind:checked={saved} required>我已离线保存恢复码，确认绑定后开启独立二次验证。</label>
-       <label for="enroll-otp">3. 输入验证器的 6 位验证码</label><input id="enroll-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+       <label for="enroll-otp">3. 输入验证器的 6 位验证码</label><input id="enroll-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern={"[0-9]{6}"} required>
        <div class="actions"><button class="primary" disabled={busy||!saved||!/^\d{6}$/.test(otp)}>确认绑定</button><button type="button" class="ghost" on:click={clearEnrollment}>暂不绑定</button></div>
       </form>
      </div>
