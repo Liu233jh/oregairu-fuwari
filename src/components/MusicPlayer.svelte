@@ -3,7 +3,7 @@
 	import { fly } from "svelte/transition";
 	import { musicTracks, type MusicTrack } from "../data/music-tracks";
 	import { url } from "../utils/url-utils";
-	import { articleRoute, nextReadingId, rememberBall, restoreBall, containBall, placePanel, normalizedPoint, type Point, type ViewportBounds, type Placement } from "../scripts/music-player-state";
+	import { articleRoute, nextReadingId, rememberBall, restoreBall, containBall, placePanel, normalizedPoint, avoidPlayerControls, heroPlayerMode, type Point, type ViewportBounds, type Placement } from "../scripts/music-player-state";
 
 	type Track = MusicTrack & { local?: boolean; digest?: string };
 	type StoredTrack = { id: string; title: string; file: File; created: number; kind?: MusicTrack["kind"]; digest?: string };
@@ -38,6 +38,9 @@
 	let autoplayBlocked = false;
 	let playOrigin: "reading" | "manual" = "manual";
 	let pageObserver: MutationObserver | undefined;
+	let heroObserver: IntersectionObserver | undefined;
+	let heroElement: HTMLElement | null = null;
+	let heroMode = false;
 	let pageJob: ReturnType<typeof setTimeout> | undefined;
 	let ballRatio: Point = {x: 0, y: 1};
 	let ball: Point | undefined;
@@ -266,7 +269,33 @@
 		}
 		step(1);
 	}
+	function setHeroMode(value: boolean) {
+		if (value === heroMode) return;
+		heroMode = value;
+		// Geometry changes only after Svelte applies the compact class. Keep saved
+		// drag preferences, and recompute the visible position and panel anchoring.
+		void tick().then(updateBall);
+	}
+	function syncHeroMode() {
+		const next = document.querySelector<HTMLElement>("[data-wallpaper-gallery]");
+		if (next === heroElement) return;
+		heroObserver?.disconnect();
+		heroObserver = undefined;
+		heroElement = next;
+		if (!next) { setHeroMode(false); return; }
+		const rect = next.getBoundingClientRect();
+		const height = Math.max(0, Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0));
+		setHeroMode(heroPlayerMode(height / Math.max(1, rect.height)));
+		if (typeof IntersectionObserver !== "undefined") {
+			heroObserver = new IntersectionObserver(entries => {
+				const entry = entries.find(item => item.target === heroElement);
+				if (entry) setHeroMode(heroPlayerMode(entry.intersectionRatio, heroMode));
+			}, { threshold: [0, .35, .55, 1] });
+			heroObserver.observe(next);
+		}
+	}
 	function updateReadingPage() {
+		syncHeroMode();
 		pageObserver?.disconnect();
 		pageObserver = undefined;
 		// The online article island hydrates after navigation: wait for an actual article.
@@ -299,11 +328,18 @@
 			bottom: Math.min(safe?.bottom ?? innerHeight - 8, top + (vv?.height ?? innerHeight) - 8),
 		};
 	}
+	function heroControls(): ViewportBounds[] {
+		if (!heroMode || !heroElement || document.documentElement.dataset.heroWallpaperFocus === "true") return [];
+		return [...heroElement.querySelectorAll<HTMLElement>("[data-hero-scroll], [data-wallpaper-controls]")].filter(el => !el.hidden && getComputedStyle(el).visibility !== "hidden").map(el => el.getBoundingClientRect());
+	}
+	function safePlayerPoint(point: Point, bounds: ViewportBounds, size: {width:number;height:number}) {
+		return heroMode ? avoidPlayerControls(point, bounds, size, heroControls()) : containBall(point, bounds, size);
+	}
 	function ballSize() { const rect = capsule?.getBoundingClientRect(); return {width: rect?.width || 208, height: rect?.height || 56}; }
 	function updateBall() {
 		if (!mounted) return;
 		const bounds = viewportBounds(), size = ballSize();
-		ball = restoreBall(ballRatio, bounds, size);
+		ball = safePlayerPoint(restoreBall(ballRatio, bounds, size),bounds,size);
 		panelPlacement = placePanel(ball,bounds,size,document.documentElement.clientHeight);
 	}
 	function startDrag(event: PointerEvent) {
@@ -320,7 +356,7 @@
 		drag.moved = dragging = true;
 		open = false;
 		const bounds=viewportBounds(),size=ballSize();
-		ball=containBall({x:drag.initial.x+dx,y:drag.initial.y+dy},bounds,size);
+		ball=safePlayerPoint({x:drag.initial.x+dx,y:drag.initial.y+dy},bounds,size);
 		ballRatio=rememberBall(ball,bounds,size);
 		panelPlacement=placePanel(ball,bounds,size,document.documentElement.clientHeight);
 		event.preventDefault();
@@ -486,6 +522,7 @@
 
 	onMount(() => {
 		mounted = true;
+		syncHeroMode();
 		updateBall();
 		void loadPreferences();
 		const handleKey = (event: KeyboardEvent) => {
@@ -517,6 +554,7 @@
 			document.removeEventListener("swup:content:replace",schedulePageCheck);
 			window.removeEventListener("popstate",schedulePageCheck);
 			pageObserver?.disconnect();
+			heroObserver?.disconnect();
 			clearTimeout(pageJob);
 			objectUrls.forEach(src => URL.revokeObjectURL(src));
 			objectUrls.clear();
@@ -556,7 +594,7 @@
 	<span class="record" aria-hidden="true"><span class="record-label"><span class="record-hole"></span><b>放課後</b></span></span>
 {/snippet}
 
-<div class="spring-music" data-palette={palette} class:expanded={open} style={ball ? `left:${ball.x}px;top:${ball.y}px;bottom:auto` : ""}>
+<div class="spring-music" data-palette={palette} class:expanded={open} class:hero-mode={heroMode} style={ball ? `left:${ball.x}px;top:${ball.y}px;bottom:auto` : ""}>
 	<span class="viewport-safety" bind:this={safeArea} aria-hidden="true"></span>
 	<!-- One media element outside Swup; auto starts only after explicit reading-mode opt-in. -->
 	<audio bind:this={audio} preload="none"
@@ -651,7 +689,7 @@
 			on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={finishDrag} on:pointercancel={finishDrag} on:lostpointercapture={finishDrag} on:click={ballClick}>
 			<span class="ball-record" class:spinning={playing && !loading}>{@render vinyl()}</span>
 			<span class="capsule-copy">
-				<strong>{selected?.title || "放課後 · 唱片机"}</strong>
+				<strong title={selected?.title || "放課後 · 唱片机"}>{selected?.title || "放課後 · 唱片机"}</strong>
 				<small><i class:live={playing && !loading}></i><span>{loading ? "加载中" : playing ? "播放中" : "待播放"} · {selected?.artist || "放課後"}</span></small>
 			</span>
 		</button>
@@ -770,5 +808,26 @@
 	.status{color:var(--music-accent);background:var(--btn-regular-bg);border-radius:.5rem;padding:.45rem .6rem;margin:.55rem 0 0}
 	@media(max-width:700px){.music-panel{padding:.8rem}.capsule{width:min(13.3rem,calc(100vw - 2rem));height:3.5rem}.ball-record,.quick-play{width:2.55rem;height:2.55rem}}
  @media(max-width:640px){:global(body:has(.club-page)) .capsule{width:min(12rem,calc(100vw - 2rem));height:3.1rem;gap:.3rem;padding:.22rem .35rem .32rem .3rem}:global(body:has(.club-page)) .ball-record,:global(body:has(.club-page)) .quick-play{width:2.15rem;height:2.15rem}:global(body:has(.club-page)) .capsule-copy strong{font-size:.73rem}:global(body:has(.club-page)) .capsule-copy small{font-size:.56rem}}
+	/* A single audio element, but the first screen reads like a quiet caption on
+	   the poster rather than another foreground card. No hover-only controls. */
+	.hero-mode .capsule{width:min(11.5rem,calc(100vw - 1rem));height:2.8rem;gap:.32rem;padding:0 .14rem 0 .35rem;border-radius:999px;background:rgba(9,20,32,.68);border:1px solid rgba(225,240,255,.30);box-shadow:none;color:#f0f5fa;backdrop-filter:blur(6px)}
+	.hero-mode .launcher{gap:.38rem;border-radius:999px}
+	.hero-mode .ball-record{width:1.72rem;height:1.72rem}
+	.hero-mode .ball-record .record{box-shadow:inset 0 0 0 1px #c1d5e33d}
+	.hero-mode .capsule-copy{display:block;flex:1}
+	.hero-mode .capsule-copy strong{display:block;font-size:.72rem;font-weight:650;line-height:1.3;text-shadow:0 1px 2px #0008}
+	.hero-mode .capsule-copy small{display:none}
+	.hero-mode .quick-play{width:2.75rem;height:2.75rem;border-radius:50%;color:#edf6ff;background:transparent;box-shadow:none;border:0}
+	.hero-mode .quick-play svg{width:1.05rem;height:1.05rem}
+	.hero-mode .quick-play:hover:not(:disabled),.hero-mode .quick-play:focus-visible{background:#ffffff15}
+	.hero-mode .capsule.active,.hero-mode.expanded .capsule{border-color:#d1e9fa8a}
+	.hero-mode .mini-progress{left:.8rem;right:.8rem;bottom:.15rem;height:1px;background:transparent}
+	.hero-mode .mini-progress span{background:#cae3f8a0}
+	.hero-mode .capsule:not(.active) .mini-progress{display:none}
+	.hero-mode .capsule.dragging{box-shadow:0 0 0 2px #c1e3ff9c}
+	.hero-mode .capsule button:focus-visible{outline-color:#c7e7ff;outline-offset:-2px}
+	@media(max-width:700px){.hero-mode .capsule{width:min(10.8rem,calc(100vw - 1rem))}}
+	/* The pure-wallpaper mode must not leave a focusable/invisible hit target. */
+	:global(html[data-hero-wallpaper-focus=true]) .spring-music{visibility:hidden;opacity:0;pointer-events:none}
 	@media(prefers-reduced-motion:reduce){.record,.loader{animation:none}.mini-progress span{transition:none}}
 </style>

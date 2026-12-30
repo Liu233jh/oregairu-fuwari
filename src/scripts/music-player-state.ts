@@ -42,3 +42,28 @@ export function nextReadingId(tracks: readonly {id:string;kind:string}[], curren
  const pool=options.length?options:all;
  return pool[Math.min(pool.length-1,Math.max(0,Math.floor(random()*pool.length)))].id;
 }
+
+/** Hero controls and the persistent player share one viewport; keep drag preferences,
+ * but choose the closest available position outside visible controls for this view. */
+export function avoidPlayerControls(point: Point, bounds: ViewportBounds, size: Size, controls: readonly ViewportBounds[], gap = 8): Point {
+ const preferred = containBall(point,bounds,size);
+ const obstacles = controls.filter(r=>r.right>bounds.left && r.left<bounds.right && r.bottom>bounds.top && r.top<bounds.bottom)
+  .map(r=>({left:r.left-gap,top:r.top-gap,right:r.right+gap,bottom:r.bottom+gap}));
+ const collides = (p:Point) => obstacles.some(r=>p.x<r.right && p.x+size.width>r.left && p.y<r.bottom && p.y+size.height>r.top);
+ if(!collides(preferred)) return preferred;
+ const xs=[preferred.x,bounds.left,bounds.right-size.width], ys=[preferred.y,bounds.top,bounds.bottom-size.height];
+ for(const r of obstacles){xs.push(r.left-size.width,r.right);ys.push(r.top-size.height,r.bottom);}
+ let best:Point|undefined,dist=Infinity;
+ for(const x of xs)for(const y of ys){
+  const p=containBall({x,y},bounds,size);
+  if(collides(p))continue;
+  const d=(p.x-preferred.x)**2+(p.y-preferred.y)**2;
+  if(d<dist){best=p;dist=d;}
+ }
+ return best??preferred;
+}
+
+/** Separate thresholds help avoid size/address-bar jitter around the first screen. */
+export function heroPlayerMode(visibleRatio: number, wasHero = false): boolean {
+ return Number.isFinite(visibleRatio) && visibleRatio >= (wasHero ? .35 : .55);
+}

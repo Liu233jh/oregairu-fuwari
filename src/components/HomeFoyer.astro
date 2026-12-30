@@ -51,7 +51,11 @@ const doors = [
       <a href={url("/posts/core-concepts/")}><span class="reading-no">03</span><div><small>深度阅读 · 含剧透</small><strong>核心概念与真物</strong><p>重读作品的思想线索。</p></div><span class="reading-arrow">↗</span></a>
     </div>
   </section>
-  <p class="foyer-foot">非官方粉丝站 · 展区插画与角色头像为 AI 绘制同人素材 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>传统归档</a></p>
+  <a class="foyer-visual" href={url("/gallery/")}>
+   <div class="visual-preview" aria-hidden="true"><img src="/hero-wallpapers/v1/sakura-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/rain-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/><img src="/hero-wallpapers/v1/sea-thumb.webp" alt="" width="288" height="162" loading="lazy" decoding="async"/></div>
+   <div class="visual-invite"><small>VISUAL ARCHIVE / GALLERY</small><strong>记忆有颜色。</strong><span>春日天空、雨夜与放学后的部室 · 视觉档案</span></div><span class="visual-invite-arrow" aria-hidden="true">↗</span>
+  </a>
+  <p class="foyer-foot">非官方粉丝站 · 展区插画与角色头像为 AI 绘制同人素材 · <a class="exhibit-link" href={url("/about/")}>关于与来源说明</a> · <a class="exhibit-link" href={url("/archive/")}>文章归档</a> · <a class="exhibit-link" href={url("/gallery/")}>视觉档案</a> · <a class="exhibit-link" href={url("/changelog/")}>更新历程</a></p>
   </>}
 </div>
 <style>
@@ -98,6 +102,13 @@ const doors = [
  .foyer-reading-list p{font-size:.83rem;opacity:.7;margin-top:.15rem}
  .reading-arrow{font-size:1.1rem;color:var(--accent);margin-right:.5rem}
  .foyer-reading-list a:hover{background:color-mix(in oklab,var(--accent) 5%,transparent)}
+ .foyer-visual{margin-top:1.15rem;display:flex;align-items:center;gap:1rem;border:1px solid var(--line);border-radius:.8rem;padding:.7rem;background:var(--paper)}
+ .visual-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;width:min(44%,20rem);background:#152530;border-radius:.5rem;padding:.3rem;flex:none}
+ .visual-preview img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:.2rem}
+ .visual-invite{min-width:0;display:grid;gap:.12rem;flex:1}
+ .visual-invite small{font-size:.6rem;letter-spacing:.08em;color:var(--accent);font-weight:750}.visual-invite strong{font-size:1.15rem;font-weight:850;line-height:1.2}.visual-invite span{font-size:.72rem;opacity:.78;line-height:1.4}.visual-invite-arrow{font-size:1.1rem;padding:.15rem .45rem;color:var(--accent)}
+ .foyer-visual:hover{border-color:var(--accent)}
+ @media(max-width:640px){.foyer-visual{gap:.65rem;flex-wrap:wrap;padding:.65rem}.visual-preview{width:100%}.visual-invite strong{font-size:1.12rem}.visual-invite-arrow{padding:.1rem .25rem}}
  .foyer-foot{font-size:.75rem;opacity:.78;margin-top:2rem}
  @media(min-width:1024px){
   .foyer{width:min(100%,1240px);padding-top:.55rem;padding-bottom:1rem}

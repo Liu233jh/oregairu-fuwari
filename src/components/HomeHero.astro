@@ -139,6 +139,11 @@ const PETALS = Array.from({ length: 26 }, () => {
 			<div class="hero-wallpaper-grid">
 			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}</span></button>)}
 			</div>
+			<div class="hero-wallpaper-current">
+				<button type="button" data-wallpaper-prev aria-label="上一张壁纸"><Icon name="fa6-solid:chevron-left" /></button>
+				<div><small>正在展映</small><strong data-wallpaper-title>{wallpapers[0].title}</strong></div>
+				<button type="button" data-wallpaper-next aria-label="下一张壁纸"><Icon name="fa6-solid:chevron-right" /></button>
+			</div>
 			<div class="hero-wallpaper-options">
 				<button type="button" data-wallpaper-auto aria-pressed="false"><Icon name="fa6-solid:play" /> 自动轮播</button>
 				<button type="button" data-wallpaper-focus aria-pressed="false"><Icon name="fa6-solid:expand" /> 壁纸纯享</button>
@@ -146,10 +151,8 @@ const PETALS = Array.from({ length: 26 }, () => {
 			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
 		</div>
 		<div class="hero-wallpaper-rail">
-			<button type="button" data-wallpaper-prev aria-label="上一张壁纸"><Icon name="fa6-solid:chevron-left" /></button>
-			<button type="button" class="hero-wallpaper-open" data-wallpaper-open aria-expanded="false" aria-controls="hero-wallpaper-panel"><span class="hero-wallpaper-kicker">壁纸展柜 <span data-wallpaper-count>01 / 06</span></span><span data-wallpaper-title>{wallpapers[0].title}</span></button>
-			<button type="button" data-wallpaper-next aria-label="下一张壁纸"><Icon name="fa6-solid:chevron-right" /></button>
-			<button type="button" data-wallpaper-exit hidden aria-label="退出壁纸纯享">退出</button>
+			<button type="button" class="hero-wallpaper-open" data-wallpaper-open aria-expanded="false" aria-controls="hero-wallpaper-panel" aria-label="壁纸展柜 01 / 06"><Icon name="fa6-solid:image" /><span class="hero-wallpaper-rail-label">壁纸</span><span data-wallpaper-count>01 / 06</span></button>
+			<button type="button" data-wallpaper-exit hidden aria-label="退出壁纸纯享">退出纯享</button>
 		</div>
 		<span class="sr-only" data-wallpaper-status role="status"></span>
 	</div>

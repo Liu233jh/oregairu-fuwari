@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 const root='dist/client';
 const read=p=>readFileSync(join(root,p),'utf8');
-const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','guestbook/index.html','commissions/index.html','admin/commissions/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
+const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','gallery/index.html','changelog/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','guestbook/index.html','commissions/index.html','admin/commissions/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
 for(const path of required)assert.ok(existsSync(join(root,path)),path+' missing');
 const sourcePosts=readdirSync('src/content/posts').filter(p=>p.endsWith('.md'));
 for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),'index.html')),p+' missing');
@@ -27,11 +27,11 @@ for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.h
 const home=read('index.html');
 // The main route marker must exist before the legacy sidebar is parsed.
 // This is a first-paint invariant, independent of client JS.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','posts/core-concepts/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','posts/core-concepts/index.html']){
  const html=read(path);
  const start=html.match(/<main\b[^>]*id="swup-container"[^>]*>/)?.[0];
  assert.ok(start,path+' missing Swup main');
- const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html'].includes(path);
+ const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html'].includes(path);
  assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
  assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
  const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
@@ -39,7 +39,7 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
 }
 // Performance invariants: exhibits omit the hidden historical profile entirely,
  // and a visitor who is only browsing does not eagerly import Pagefind.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html']){
  const html=read(path);
  assert.doesNotMatch(html,/Profile Image of the Author/,'Hidden sidebar transferred on '+path);
  assert.doesNotMatch(html,/DOMContentLoaded[^<]{0,30}loadPagefind|const pagefind = await import\(scriptUrl\)/,'Eager pagefind init on '+path);

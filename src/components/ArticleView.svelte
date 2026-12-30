@@ -4,6 +4,8 @@
  import {articleDate,articleSortTime} from '../scripts/article-date';
  import Comments from './Comments.svelte';
  import ArticleActions from './LikeButton.svelte';
+ import ReadingTools from './ReadingTools.svelte';
+ import {parseOnlineArticle} from '../scripts/article-reader-state';
  export let staticPosts=[];
  export let journalImage="",featureImage="";
  let articles=[],article=null,loading=true,error='',slug='',keyword='',filter='all';
@@ -25,12 +27,13 @@
 {#if slug}
  {#if loading}<section class="card-base p-8 text-center">正在加载文章…</section>
  {:else if article}
- <article class="card-base p-6 md:p-10" style="border-radius:var(--radius-large)">
+ <article class="card-base p-6 md:p-10" data-reader-shell style="border-radius:var(--radius-large)">
   <a class="exhibit-link" href={url('/articles/')} data-no-swup>← 返回春学专栏</a>
   <h1 class="text-3xl md:text-4xl font-bold mt-3 mb-3 leading-snug">{article.title}</h1>
   {#if article.description}<p class="opacity-70 mb-2">{article.description}</p>{/if}
   <div class="flex flex-wrap gap-2 mb-6">{#each tagList(article.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div>
-  <div class="body">{#each article.content.split(/\n\n+/) as p}{#if p.startsWith('## ')||p.startsWith('# ')}<h2>{p.replace(/^#+\s/,'')}</h2>{:else}<p>{p}</p>{/if}{/each}</div>
+  <ReadingTools />
+  <div class="body" data-reader-content>{#each parseOnlineArticle(article.content) as block}{#if block.kind==='heading'}<svelte:element this={'h'+block.depth} id={block.id}>{block.text}</svelte:element>{:else}<p>{block.text}</p>{/if}{/each}</div>
  </article>
  <ArticleActions slug={'article:'+article.slug} />
  <Comments slug={'article:'+article.slug} />
@@ -52,7 +55,7 @@
     <div class="filters" aria-label="文章来源">{#each [{k:'all',name:'全部'},{k:'static',name:'馆藏文章'},{k:'online',name:'站长新文'}] as tab}<button type="button" aria-pressed={filter===tab.k} on:click={()=>filter=tab.k}>{tab.name}</button>{/each}</div>
     <label class="journal-search"><span class="sr-only">搜索专栏</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="搜索标题、标签或简介" bind:value={keyword}/></label>
    </div>
-   <div class="journal-meta"><span aria-live="polite">{filtered.length} 篇文章{loading?' · 正在加载在线新文…':''}</span><a class="exhibit-link" href={url('/archive/')}>传统归档 →</a></div>
+   <div class="journal-meta"><span aria-live="polite">{filtered.length} 篇文章{loading?' · 正在加载在线新文…':''}</span><a class="exhibit-link" href={url('/archive/')}>馆藏索引 →</a></div>
   </div>
   {#if error}<p class="notice">{error}</p>{/if}
 
@@ -158,5 +161,5 @@
  }
  @media(prefers-reduced-motion:reduce){.entry{transition:none}}
  .body p{line-height:2;margin-bottom:1.1rem;white-space:pre-wrap}
- .body h2{font-size:1.5rem;font-weight:800;margin:1.8rem 0 .8rem}
+ .body h2{font-size:1.5rem;font-weight:800;margin:1.8rem 0 .8rem}.body :is(h3,h4){font-size:1.22rem;font-weight:750;margin:1.5rem 0 .65rem}
 </style>

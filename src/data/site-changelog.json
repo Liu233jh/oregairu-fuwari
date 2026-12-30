@@ -1,0 +1,83 @@
+[
+  {
+    "date": "2026-12-30",
+    "time": "16:35",
+    "type": "VISUAL / 体验",
+    "title": "六幅壁纸组成首页展柜",
+    "detail": "保留原有樱花开屏，新增五幅替换壁纸、缩略图选择、自动轮播、纯享模式与竖屏构图；仅按需加载图片，并调整手机端返回按钮的位置。",
+    "commits": ["b443280463905884d16a7e7427f185ebb262843d", "a9f36894ff1cd88e7e7a5c7c6e860c58b2309031"],
+    "links": [{"label":"首页展柜","href":"/"},{"label":"视觉档案","href":"/gallery/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "16:14",
+    "type": "ENGINEERING / 性能",
+    "title": "账号与文章交互减少等待",
+    "detail": "合并同一会话范围内的数据库读取，并减少导航后重复刷新资料；保留私人信息和个人活动数据的账号隔离。",
+    "commits": ["98512a6dbf73d67c9334945b6d3e5453a18c90c8"],
+    "links": [{"label":"个人中心","href":"/me/"},{"label":"春学专栏","href":"/articles/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "15:38",
+    "type": "COMMUNITY / 会员",
+    "title": "会员拥有自己的昵称与头像",
+    "detail": "加入十三种本地角色头像预设和自定义头像上传，个人资料同步到留言与评论等界面。",
+    "commits": ["04d0202a7475aa85c2c721a0c2d5ee231c832f1c"],
+    "links": [{"label":"个人中心","href":"/me/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "15:22",
+    "type": "COMMUNITY / 通信",
+    "title": "奉仕部打开两扇通信窗口",
+    "detail": "公开留言簿与私密委托箱独立设计。前者供来访者交流，后者供成员与站长私下沟通，保留各自权限和审核方式。",
+    "commits": ["e6c05e73073e202cdc1fdc02c4fa5bc78fab3be1"],
+    "links": [{"label":"留言簿","href":"/guestbook/"},{"label":"委托箱","href":"/commissions/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "14:46",
+    "type": "CONTENT / 考据",
+    "title": "语录展柜改为 183 条公开精选",
+    "detail": "保留历史编号、来源分层、收藏兼容；合并重复记录，移出脱离上下文及不可靠整理内容，不以编辑精选冒充官方已核实出处。",
+    "commits": ["db88fe42b493d28245b84c97b340b6a299658171","df6daed6957e50d92b17eb6aab2b826efc467609"],
+    "links": [{"label":"语录档案","href":"/quotes/"},{"label":"建库说明","href":"/posts/how-quotes-were-built/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "12:44",
+    "type": "ENGINEERING / 访问",
+    "title": "静态资源本地化与账号会话优化",
+    "detail": "书影、界面图标和数学资源改为站内资源，非关键内容按需加载；登录与注册界面统一优化，独立设备会话不相互挤掉。",
+    "commits": ["95842d93cd5011d0b8bf3ee2066bd94e3a0a3498","5355ba382eb19c6e0f44b1f9bdee2754f357c811"],
+    "links": [{"label":"原著书架","href":"/works/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "01:12",
+    "type": "EXHIBIT / 展区",
+    "title": "作品编年与统一互动展厅",
+    "detail": "动画与小说时间线分别管理进度，引入可选音乐播放器；三位 Live2D 角色汇入单个互动舞台。",
+    "commits": ["3076533fa1abc53b05b260c891e53c0fcce5e63b","95c1172390c2af4aa4481188de8e83a7bd0ad6b3"],
+    "links": [{"label":"作品档案","href":"/works/"},{"label":"奉仕部","href":"/club/"}]
+  },
+  {
+    "date": "2026-12-30",
+    "time": "00:29",
+    "type": "DESIGN / 馆面",
+    "title": "将欢迎厅与展区入口分开",
+    "detail": "主页维持全屏开场，下一屏为群像、欢迎卡和三个角色，后续才进入作品、语录、奉仕部及春学专栏；同时改进邮箱密码登录。",
+    "commits": ["51e61002fe43912fc7b3a1f39882c9c4f375fe13","3559a0e37eabd04da0209e2ac77a5673b0e07e55"],
+    "links": [{"label":"回到欢迎厅","href":"/"}]
+  },
+  {
+    "date": "2026-09-24",
+    "time": "13:59",
+    "type": "ORIGIN / 建站",
+    "title": "春物语录的早期公开记录",
+    "detail": "旧版关于页记载建站始于 9 月 22 日。GitHub 9 月 24 日的部署版提交保存了早期语录建库、角色页面及站点说明的历史痕迹。",
+    "commits": ["5d362bdd3ea9b7ff93266e86d23b8b42516d2687"],
+    "links": [{"label":"关于与来源","href":"/about/"}]
+  }
+]

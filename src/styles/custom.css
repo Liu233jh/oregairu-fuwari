@@ -1514,3 +1514,26 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
   .hero-full-scroll{bottom:max(4.1rem,calc(env(safe-area-inset-bottom) + 3.4rem))}
   .hero-full[data-wallpaper-focus=true] .hero-full-img{object-fit:cover}
 }
+
+/* Wallpaper selection is an unobtrusive single glass control, rather than
+   a second floating media bar fighting for the poster's bottom edge. */
+.hero-wallpaper-controls{top:5.65rem;bottom:auto;right:clamp(.7rem,2.4vw,2rem)}
+.hero-wallpaper-rail{border-radius:999px;background:rgba(13,29,43,.38);border:1px solid rgba(255,255,255,.26);box-shadow:none}
+.hero-wallpaper-rail:hover,.hero-wallpaper-rail:focus-within{background:rgba(13,29,43,.72)}
+.hero-wallpaper-rail .hero-wallpaper-open{display:flex;flex-direction:row;min-width:0;align-items:center;justify-content:center;gap:.45rem;border:0;min-height:40px;padding:.35rem .7rem}
+.hero-wallpaper-rail .hero-wallpaper-open svg{font-size:.88rem;opacity:.9}
+.hero-wallpaper-rail-label{font-weight:740;font-size:.73rem}
+[data-wallpaper-count]{font-variant-numeric:tabular-nums;font-size:.63rem;color:#cbe5f8;white-space:nowrap}
+.hero-wallpaper-panel{top:calc(100% + .6rem);bottom:auto;max-height:min(65svh,37rem);background:rgba(13,29,43,.96)}
+.hero-wallpaper-current{display:flex;align-items:center;gap:.5rem;margin-top:.65rem;border:1px solid #ffffff22;border-radius:.65rem}
+.hero-wallpaper-current div{text-align:center;flex:1;min-width:0}
+.hero-wallpaper-current small{display:block;font-size:.6rem;color:#a5cfee}
+.hero-wallpaper-current strong{display:block;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-wallpaper-current button{display:grid;place-items:center;color:#fff;min-width:42px;min-height:42px;border-radius:.5rem}
+.hero-wallpaper-current button:hover{background:#ffffff19}
+.hero-wallpaper-rail [data-wallpaper-exit]{border-left:1px solid #ffffff25;font-size:.69rem;min-height:40px}
+@media(max-width:768px) and (orientation:portrait){
+ .hero-wallpaper-controls{top:5.15rem;right:.65rem}
+ .hero-wallpaper-rail .hero-wallpaper-open{min-height:44px;padding:.3rem .65rem;gap:.36rem}
+ .hero-wallpaper-panel{max-height:64svh}
+}

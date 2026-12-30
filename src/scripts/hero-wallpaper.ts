@@ -55,7 +55,8 @@ export function initHeroWallpaper() {
 	function renderSelection(){
 		root.dataset.wallpaperScene=scenes[idx].id;
 		$("[data-wallpaper-title]").textContent=scenes[idx].title;
-		$("[data-wallpaper-count]").textContent=String(idx+1).padStart(2,"0")+" / "+String(scenes.length).padStart(2,"0");
+		const count=String(idx+1).padStart(2,"0")+" / "+String(scenes.length).padStart(2,"0");
+		$("[data-wallpaper-count]").textContent=count;open.setAttribute("aria-label","壁纸展柜 "+count+" · "+scenes[idx].title);
 		(root.querySelector<HTMLAnchorElement>("[data-wallpaper-credit]")!).href="https://steamcommunity.com/sharedfiles/filedetails/?id="+scenes[idx].workshop;
 		root.querySelectorAll<HTMLElement>("[data-wallpaper-select]").forEach((el,i)=>el.setAttribute("aria-pressed",String(i===idx)));
 	}
@@ -115,7 +116,7 @@ export function initHeroWallpaper() {
 	on(auto,"click",()=>{if(reduced.matches||restrained()){status.textContent="当前系统启用了减少动态效果或省流量模式，可手动切换。";return;} enabled=!enabled;save();schedule();status.textContent=enabled?"自动轮播已开启":"自动轮播已暂停";});
 	on(focus,"click",()=>setFocus(!focused));
 	on(exit,"click",()=>{setFocus(false);open.focus()});
-	on(document,"keydown",((e:KeyboardEvent)=>{if(e.key!=="Escape")return;if(focused){setFocus(false);open.focus();}else if(!panel.hidden){closePanel();open.focus();}}) as EventListener);
+	on(document,"keydown",((e:KeyboardEvent)=>{if(focused&&panel.hidden&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();void switchTo(desired+(e.key==="ArrowRight"?1:-1),true);return;}if(e.key!=="Escape")return;if(focused){setFocus(false);open.focus();}else if(!panel.hidden){closePanel();open.focus();}}) as EventListener);
 	on(document,"pointerdown",((e:PointerEvent)=>{if(!panel.hidden && !controls.contains(e.target as Node))closePanel();}) as EventListener);
 	on(document,"visibilitychange",schedule);
 	on(window,"online",schedule);on(window,"offline",schedule);

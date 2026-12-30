@@ -1,0 +1,81 @@
+/* Local to article readers: no change to home, galleries, or general layout. */
+#swup-container:has([data-reader-shell]) { overflow: visible; min-width:0; }
+#swup-container [data-reader-shell] { overflow: visible; }
+html:has([data-reader-shell]) #toc-wrapper { display:none!important; }
+[data-reader-shell] {
+  --reader-ink:var(--accent-ink,#416e95);
+  --reader-surface:var(--card-bg);
+  --reader-line:color-mix(in srgb,var(--reader-ink) 18%,var(--line-divider));
+  --reader-body: min(100%,72ch);
+}
+[data-reader-content]{max-width:var(--reader-body)!important;margin-inline:auto;overflow-wrap:anywhere;font-size:1.04rem;line-height:1.88;}
+[data-reader-content] .prose :is(p,li){line-height:1.88}
+[data-reader-content] :is(h1,h2,h3,h4){scroll-margin-top:4.75rem}
+[data-reader-content] .prose{font-size:inherit;line-height:inherit}
+[data-reader-content] img{max-width:100%;height:auto}
+[data-reader-content] :is(pre,table){max-width:100%}
+[data-reader-content] table{display:block;overflow-x:auto}
+.spring-reader { position: sticky; top: .55rem; z-index: 24; width:100%; max-width:var(--reader-body); margin: 0 auto 1.25rem; }
+.spring-reader .reader-panel {
+ display:flex; align-items:center; justify-content:space-between; gap:.8rem;
+ min-height:3.3rem; padding:.35rem .55rem .35rem .85rem;
+ border:1px solid var(--reader-line); border-radius:.65rem;
+ background:var(--reader-surface); box-shadow:0 3px 13px rgba(26,48,65,.075);
+}
+.spring-reader .reader-status{display:flex;align-items:center;gap:.6rem;flex:1;min-width:0;}
+.spring-reader .reader-kicker{font-size:.71rem;letter-spacing:.035em;white-space:nowrap;font-weight:750;color:var(--reader-ink)}
+.spring-reader .reader-meter{height:3px;flex:1;min-width:.9rem;max-width:9rem;overflow:hidden;background:var(--reader-line);border-radius:8px}
+.spring-reader .reader-meter-value{width:100%;height:100%;display:block;background:var(--reader-ink);transform-origin:left;transition:none}
+.spring-reader .reader-percent{font-size:.75rem;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--reader-ink);min-width:2rem}
+.spring-reader .reader-actions{display:flex;align-items:center;gap:.18rem;flex:none}
+.spring-reader .reader-button,.spring-reader .reader-close {
+ display:flex;align-items:center;justify-content:center;gap:.32rem;min-height:44px;padding:.36rem .55rem;white-space:nowrap;border-radius:.45rem;font-weight:700;font-size:.79rem;color:var(--reader-ink);border:1px solid transparent;background:none;
+}
+.spring-reader .reader-button svg{width:1.1rem;height:1.1rem;flex:none}
+.spring-reader .reader-button:is([aria-pressed="true"],[aria-expanded="true"],:hover){background:color-mix(in srgb,var(--reader-ink) 9%,var(--reader-surface));border-color:var(--reader-line)}
+.spring-reader .reader-button:disabled{opacity:.6;cursor:default}
+.spring-reader :is(button,a):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.spring-reader .reader-toc {
+ position:absolute;inset:calc(100% + .45rem) 0 auto auto;width:min(100%,23rem);max-height:min(62vh,24rem);overflow:auto;overscroll-behavior:contain;
+ background:var(--reader-surface);border:1px solid var(--reader-line);border-radius:.75rem;box-shadow:0 12px 28px rgba(17,36,54,.19);padding:.85rem;
+}
+.spring-reader .reader-toc[hidden]{display:none}
+.spring-reader .reader-toc-title{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0 .45rem .4rem;border-bottom:1px solid var(--reader-line)}
+.spring-reader .reader-toc-title div{display:flex;flex-direction:column;gap:.12rem}
+.spring-reader .reader-toc-title small{font-size:.61rem;font-weight:700;letter-spacing:.12em;color:var(--reader-ink)}
+.spring-reader .reader-toc-title strong{font-size:1rem;color:var(--text-90)}
+.spring-reader .reader-close{width:44px;font-size:1.4rem}
+.spring-reader .reader-toc ol{padding:.4rem 0 0;margin:0;list-style:none}
+.spring-reader .reader-toc a{display:flex;align-items:center;gap:.6rem;min-height:44px;color:var(--text-90);font-size:.84rem;line-height:1.45;padding:.45rem .3rem;border-radius:.35rem;text-decoration:none}
+.spring-reader .reader-section-number{font-size:.67rem;font-weight:700;color:var(--reader-ink);min-width:1.3rem}
+.spring-reader .reader-toc li.subsection a{padding-inline-start:1.1rem;font-size:.79rem}
+.spring-reader .reader-toc a:hover,.spring-reader .reader-toc a[aria-current="location"]{background:color-mix(in srgb,var(--reader-ink) 11%,var(--reader-surface));color:var(--reader-ink)}
+.spring-reader .reader-now{font-size:.62rem;color:var(--reader-ink);white-space:nowrap;margin-inline-start:auto}
+
+/* Focus is a per-article, reversible view. Keep navbar, all interaction cards,
+ * adjacent articles, and music outside this rule. No account/server writes. */
+#main-grid:has([data-reader-shell][data-reader-focus="true"]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+#main-grid:has([data-reader-shell][data-reader-focus="true"])>#sidebar{display:none}
+#main-grid:has([data-reader-shell][data-reader-focus="true"])>.footer{grid-column:1/-1}
+#main-grid:has([data-reader-shell][data-reader-focus="true"])>#swup-container{grid-column:1/-1;min-width:0;width:min(100%,53rem);margin-inline:auto}
+[data-reader-shell][data-reader-focus="true"] [data-reader-content]{--reader-body:min(100%,66ch);font-size:1.09rem;line-height:2;}
+[data-reader-shell][data-reader-focus="true"] [data-reader-content] .prose :is(p,li){line-height:2}
+[data-reader-shell][data-reader-focus="true"] .spring-reader{max-width:min(100%,66ch)}
+[data-reader-shell] [data-reader-content] :is(h1,h2,h3,h4):focus-visible{outline:2px solid var(--primary);outline-offset:4px;border-radius:3px}
+
+@media(max-width:600px){
+ [data-reader-shell]{--reader-body:100%}
+ [data-reader-content]{font-size:1rem;line-height:1.85}
+ [data-reader-shell][data-reader-focus="true"] [data-reader-content]{font-size:1.035rem}
+ .spring-reader{top:max(.3rem,env(safe-area-inset-top));margin-bottom:.9rem}
+ .spring-reader .reader-panel{gap:.2rem;padding:.3rem .3rem .3rem .45rem;min-height:3rem}
+ .spring-reader .reader-status{gap:.25rem}
+ .spring-reader .reader-kicker{display:none}
+ .spring-reader .reader-button{padding:.3rem .4rem;font-size:.77rem}
+ .spring-reader .reader-button svg{width:1rem;height:1rem}
+ .spring-reader .reader-meter{max-width:none;min-width:1rem}
+ .spring-reader .reader-percent{font-size:.72rem}
+ .spring-reader .reader-toc{width:100%;padding:.65rem;max-height:min(65svh,24rem)}
+ .spring-reader .reader-now{display:none}
+}
+@media(prefers-reduced-motion:reduce){.spring-reader *{transition:none!important}}
