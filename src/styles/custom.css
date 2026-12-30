@@ -1557,3 +1557,13 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .hero-full[data-wallpaper-focus=true] .hero-wallpaper-motion{object-fit:cover}
 }
 @media(prefers-reduced-motion:reduce){.hero-wallpaper-motion{display:none;transition:none}}
+
+/* Phone-first full-bleed framing. Wide originals are never embedded in a
+   blurred portrait shell: the artwork itself covers the entire hero.
+   Pure view deliberately shows the complete landscape instead. */
+@media(max-width:768px) and (orientation:portrait){
+ .hero-wallpaper-frame .hero-full-img[data-wallpaper-framing=cover]{object-fit:cover;object-position:var(--wallpaper-position-x,50%) center}
+ .hero-full[data-wallpaper-focus=true] .hero-full-img[data-wallpaper-framing=cover],
+ .hero-full[data-wallpaper-focus=true][data-wallpaper-mobile-treatment=cover] .hero-wallpaper-motion{object-fit:contain;object-position:center}
+ .hero-full[data-wallpaper-mobile-treatment=cover] .hero-full-copy{background:linear-gradient(to top,rgba(4,22,34,.88) 0%,rgba(4,22,34,.67) 20%,rgba(4,22,34,.23) 44%,transparent 66%)}
+}

@@ -15,13 +15,14 @@
     "id": "club",
     "title": "奉仕部 · 三人的日常",
     "workshop": "2608655869",
-    "mobile": "/hero-wallpapers/v1/club-mobile.webp",
+    "mobile": "/hero-wallpapers/v1/club-1280.webp",
     "thumb": "/hero-wallpapers/v1/club-thumb.webp",
     "desktop": "/hero-wallpapers/v1/club-1280.webp",
     "large": "/hero-wallpapers/v1/club-1920.webp",
-    "mobileTreatment": "fit",
+    "mobileTreatment": "cover",
     "motion": "",
-    "motionMobile": ""
+    "motionMobile": "",
+    "mobilePosition": 50
   },
   {
     "id": "rain",
@@ -39,13 +40,14 @@
     "id": "bridge",
     "title": "天桥 · 结衣与八幡",
     "workshop": "3361555560",
-    "mobile": "/hero-wallpapers/v1/bridge-mobile.webp",
+    "mobile": "/hero-wallpapers/v1/bridge-1280.webp",
     "thumb": "/hero-wallpapers/v1/bridge-thumb.webp",
     "desktop": "/hero-wallpapers/v1/bridge-1280.webp",
     "large": "/hero-wallpapers/v1/bridge-1920.webp",
-    "mobileTreatment": "fit",
+    "mobileTreatment": "cover",
     "motion": "/hero-wallpapers/v1/bridge-motion.mp4",
-    "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile.mp4"
+    "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile-v2.mp4",
+    "mobilePosition": 52
   },
   {
     "id": "sea",
@@ -63,12 +65,13 @@
     "id": "ensemble",
     "title": "群像 · 青春全员合影",
     "workshop": "2836940741",
-    "mobile": "/hero-wallpapers/v1/ensemble-mobile.webp",
+    "mobile": "/hero-wallpapers/v1/ensemble-1280.webp",
     "thumb": "/hero-wallpapers/v1/ensemble-thumb.webp",
     "desktop": "/hero-wallpapers/v1/ensemble-1280.webp",
     "large": "/hero-wallpapers/v1/ensemble-1920.webp",
-    "mobileTreatment": "fit",
+    "mobileTreatment": "cover",
     "motion": "",
-    "motionMobile": ""
+    "motionMobile": "",
+    "mobilePosition": 53
   }
 ]

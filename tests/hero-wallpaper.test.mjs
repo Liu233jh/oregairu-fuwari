@@ -37,7 +37,7 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
   assert.ok(statSync('public'+x.motion).size<2_000_000,x.id);
  }
  const portrait=active.find(x=>x.id==='bridge').motionMobile;
- assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile\.mp4$/);
+ assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-v2\.mp4$/);
  assert.ok(statSync('public'+portrait).size<2_000_000);
  const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
  assert.equal(wallpaperMotionAllowed(base),true);
@@ -48,4 +48,15 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
  assert.match(js,/suspendMotion\(true\)/);
  assert.match(html,/data-wallpaper-motion aria-pressed="false"/);
  assert.doesNotMatch(html,/<video/);
+});
+
+test('wide wallpapers fill mobile with the original art and retain complete-image pure view',()=>{
+ const wide=data.filter(x=>x.mobileTreatment==='cover');
+ assert.deepEqual(wide.map(x=>x.id),['club','bridge','ensemble']);
+ for(const scene of wide){assert.equal(scene.mobile,scene.desktop);assert.ok(scene.mobilePosition>=0&&scene.mobilePosition<=100)}
+ const styles=readFileSync('src/styles/custom.css','utf8');
+ assert.match(styles,/data-wallpaper-framing=cover\]\{object-fit:cover/);
+ assert.match(styles,/data-wallpaper-focus=true[^\n]+[\s\S]{0,180}object-fit:contain/);
+ const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
+ assert.match(js,/mobile\.matches && !focused && scene\.motionMobile/);
 });

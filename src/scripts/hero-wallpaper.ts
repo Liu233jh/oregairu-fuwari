@@ -1,4 +1,4 @@
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string };
+type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; mobileTreatment?:string; mobilePosition?:number };
 const KEY = "spring-hero-wallpaper-v1";
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
@@ -79,7 +79,7 @@ export function initHeroWallpaper() {
    on(current,"playing",()=>{if(video!==current || !canMotion())return;current.classList.add("is-playing");});
    on(current,"error",fail);
    stack.append(current);
-   current.src=mobile.matches && scene.motionMobile ? scene.motionMobile : scene.motion!;
+   current.src=mobile.matches && !focused && scene.motionMobile ? scene.motionMobile : scene.motion!;
    void current.play().catch((error)=>{if(error?.name!=="AbortError" && video===current && canMotion())fail();});
   },900);
  }
@@ -105,6 +105,8 @@ export function initHeroWallpaper() {
 	}
 	function renderSelection(){
 		root.dataset.wallpaperScene=scenes[idx].id;
+  root.dataset.wallpaperMobileTreatment=scenes[idx].mobileTreatment || "crop";
+  $("[data-wallpaper-framing-hint]").hidden=!(mobile.matches && scenes[idx].mobileTreatment==="cover");
 		$("[data-wallpaper-title]").textContent=scenes[idx].title;
 		const count=String(idx+1).padStart(2,"0")+" / "+String(scenes.length).padStart(2,"0");
 		$("[data-wallpaper-count]").textContent=count;open.setAttribute("aria-label","壁纸展柜 "+count+" · "+scenes[idx].title);
@@ -123,6 +125,8 @@ export function initHeroWallpaper() {
 			clearTimeout(fadeTimer);
 			const previous=frames[front], incoming=frames[1-front];
 			image.className="hero-full-img"; image.alt=scenes[next].title;
+   image.dataset.wallpaperFraming=scenes[next].mobileTreatment || "crop";
+   image.style.setProperty("--wallpaper-position-x",(scenes[next].mobilePosition??50)+"%");
 			incoming.classList.remove("is-current");
 			incoming.replaceChildren(image);
 			void incoming.offsetWidth;
@@ -147,13 +151,14 @@ export function initHeroWallpaper() {
 		if(Math.abs(window.scrollY-top)>2)window.scrollTo({top,behavior:"instant"});
 	}
 	function setFocus(value:boolean){
-		focused=value;
-		root.dataset.wallpaperFocus=String(value);
+		if(focused!==value && mobile.matches && scenes[idx].motionMobile)suspendMotion(true);
+  focused=value;
+  root.dataset.wallpaperFocus=String(value);
 		if(value)document.documentElement.dataset.heroWallpaperFocus="true";
 		else delete document.documentElement.dataset.heroWallpaperFocus;
 		focus.setAttribute("aria-pressed",String(value));exit.hidden=!value;
 		focus.lastChild && (focus.title=value?"退出纯享":"进入纯享");
-		if(value){closePanel();alignHero();exit.focus({preventScroll:true});}
+		if(value){closePanel();alignHero();exit.focus({preventScroll:true});}else if(!disposed)schedule();
 	}
 	on(open,"click",()=>{
 		if(!panel.hidden){closePanel();return;}
@@ -182,7 +187,7 @@ export function initHeroWallpaper() {
 	const observer=new IntersectionObserver(entries=>{visible=entries[0]?.intersectionRatio>=.35;if(!visible){if(focused)setFocus(false);if(!panel.hidden)closePanel();}schedule();},{threshold:[0,.35]});
 	observer.observe(root);
 	controls.hidden=false;
-	renderAuto();renderMotion();
+	renderAuto();renderMotion();renderSelection();
 	if(!enabled && pref.fixed){const selected=scenes.findIndex(s=>s.id===pref.fixed);if(selected>0)void switchTo(selected,false);}
 	teardown=()=>{disposed=true;stop();suspendMotion(true);clearTimeout(fadeTimer);generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
 }

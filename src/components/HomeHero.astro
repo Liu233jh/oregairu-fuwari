@@ -74,7 +74,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 ---
 
 <!-- ══════════ 开屏：完全大图 ══════════ -->
-<section class="hero-full" data-wallpaper-gallery data-wallpaper-scene="sakura" data-wallpapers={JSON.stringify(wallpapers)}>
+<section class="hero-full" data-wallpaper-gallery data-wallpaper-scene="sakura" data-wallpaper-mobile-treatment="crop" data-wallpapers={JSON.stringify(wallpapers)}>
 	<div class="hero-wallpaper-stack">
 	<div class="hero-wallpaper-frame is-current" data-wallpaper-frame>
 	<picture>
@@ -148,6 +148,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 				<button type="button" data-wallpaper-auto aria-pressed="false"><Icon name="fa6-solid:play" /> 自动轮播</button>
 				<button type="button" data-wallpaper-focus aria-pressed="false"><Icon name="fa6-solid:expand" /> 壁纸纯享</button>
 			</div>
+			<p data-wallpaper-framing-hint class="hero-wallpaper-motion-hint" hidden>手机全屏聚焦人物，进入「壁纸纯享」可查看完整横图。</p>
 			<button type="button" class="hero-wallpaper-motion-toggle" data-wallpaper-motion aria-pressed="false"><span><Icon name="fa6-solid:film" /> 动态壁纸 <small>体验功能 · 无声</small></span><i aria-hidden="true"></i></button>
 			<p data-wallpaper-motion-hint class="hero-wallpaper-motion-hint">默认静态；开启后播放带「动态」标记的壁纸。</p>
 			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
