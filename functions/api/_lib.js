@@ -13,6 +13,9 @@ export function cookie(req, name) {
   return (req.headers.get('cookie') || '').split(';').map(x => x.trim().split('='))
     .find(x => x[0] === name)?.[1];
 }
+// Placeholder settings are not usable credentials. Fail before consuming a
+// challenge or reserving an OTP when a deployment has not been configured.
+export const configuredSecret = value => typeof value === 'string' && value.trim() !== '' && !/^PLACEHOLDER_/i.test(value.trim());
 export const canonicalEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 export const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 export const adminEmails = env => new Set(String(env.ADMIN_EMAIL ?? '').split(',').map(canonicalEmail).filter(Boolean));

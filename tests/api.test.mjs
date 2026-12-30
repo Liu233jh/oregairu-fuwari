@@ -471,3 +471,47 @@ test('reject fabricated static post interactions, and concurrent requests avoid 
   assert.equal((await req()).d.active,!state);
  }
 });
+
+test('placeholder mail or signing secrets fail before verification or database writes',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ for(const variable of ['CODE_PEPPER','RESEND_API_KEY','TURNSTILE_SECRET']){
+  const {d}=await call(send,{...env,[variable]:'PLACEHOLDER_REPLACE_WITH_SECRET'},'/api/auth/request-code','POST',{email:'placeholder@example.invalid',mode:'register',turnstile:'valid'},null,503);
+  assert.equal(d.reason,'auth_configuration_unavailable');
+ }
+ assert.equal(sends,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM auth_rate_limits').get().n,0);
+});
+test('definite email-provider rejection releases only its unsent OTP and preserves rate limiting',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const mock=globalThis.fetch;
+ globalThis.fetch=async(url,opts)=>String(url)==='https://api.resend.com/emails'?Response.json({error:'invalid api key'},{status:401}):mock(url,opts);
+ const email='mail-failed@example.invalid';
+ const {d}=await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'},null,502);
+ assert.equal(d.reason,'mail_delivery_failed');
+ assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM auth_rate_limits').get().n,2);
+ globalThis.fetch=mock;
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code});
+});
+test('preview registration, password login and session cannot affect or access production DB',async t=>{
+ const prod=fixture(), preview=fixture();t.after(()=>{prod.db.close();preview.db.close()});networkMock(t);
+ preview.env.CODE_PEPPER='preview-different-unit-test-secret';
+ const {onRequestPost:passwordLogin}=await import('../functions/api/auth/password.js');
+ const mock=globalThis.fetch;let subject='';
+ globalThis.fetch=async(url,opts)=>{if(String(url)==='https://api.resend.com/emails')subject=JSON.parse(opts.body).subject;return mock(url,opts)};
+ const email='isolation@example.invalid',password='a test password for preview';
+ const fromPreview=(path,body)=>new Request('https://preview.oregairu.top'+path,{method:'POST',headers:{'content-type':'application/json',origin:'https://preview.oregairu.top','cf-connecting-ip':'192.0.2.9'},body:JSON.stringify(body)});
+ const sent=await send({env:preview.env,request:fromPreview('/api/auth/request-code',{email,mode:'register',turnstile:'preview-valid'})});
+ assert.equal(sent.status,200);assert.match(subject,/^【体验服】/);
+ const reg=await verify({env:preview.env,request:fromPreview('/api/auth/verify',{email,mode:'register',code,password})});
+ assert.equal(reg.status,200);
+ const logged=await passwordLogin({env:preview.env,request:fromPreview('/api/auth/password',{email,password})});
+ assert.equal(logged.status,200);
+ const cookie=logged.headers.get('set-cookie').split(';')[0];
+ assert.equal((await call(me,prod.env,'/api/me','GET',undefined,cookie)).d.user,null);
+ await call(passwordLogin,prod.env,'/api/auth/password','POST',{email,password},null,401);
+ assert.equal(prod.db.prepare('SELECT count(*) n FROM users').get().n,0);
+ assert.equal(preview.db.prepare('SELECT count(*) n FROM users').get().n,1);
+});

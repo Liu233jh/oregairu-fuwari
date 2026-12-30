@@ -1,4 +1,4 @@
-import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser } from '../_lib.js';
+import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser, configuredSecret } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
 import { validPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   const shortForAdmin = createPassword && !validPassword(newPassword,ADMIN_PASSWORD_MIN);
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return json({ error: '请输入正确的邮箱和6位验证码' }, 400);
-  if (!env.CODE_PEPPER) return json({ error: '登录服务暂不可用' }, 503);
+  if (!configuredSecret(env.CODE_PEPPER)) return json({ error: '登录服务暂不可用' }, 503);
   try {
     const now = Math.floor(Date.now()/1000);
     const ip = request.headers.get('cf-connecting-ip') || '';

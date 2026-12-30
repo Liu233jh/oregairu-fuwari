@@ -1,4 +1,4 @@
-import { json, sha256, validEmail, canonicalEmail, sameOrigin, readJson } from '../_lib.js';
+import { json, sha256, validEmail, canonicalEmail, sameOrigin, readJson, configuredSecret } from '../_lib.js';
 import { rateLimit, pruneAuthRecords } from '../_rate.js';
 // The dedicated staging alias is a first-party hostname, not a wildcard.
 const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
@@ -11,8 +11,8 @@ export async function onRequestPost({ request, env }) {
   const reset = body?.mode === 'password-reset';
   const existingOnly = body?.mode === 'login' || reset;
   if (!validEmail(email)) return json({ error: '邮箱格式不对' }, 400);
-  if ((!existingOnly && !env.TURNSTILE_SECRET) || !env.CODE_PEPPER || !env.RESEND_API_KEY || !env.MAIL_FROM)
-    return json({ error: '登录服务暂不可用' }, 503);
+  if ((!existingOnly && !configuredSecret(env.TURNSTILE_SECRET)) || !configuredSecret(env.CODE_PEPPER) || !configuredSecret(env.RESEND_API_KEY) || !configuredSecret(env.MAIL_FROM))
+    return json({ error: '邮件验证服务暂不可用，请联系站长。', reason: 'auth_configuration_unavailable' }, 503);
   if (!existingOnly && (typeof token !== 'string' || !token || token.length > 2048))
     return json({ error: '请完成人机验证' }, 400);
   const ip = request.headers.get('cf-connecting-ip') || '';
@@ -33,6 +33,8 @@ export async function onRequestPost({ request, env }) {
         return json({ error: '此访问域名尚未启用注册验证，请使用正式站或固定预览站。', reason: 'turnstile_host_not_allowed' }, 400);
       }
       if (!check.success) {
+        if (Array.isArray(check['error-codes']) && check['error-codes'].some(x => x === 'invalid-input-secret' || x === 'missing-input-secret' || x === 'internal-error'))
+          return json({error:'人机验证服务暂不可用，请稍后重试或联系站长。',reason:'turnstile_service_unavailable'},503);
         const expired = Array.isArray(check['error-codes']) && check['error-codes'].includes('timeout-or-duplicate');
         return json({ error: expired ? '人机验证已过期或已使用，请重新验证。' : '人机验证未通过，请重新验证。', reason: expired ? 'turnstile_expired' : 'turnstile_failed' }, 400);
       }
@@ -69,13 +71,21 @@ export async function onRequestPost({ request, env }) {
       WHERE login_codes.last_sent <= ?
     `).bind(email, hash, now + 600, now, now, now - 60).run();
     if (reserved.meta?.changes !== 1) return existingOnly ? json({ok:true}) : json({error:'发送太频繁，1分钟后再试'},429);
+    const preview = new URL(request.url).hostname === 'preview.oregairu.top';
+    const subject = (preview?'【体验服】':'') + (reset?'春物站设置密码验证码':'春物站登录验证码');
     const sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject:reset?'春物站设置密码验证码':'春物站登录验证码',
-        text: `验证码 ${code}，10分钟内有效。不是本人操作请忽略。` }),
+      body: JSON.stringify({ from:env.MAIL_FROM, to: email, subject,
+        text: `验证码 ${code}，10分钟内有效。${preview?'此验证码仅适用于体验服。':''}不是本人操作请忽略。` }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!sent.ok) return json({ error: '邮件发送失败，请稍后再试' }, 502);
+    if (!sent.ok) {
+      // A definite provider rejection must not leave a pretend-sent OTP or
+      // block a new attempt for 60 seconds. Keep rate limits in force; don't
+      // touch any code superseding this reservation.
+      await env.DB.prepare('DELETE FROM login_codes WHERE email=? AND code_hash=? AND created_at=?').bind(email,hash,now).run();
+      return json({error:'邮件发送失败，请稍后重试或联系站长。',reason:'mail_delivery_failed'},502);
+    }
     return json({ ok: true });
   } catch { return json({ error: '登录服务暂不可用，请稍后再试' }, 503); }
 }

@@ -3,6 +3,7 @@
  import {onMount} from 'svelte';
  import {sharedRead} from '../scripts/shared-read';
  let loadEpoch=0;
+ let previewSite=false;
  let mode='login';
  function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';}
  export let slug='';
@@ -44,7 +45,7 @@
  async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load(true)}catch{msg='发表失败，稍后再试'}busy=false}
  async function react(type){if(busy)return;if(!user){msg='登录后才能点赞收藏';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}busy=true;try{const d=await(await fetch('/api/react',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,type})})).json();if(d.error)msg=d.error;else if(type==='like'){liked=!!d.active;if(typeof d.likes==='number')likes=d.likes;window.dispatchEvent(new CustomEvent('oregairu:react',{detail:{slug,likes,liked}}))}else{favorited=!!d.active;if(typeof d.favorites==='number')favorites=d.favorites}}catch{msg='操作失败，稍后再试'}busy=false}
  async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load(true)}catch{msg='删除失败'}busy=false}
- onMount(()=>{const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:react',onReact);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:react',onReact);document.removeEventListener('visibilitychange',onVisible)}});
+ onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:react',onReact);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:react',onReact);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
 <section class="card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">
@@ -70,6 +71,7 @@
   <div class="loginbox">
    <p class="font-bold leading-tight">登录后参与讨论</p>
    <p class="text-sm opacity-60 mt-1 mb-3">已有账号直接用邮箱登录，新用户注册需人机验证。</p>
+   {#if previewSite}<p class="text-xs opacity-75 mb-3">体验服与正式服账号独立，首次来这里请先注册。</p>{/if}
    {#if !sent}<div class="auth-modes" aria-label="登录或注册">
     <button type="button" class:chosen={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>setMode('login')}>已有账号 · 登录</button>
     <button type="button" class:chosen={mode==='register'} aria-pressed={mode==='register'} disabled={busy} on:click={()=>setMode('register')}>新用户 · 注册</button>

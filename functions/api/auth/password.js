@@ -1,4 +1,4 @@
-import {json,rand,sha256,canonicalEmail,validEmail,sameOrigin,readJson,effectiveUser} from '../_lib.js';
+import {json,rand,sha256,canonicalEmail,validEmail,sameOrigin,readJson,effectiveUser,configuredSecret} from '../_lib.js';
 import {rateLimit,pruneAuthRecords} from '../_rate.js';
 import {validPassword,verifyPassword,ADMIN_PASSWORD_MIN,adminPasswordRequired} from './_password.js';
 const failed=()=>json({error:'邮箱或密码不正确，首次使用密码或忘记密码请通过邮箱验证码设置。'},401);
@@ -6,7 +6,7 @@ export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);
  const body=await readJson(request),email=canonicalEmail(body?.email),password=body?.password;
  if(!validEmail(email)||!validPassword(password))return failed();
- if(!env.CODE_PEPPER)return json({error:'登录服务暂不可用'},503);
+ if(!configuredSecret(env.CODE_PEPPER))return json({error:'登录服务暂不可用'},503);
  try{
   const ip=request.headers.get('cf-connecting-ip')||'';
   if(!await rateLimit(env,'password-ip',ip,60,600)||!await rateLimit(env,'password-email',email,20,900))

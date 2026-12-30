@@ -1,6 +1,7 @@
 <script>
  import TurnstileWidget from './TurnstileWidget.svelte';
  import {onMount} from 'svelte';
+ let previewSite=false;
  let mode='password',password='',confirmation='',resetForUser=false;
  function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';password='';confirmation='';}
  function closePanel(){open=false;password='';confirmation='';if(resetForUser){resetForUser=false;changeEmail();mode='password';}}
@@ -25,7 +26,7 @@
   try{
    const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,turnstile:tsToken})});
    const d=await r.json();
-   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='register'?'验证码已发送，10分钟内有效，请使用最新邮件。':'若邮箱已注册，请查收验证码（10分钟内有效）。如刚获取过其他验证码，请等待1分钟后重发。'}
+   if(r.ok&&d.ok){success=true;sent=true;resending=false;sentAt=Date.now();code='';msg=mode==='register'?'验证码已发送，10分钟内有效，请使用最新邮件。':'若邮箱已在本站注册，请查收验证码（10分钟内有效）。首次访问请先注册；如刚获取过其他验证码，等待1分钟后重发。'}
    else msg=d.error||'发送失败，请重试';
   }catch{msg='网络不太顺，稍后再试'}
   finally{tsToken='';if(!success)widget?.reset();busy=false}
@@ -60,7 +61,7 @@
   }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
  }
  async function logout(){try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok){msg='退出失败，请重试';return}user=null;open=false;notify()}catch{msg='退出失败，请重试'}}
- onMount(()=>{const closeOutside=e=>{if(open&&!root?.contains(e.target)&&!busy)closePanel()};const closeEscape=e=>{if(e.key==='Escape'&&!busy)closePanel()};document.addEventListener('pointerdown',closeOutside);document.addEventListener('keydown',closeEscape);const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onReset=()=>openReset();const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);document.addEventListener('visibilitychange',onVisible);load();return()=>{document.removeEventListener('pointerdown',closeOutside);document.removeEventListener('keydown',closeEscape);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);document.removeEventListener('visibilitychange',onVisible)}});
+ onMount(()=>{previewSite=window.location.hostname==='preview.oregairu.top';const closeOutside=e=>{if(open&&!root?.contains(e.target)&&!busy)closePanel()};const closeEscape=e=>{if(e.key==='Escape'&&!busy)closePanel()};document.addEventListener('pointerdown',closeOutside);document.addEventListener('keydown',closeEscape);const onAuth=e=>{user=e.detail?.user??null};const onOpen=()=>{if(!user)open=true};const onReset=()=>openReset();const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);document.addEventListener('visibilitychange',onVisible);load();return()=>{document.removeEventListener('pointerdown',closeOutside);document.removeEventListener('keydown',closeEscape);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
 <div class="relative" bind:this={root}>
@@ -79,6 +80,7 @@
   {:else}
    <p class="font-bold text-lg">{mode==='password-reset'?'设置 / 重置密码':'欢迎回来'}</p>
    <p class="text-sm opacity-60 mb-3">{mode==='password-reset'?'先验证原邮箱，然后设置新密码；重置后其他登录会话失效。':mode==='register'?'新用户完成邮箱与人机验证即可注册。':'邮箱密码和验证码都可以登录。'}</p>
+   {#if previewSite}<p class="text-xs opacity-75 mb-3">先行体验服：账号与正式服独立。首次来这里请先注册。</p>{/if}
    {#if !sent&&mode!=='password-reset'}<div class="auth-modes" aria-label="认证方式">
     <button type="button" class:chosen={mode==='password'} aria-pressed={mode==='password'} disabled={busy} on:click={()=>setMode('password')}>密码登录</button>
     <button type="button" class:chosen={mode==='login'} aria-pressed={mode==='login'} disabled={busy} on:click={()=>setMode('login')}>验证码登录</button>
