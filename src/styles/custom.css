@@ -601,21 +601,9 @@ widget-layout.is-expanded .expand-icon {
    首页开屏：完全大图模式
    ── 整屏 16:9 壁纸铺底 → 压暗层 → 樱花 → 居中文字 → 底部渐隐到页面背景色。
 
-   ── 通栏怎么做（踩过的坑写在下面）：
-      第一版用经典的 `margin-left: calc(50% - 50vw)`，结果宽度对了但整体右偏
-      148px，还撑出横向滚动条。原因是 `<main>` 只是 `#main-grid` 两列布局
-      （17.5rem 侧边栏 + 主列）的右列，「包含块」根本不在视口中间 ——
-      那条公式只在包含块居中时成立。
-      硬修就得写死侧边栏宽度/间距/内边距，跟 fuwari 的布局实现绑死。
-
-      现在改成：JS 量出 <main> 到视口左右边的距离，写进 --bleed-left /
-      --bleed-right（见 scripts/page-bleed.ts），CSS 只管用负 margin 撑出去。
-      JS 没跑之前退化成「和正文同宽」，只是窄一点，不会错位。
-
-   ── 还有一条 overflow 要处理：
-      `<main id="swup-container">` 在 MainGridLayout.astro 里带着 overflow-hidden，
-     会把这个撑出去的块直接裁掉，所以下面用 :has() 只在「这一页有通栏块」时
-      把裁剪放开 —— 不动 fuwari 的 banner 机制，也不影响其它页面。
+   ── 首页由 SSR data-home 标记解除外层正文限宽：首屏与群像
+      使用真实的视口可用宽度，而欢迎区、展馆及页脚保持原正文宽度。
+      不再等待 JS 首次测量、设置负 margin 或重算滚动条宽度。
    ══════════════════════════════════════════════ */
 main#swup-container:has(.hero-full),
 main#swup-container:has(.wa-band) {
@@ -630,10 +618,9 @@ main#swup-container:has(.wa-band) {
   overflow: hidden;
   /* 顶到视口最上面：<main> 被撑在 --main-panel-top 处，
      不拉回来开屏就从导航栏下面开始，大图也压不到导航栏底下。
-     通栏则靠 --bleed-* 两个实测变量。 */
+     首屏的横向宽度由服务器渲染的首页布局确定。 */
   margin-top: calc(-1 * var(--main-panel-top, 5.5rem));
-  margin-left: calc(-1 * var(--bleed-left, 0px));
-  margin-right: calc(-1 * var(--bleed-right, 0px));
+  margin-inline: 0;
   height: 100vh;
   height: 100svh;        /* svh：移动端地址栏收起/展开时不跳 */
   background: #06303f;
@@ -927,8 +914,7 @@ main#swup-container:has(.wa-band) {
      站着的那个角色都看不见）
    ══════════════════════════════════════════════ */
 
-/* 通栏：和开屏同一套负 margin + --bleed-* 实测变量。
-   同样依赖上面 `main:has(.wa-band){overflow:visible}` 那条。 */
+/* 通栏：与首屏共享由 SSR 标记确定的全宽布局。 */
 /* Landing chapter: the group illustration and welcome card occupy at least one
    viewport together. Natural flow stays intact on small screens and at zoom. */
 .home-arrival {
@@ -940,8 +926,7 @@ main#swup-container:has(.wa-band) {
 }
 .home-arrival > .wa-band { flex: none; }
 .wa-band {
-  margin-left: calc(-1 * var(--bleed-left, 0px));
-  margin-right: calc(-1 * var(--bleed-right, 0px));
+  margin-inline: 0;
   margin-bottom: 1.5rem;
 }
 
@@ -1135,7 +1120,23 @@ main#swup-container:has(.wa-band) {
 #main-grid:has(> main[data-exhibit="true"]) > .footer,
 #main-grid:has(.exhibit-page) > .footer { grid-column:1 / -1 }
 .exhibit-page { padding-inline:clamp(.75rem, 2vw, 1.4rem); }
-.exhibit-page:has(.hero-full) { padding-inline:0; }
+ .exhibit-page:has(.hero-full) { padding-inline:0; }
+ /* Restore the previous centered document column for below-hero content only.
+    Do not constrain the actual wallpaper or group artwork at any viewport. */
+ #main-grid > main[data-home="true"] .foyer,
+ #main-grid > main[data-home="true"] > #content-wrapper > .footer {
+   margin-inline:auto;
+ }
+ #page-width-shell:has(> #main-grid > main[data-home="true"]) > .back-to-top-wrapper {
+   right:max(0px,calc((100% - var(--page-width))/2));
+ }
+ @media(min-width:768px) {
+   #main-grid > main[data-home="true"] .foyer { width:min(calc(100% - 2rem),1050px); }
+   #main-grid > main[data-home="true"] > #content-wrapper > .footer { width:min(calc(100% - 2rem),calc(var(--page-width) - 2rem)); }
+ }
+ @media(min-width:1024px) {
+   #main-grid > main[data-home="true"] .foyer { width:min(calc(100% - 2rem),1240px,calc(var(--page-width) - 2rem)); }
+ }
 .exhibit-content { width:min(100%, 1050px); margin-inline:auto; padding:clamp(1.2rem,4vw,3rem) clamp(.8rem,2vw,1.4rem); }
 .exhibit-intro { padding:clamp(1.5rem,5vw,3.5rem); border-radius:1.2rem; background:var(--card-bg); border:1px solid var(--line-divider); }
 .exhibit-kicker { font-size:.7rem; letter-spacing:.22em; font-weight:700; color:var(--accent-ink); margin-bottom:.6rem; }

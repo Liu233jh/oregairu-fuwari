@@ -38,6 +38,6 @@ test('articles and legacy archive pagination preserve reading sidebar, mobile or
  const main=read('src/layouts/MainGridLayout.astro');
  assert.match(main,/row-start-2 row-end-3 col-span-2 lg:row-start-1/);
  assert.match(main,/headings=\{headings\}/);
- assert.match(read('src/pages/[...page].astro'),/exhibit=\{isFirstPage\}/);
+ assert.match(read('src/pages/[...page].astro'),/exhibit=\{isFirstPage\} home=\{isFirstPage\}/);
  assert.match(read('src/styles/article-reading.css'),/\[data-reader-focus="true"\]\)\>#sidebar\{display:none\}/);
 });

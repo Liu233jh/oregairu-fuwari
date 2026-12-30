@@ -162,6 +162,28 @@ const bannerOffset =
           #main-grid:has(> main[data-exhibit="true"]) > .footer { grid-column:1/-1; }
         </style>
 
+        <!-- Full-bleed home layout is determined by the SSR route marker, not a
+             delayed DOM measurement. This critical rule also applies on Swup
+             navigation and is present before the first image or JS executes. -->
+        <style is:inline id="home-first-paint">
+          #page-width-shell:has(> #main-grid > main[data-home="true"]) { width:100%; max-width:none; }
+          #main-grid:has(> main[data-home="true"]) { width:100%; padding-inline:0; grid-template-columns:minmax(0,1fr); }
+          #main-grid > main[data-home="true"] { grid-column:1/-1; width:100%; min-width:0; overflow:visible; }
+          main[data-home="true"] > #content-wrapper { opacity:1; transform:none; animation:none; }
+          main[data-home="true"] .exhibit-page { padding-inline:0; }
+          main[data-home="true"] .hero-full {
+            position:relative; isolation:isolate; overflow:hidden; width:100%; margin-inline:0;
+            margin-top:calc(-1 * var(--main-panel-top,5.5rem));
+            height:100vh; height:100svh; background:#06303f;
+          }
+          main[data-home="true"] .hero-wallpaper-stack, main[data-home="true"] .hero-wallpaper-frame { position:absolute; inset:0; }
+          main[data-home="true"] .hero-wallpaper-frame { opacity:0; }
+          main[data-home="true"] .hero-wallpaper-frame.is-current { opacity:1; }
+          main[data-home="true"] .hero-full-img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; }
+          main[data-home="true"] .wa-band { width:100%; margin-inline:0; }
+          html.is-animating main[data-home="true"].transition-swup-fade { opacity:1; transform:none; }
+        </style>
+
 		<slot name="head"></slot>
 
 		<link rel="alternate" type="application/rss+xml" title={siteConfig.title} href={`${Astro.site}rss.xml`}/>

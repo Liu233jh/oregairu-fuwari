@@ -16,7 +16,6 @@ let quoteModule: Promise<typeof import("./quotes-page")> | null = null;
 import { initHeroWallpaper } from "./hero-wallpaper";
 import { initHeroTyping, destroyHeroTyping } from "./hero-typing";
 import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
-import { initPageBleed, destroyPageBleed } from "./page-bleed";
 
 let scheduled = false;
 let dispatchVersion = 0;
@@ -37,7 +36,6 @@ async function dispatch() {
 	initHeroWallpaper();
 	destroyHeroTyping();
 	destroyHeroScroll();
-	destroyPageBleed();
 	if (document.getElementById("quote-grid")) {
 		try {
 			quoteModule ??= import("./quotes-page").catch(e=>{quoteModule=null;throw e});
@@ -49,7 +47,6 @@ async function dispatch() {
 	if (version !== dispatchVersion) return;
 	initHeroTyping();
 	initHeroScroll();
-	initPageBleed();
 }
 
 /**

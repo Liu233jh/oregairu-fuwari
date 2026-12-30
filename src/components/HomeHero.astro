@@ -10,9 +10,8 @@
  *   1. `margin-top: calc(-1 * var(--main-panel-top))` —— <main> 是被绝对定位
  *      撑在 mainPanelTop 处的，开屏要顶到视口最上面（并让导航栏压在大图上），
  *      就得把自己拉回去。用变量而不是硬编码 5.5rem，免得以后开 banner 时错位。
- *   2. 横向用 `margin: 0 calc(50% - 50vw)` 通栏 —— 同时 `<main>` 上有
- *      overflow-hidden（MainGridLayout.astro），只靠负 margin 会直接被裁掉，
- *      所以还得配合 custom.css 里那条 `main:has(.hero-full){overflow:visible}`。
+ *   2. MainGridLayout 的 SSR data-home 标记从第一帧解除正文限宽，
+ *      图片直接填满真实可用视口，不依赖 JS 计算负 margin。
  *
  * ══ 樱花 ══
  *   26 片，构建期随机定死（手法来自 XinghuisamaBlogs 的 Sakura.tsx）。

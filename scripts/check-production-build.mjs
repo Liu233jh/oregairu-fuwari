@@ -25,6 +25,14 @@ for(const q of quotes.items){
 assert.deepEqual(quotes.provenanceCount,provenanceCount);
 for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.html').matchAll(/href="\/quotes\/\?quote=([^"]+)"/g)) assert.ok(curation.active.includes(decodeURIComponent(m[1])),role+' invalid quote link');
 const home=read('index.html');
+const homeCritical=home.match(/<style[^>]*id="home-first-paint"[^>]*>([\s\S]*?)<\/style>/)?.[1]||'';
+assert.ok(homeCritical && home.indexOf(homeCritical)<home.indexOf('</head>'),'Home full-bleed geometry must be inline before first paint');
+assert.match(homeCritical,/#page-width-shell:has\(> #main-grid > main\[data-home="true"\]\)\s*\{[^}]*max-width:none/);
+assert.match(homeCritical,/\.hero-full\s*\{[^}]*width:100%; margin-inline:0/);
+assert.match(homeCritical,/\.hero-full-img\s*\{[^}]*object-fit:cover/);
+assert.match(home,/<div id="page-width-shell"(?:\s|>)/);
+assert.doesNotMatch(home,/<div id="content-wrapper"[^>]+onload-animation/,'Hero ancestor may not fade transparent on cold entry');
+
 // The main route marker must exist before the legacy sidebar is parsed.
 // This is a first-paint invariant, independent of client JS.
 for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html','posts/core-concepts/index.html']){
@@ -33,6 +41,7 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
  assert.ok(start,path+' missing Swup main');
  const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html'].includes(path);
  assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
+ assert.ok(start.includes('data-home="'+String(path==='index.html')+'"'),path+' incorrect SSR full-bleed marker');
  assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
  const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
  assert.ok(guard>=0&&guard<html.indexOf('</head>'),path+' critical no-flash CSS must be in head');
@@ -81,12 +90,14 @@ if(previewBuild){
  assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
  assert.ok(existsSync(join(root,'qa/live2d/controls/index.html')),'Missing Live2D layout QA');
  assert.match(read('qa/live2d/controls/index.html'),/data-layout-preview="true"/);
+ for(const size of ['desktop','360','390','430']){const path='qa/first-paint/'+size+'/index.html';assert.ok(existsSync(join(root,path)),'Missing script-disabled first paint QA '+size);assert.match(read(path),/sandbox="allow-same-origin"/);}
  assert.doesNotMatch(read('club/index.html'),/data-layout-preview="true"/);
  for(const w of [360,390,430]){const path='qa/mobile/'+w+'/index.html';assert.ok(existsSync(join(root,path)),'Missing preview mobile QA viewport '+w);assert.match(read(path),/<main class="mobile-qa-shell"/);assert.match(read(path),/\.mobile-qa-shell\{margin:0;background:#e4ebf3/);}
 }else{
  assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
  assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');
  assert.ok(!existsSync(join(root,'qa/mobile/390/index.html')),'Mobile QA must not publish to production');
+ assert.ok(!existsSync(join(root,'qa/first-paint/390/index.html')),'First-paint QA must not publish to production');
  assert.ok(!existsSync(join(root,'qa/live2d/controls/index.html')),'Live2D fixture must not publish to production');
 }
 assert.ok(existsSync(join(root,'_astro/404.html')),'Missing assets must return 404, not the homepage');
