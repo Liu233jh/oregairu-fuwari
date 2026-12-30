@@ -1,0 +1,7 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import CommissionBox from "../components/CommissionBox.svelte";
+---
+<MainGridLayout exhibit={true} title="奉仕部委托箱" description="一封只留给你和站长的私密来信。">
+ <div class="exhibit-content exhibit-page"><CommissionBox client:only="svelte" /></div>
+</MainGridLayout>

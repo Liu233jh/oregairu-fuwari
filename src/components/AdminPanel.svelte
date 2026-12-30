@@ -1,20 +1,27 @@
 <script>
  import {onMount} from 'svelte';
  let user=null,data=null,loading=true,msg='',updated='',epoch=0;
+ let guestbook=null,commissions=null;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
   const id=++epoch;
   try{
    const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('session unavailable');
    const identity=await me.json();if(id!==epoch)return;user=identity.user;
-   if(!user||user.role!=='admin'){data=null;msg='';return}
+   if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null;msg='';return}
+   void loadCorrespondence(id);
    const r=await fetch('/api/admin/overview',{cache:'no-store'});const d=await r.json();if(id!==epoch)return;
    if(!r.ok||d.error){data=null;msg=d.error||'后台暂时无法读取'}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
   }catch{if(id===epoch){msg='加载失败，稍后再试';data=null}}
   finally{if(id===epoch)loading=false}
  }
+ async function loadCorrespondence(id){
+  const read=async(path)=>{try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}};
+  const [g,c]=await Promise.all([read('/api/guestbook?summary=1'),read('/api/commissions?summary=1&admin=1')]);
+  if(id===epoch&&user?.role==='admin'){guestbook=g;commissions=c}
+ }
  async function delComment(c){if(!confirm('删除这条评论？'))return;try{const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok){msg='删除失败，请重试。';return}await load()}catch{msg='删除失败，请重试。'}}
- onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
+ onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin'){data=null;guestbook=null;commissions=null}load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],
@@ -50,6 +57,11 @@
    {/each}
   </div>
 
+  <h2 class="h">部室通信管理</h2>
+  <div class="management-links">
+   <a href="/guestbook/?view=reports"><div><strong>公开留言簿</strong><small>举报、置顶、精选与内容管理</small></div><span>{guestbook?guestbook.reports+' 条待处理举报':'打开管理'} ↗</span></a>
+   <a href="/admin/commissions/"><div><strong>私密委托箱</strong><small>查收来信、回复、处理与结案</small></div><span>{commissions?commissions.pending+' 封待处理':'打开信箱'} ↗</span></a>
+  </div>
   <h2 class="h">点赞排行</h2>
   {#each data.topLiked as t}
    <div class="row"><span class="truncate">{t.slug}</span><span class="badge">♥ {t.n}</span></div>
@@ -89,6 +101,11 @@
  <section class="card-base p-8 text-center"><h1 class="text-xl font-bold">站长后台暂不可读</h1><p class="msg">{msg||'暂时无法读取站长数据。'}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {/if}
 <style>
+ .management-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+ .management-links a{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border:1px solid var(--line-divider);border-radius:var(--r-lg);padding:.85rem;background:color-mix(in oklab,var(--primary) 5%,var(--card-bg))}
+ .management-links a:hover{border-color:var(--primary)}.management-links strong{display:block}.management-links small{display:block;opacity:.7;font-size:.72rem}
+ .management-links a>span{font-weight:700;font-size:.78rem;color:var(--accent-ink);flex:none}
+ @media(max-width:700px){.management-links{grid-template-columns:1fr}}
  .gate-actions{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
  .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--accent-ink)}
  .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:.15s}

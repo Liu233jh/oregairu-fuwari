@@ -36,7 +36,7 @@ let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
 // so use Swup hooks instead to change the height immediately when a link is clicked
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
-const privatePage = /\/(?:admin(?:\/panel)?|me)\/?$/.test(Astro.url.pathname);
+const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me|commissions)\/?$/.test(Astro.url.pathname);
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 
 // defines global css variables

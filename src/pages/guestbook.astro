@@ -1,0 +1,10 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import Guestbook from "../components/Guestbook.svelte";
+import notebook from "../assets/images/exhibition/quotes.webp";
+---
+<MainGridLayout exhibit={true} title="部室留言簿" description="在奉仕部共同的笔记簿里留下今天的心情、读后感与讨论。">
+ <div class="exhibit-page exhibit-content">
+  <Guestbook heroImage={notebook.src} client:load />
+ </div>
+</MainGridLayout>

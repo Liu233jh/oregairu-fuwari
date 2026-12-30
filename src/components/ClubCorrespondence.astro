@@ -1,0 +1,71 @@
+---
+import {url} from "../utils/url-utils";
+import {Icon} from "astro-icon/components";
+---
+<section id="club-correspondence" aria-labelledby="correspondence-title" class="correspondence">
+  <header class="correspondence-head">
+    <div><p class="correspondence-kicker">AFTER SCHOOL / CORRESPONDENCE</p><h2 id="correspondence-title">部室通信</h2></div>
+    <p>有些话，值得留下；有些话，只想单独倾诉。</p>
+  </header>
+  <div class="letter-desk">
+    <a class="desk-piece guestbook" href={url("/guestbook/")}>
+      <div class="piece-art" aria-hidden="true">
+        <div class="book">
+          <span class="book-spine"></span><span class="book-name">放課後<br/><b>NOTEBOOK</b></span>
+          <span class="bookmark"></span>
+        </div>
+      </div>
+      <div class="piece-copy">
+        <span class="piece-meta">01 / PUBLIC · 所有人可读</span>
+        <h3>部室留言簿</h3>
+        <p>聊一聊你的春物记忆、读后感和想法。把讨论留在这里，让后来的人也能读到。</p>
+        <span class="piece-action">翻开留言簿 <Icon name="fa6-solid:arrow-right"/></span>
+      </div>
+    </a>
+    <a class="desk-piece commission" href={url("/commissions/")}>
+      <div class="piece-art" aria-hidden="true">
+        <div class="envelope"><span class="envelope-paper"><b>奉仕部</b><br/>PRIVATE LETTER</span><span class="envelope-fold"></span><span class="seal">奉</span></div>
+      </div>
+      <div class="piece-copy">
+        <span class="piece-meta">02 / PRIVATE · 仅你与站长</span>
+        <h3>奉仕部委托箱</h3>
+        <p>建议、纠错、求助，或只是想对站长说的话。不必公开，写一封只属于你们的信。</p>
+        <span class="piece-action">写一封委托信 <Icon name="fa6-solid:arrow-right"/></span>
+      </div>
+    </a>
+  </div>
+  <p class="privacy-note"><Icon name="fa6-solid:lock" aria-hidden="true"/> 委托不是公开讨论，也不是即时客服；提交后可在个人中心查看处理进度。</p>
+</section>
+<style>
+.correspondence{margin:1.55rem 0 1.65rem;scroll-margin-top:5.5rem;--journal-ink:#367cb5;--letter-ink:#96682d}
+:global(.dark) .correspondence{--journal-ink:#9dcdf4;--letter-ink:#f1c481}
+.correspondence-head{display:flex;align-items:end;gap:1rem;justify-content:space-between;margin-bottom:.8rem}
+.correspondence-kicker{font-size:.66rem;letter-spacing:.13em;color:var(--journal-ink);font-weight:800;margin-bottom:.2rem}
+.correspondence-head h2{font-weight:850;font-size:clamp(1.35rem,2.4vw,1.65rem)}
+.correspondence-head>p{font-size:.8rem;text-align:right;opacity:.72}
+.letter-desk{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.desk-piece{display:grid;grid-template-columns:minmax(5rem,.65fr) minmax(0,1.5fr);align-items:center;gap:.9rem;min-height:10.5rem;padding:1.15rem;border-radius:.8rem;border:1px solid color-mix(in oklab,var(--piece-ink) 26%,var(--line-divider));background:linear-gradient(125deg,color-mix(in oklab,var(--piece-ink) 10%,var(--card-bg)),var(--card-bg) 68%);transition:transform .2s,border-color .2s;min-width:0}
+.desk-piece:hover,.desk-piece:focus-visible{transform:translateY(-2px);border-color:var(--piece-ink)}
+.guestbook{--piece-ink:var(--journal-ink)}
+.commission{--piece-ink:var(--letter-ink)}
+.piece-art{display:grid;place-items:center;min-width:0;position:relative}
+.piece-copy{min-width:0}
+.piece-meta{font-size:.63rem;color:var(--piece-ink);letter-spacing:.09em;font-weight:750}
+.piece-copy h3{font-weight:850;font-size:clamp(1.15rem,2vw,1.55rem);margin:.2rem 0}
+.piece-copy p{font-size:.82rem;line-height:1.65;opacity:.76}
+.piece-action{display:inline-flex;align-items:center;gap:.45rem;color:var(--piece-ink);font-size:.8rem;font-weight:800;margin-top:.65rem}
+.book{width:clamp(4rem,8vw,6.2rem);height:clamp(5.5rem,10vw,8rem);border-radius:.24rem .5rem .5rem .24rem;transform:rotate(-9deg);position:relative;background:linear-gradient(110deg,#496e93,#244c75);border:1px solid #96adca;color:#f6f2e5;box-shadow:3px 4px 0 #e9e4d6,5px 7px 0 #bbc8cf,0 13px 20px #132b3528;padding:.8rem .3rem;text-align:center;display:grid;align-items:center}
+.book-spine{position:absolute;inset:0 auto 0 .3rem;width:.18rem;background:#baccdf66}
+.book-name{font-size:.75rem;font-weight:750;line-height:1.45}
+.book-name b{font-size:.48rem;letter-spacing:.04em}
+.bookmark{position:absolute;right:.9rem;top:-.12rem;width:.38rem;height:1.6rem;background:#ffc7b0;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.envelope{width:clamp(4.6rem,8.8vw,7.5rem);height:clamp(3.25rem,6.3vw,5rem);position:relative;transform:rotate(7deg);margin-top:1rem;background:#e4ba83;border:1px solid #a78053;border-radius:.35rem;box-shadow:0 12px 20px #3b2a1526;isolation:isolate}
+.envelope-paper{position:absolute;z-index:-1;inset:-30% 8% 25%;background:#fff5db;border:1px solid #dbc7a3;text-align:center;font-size:.44rem;letter-spacing:.05em;color:#785730;padding:.25rem .1rem;transform:rotate(-5deg)}
+.envelope-paper b{font-size:.74rem}
+.envelope-fold{position:absolute;inset:0;border-radius:.3rem;background:linear-gradient(35deg,#e6c48e 49%,transparent 50%),linear-gradient(-35deg,#efd6a8 49%,transparent 50%),#dcb77b;clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%)}
+.seal{display:grid;place-items:center;position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);background:#a85f4b;color:#ffe4c3;width:1.4rem;height:1.4rem;border-radius:50%;font-size:.8rem;border:1px solid #c9856f;font-weight:bold}
+.privacy-note{display:flex;align-items:center;gap:.45rem;font-size:.72rem;opacity:.76;margin-top:.6rem;line-height:1.55}
+.privacy-note svg{flex:none}
+@media(max-width:700px){.letter-desk{grid-template-columns:1fr}.correspondence-head{display:block}.correspondence-head>p{text-align:left;margin-top:.22rem}.desk-piece{min-height:8.5rem;grid-template-columns:minmax(4.7rem,.52fr) minmax(0,1.45fr);gap:.6rem;padding:.85rem}}
+@media(prefers-reduced-motion:reduce){.desk-piece{transition:none}.desk-piece:hover{transform:none}}
+</style>

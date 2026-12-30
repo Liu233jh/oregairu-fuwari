@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 const root='dist/client';
 const read=p=>readFileSync(join(root,p),'utf8');
-const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
+const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','articles/index.html','me/index.html','admin/index.html','admin/panel/index.html','guestbook/index.html','commissions/index.html','admin/commissions/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
 for(const path of required)assert.ok(existsSync(join(root,path)),path+' missing');
 const sourcePosts=readdirSync('src/content/posts').filter(p=>p.endsWith('.md'));
 for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),'index.html')),p+' missing');
@@ -109,6 +109,9 @@ for(const track of ['three-together','yui-decision','yukitoki','harumodoki'])ass
 assert.ok(home.includes('MusicPlayer'),'global player not mounted');
 
 const club=read('club/index.html');
+for(const path of ['/guestbook/','/commissions/'])assert.ok(club.includes('href="'+path+'"'),path+' missing correspondence entry');
+assert.ok(club.includes('部室通信') && club.includes('仅你与站长'));
+assert.match(read('robots.txt'),/Disallow: \/commissions\//);
 for(const path of ['/character/','/yui/','/iroha/','/quotes/?char=yukino','/quotes/?char=yui','/quotes/?char=iroha','/posts/character-guide/','#club-cast']) assert.ok(club.includes('href="'+path+'"'),path+' missing club navigation');
 for(const label of ['今天想见谁？','部室互动指南','从部室走进故事','2 套服装','14 个表情','27 项动作']) assert.ok(club.includes(label),label+' missing club content');
 assert.equal((club.match(/id="l2d-canvas"/g)||[]).length,1,'Unified club must mount exactly one Live2D canvas');
@@ -118,13 +121,13 @@ assert.match(club,/<div[^>]+id="l2d-loading"[^>]*hidden/,'Fast entry must not sh
 assert.doesNotMatch(club,/<link[^>]+rel="preload"[^>]+href="[^"]*live2d\//,'Club must not preload any Live2D resources before activation');
 for(const character of ['yukino','yui','iroha']) assert.ok(club.includes('data-character="'+character+'"'),'Club stage missing '+character+' selector');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
-for(const p of ['admin/index.html','admin/panel/index.html','me/index.html']){
+for(const p of ['admin/index.html','admin/panel/index.html','me/index.html','commissions/index.html','admin/commissions/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);
 }
 for(const p of ['robots.txt','sitemap-index.xml','rss.xml'])assert.ok(read(p).includes('https://oregairu.top/'),p+' wrong origin');
 for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
  const text=read(z);
- assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/panel)?|me)\/?<\/loc>/);
+ assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/(?:panel|commissions))?|me|commissions)\/?<\/loc>/);
 }
 for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#f0c04a']]){
  const markup=read(path+'/index.html');

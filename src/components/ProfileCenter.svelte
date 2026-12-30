@@ -4,16 +4,19 @@
  import {url} from "../utils/url-utils";
  import {isCuratedQuoteId} from "../scripts/quote-curation";
  let removing='',removeError='';
+ let mailSummary=null;
  let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
   const epoch=++loadEpoch;
-  loading=true;loadError=false;user=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;
+  loading=true;loadError=false;user=null;mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;
   try{
    const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();
    if(epoch!==loadEpoch)return;
    if(r.ok){
-    user=d.user;comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
+    user=d.user;
+    void loadMail(epoch);
+    comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
     quotesError=d.quoteFavoritesUnavailable===true;
     const ids=Array.isArray(d.quoteFavorites)?d.quoteFavorites:[];
     if(ids.length){
@@ -29,6 +32,10 @@
   }catch{if(epoch===loadEpoch)loadError=true;}
   if(epoch===loadEpoch)loading=false;
  }
+ async function loadMail(epoch){try{
+   const r=await fetch('/api/commissions?summary=1',{cache:'no-store'});if(!r.ok)return;
+   const d=await r.json();if(epoch===loadEpoch&&user&&Number.isInteger(d.total)&&Number.isInteger(d.unread))mailSummary=d;
+  }catch{/* Personal activities stay usable without mail summary. */}}
  async function removeArchived(id){
   if(!user||removing)return;removing=id;removeError='';
   try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:user.id})});if(!r.ok)throw new Error('remove failed');await load();}catch{removeError='取消收藏失败，请重试。'}finally{removing='';}
@@ -52,6 +59,10 @@
    <div class="min-w-0"><h1 class="text-2xl font-bold truncate">{user.nickname}{#if user.role==='admin'} <span class="badge">❄ 站长</span>{/if}</h1><p class="text-sm opacity-60 truncate">{user.email}</p></div>
   </div>
   <button class="account-security" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:password-reset'))}>设置 / 修改登录密码</button>
+  <div class="correspondence-shortcuts" aria-label="我的部室通信">
+   <a href={url('/guestbook/?view=mine')}><span class="shortcut-icon" aria-hidden="true">✎</span><div><strong>我的留言</strong><small>查看在部室留下的话</small></div><span aria-hidden="true">↗</span></a>
+   <a href={url('/commissions/')}><span class="shortcut-icon private" aria-hidden="true">✉</span><div><strong>我的委托 {#if mailSummary?.unread>0}<span class="unread">{mailSummary.unread} 未读</span>{/if}</strong><small>{mailSummary?mailSummary.total+' 封信 · 查看回复与进度':'查看站长回复与处理进度'}</small></div><span aria-hidden="true">↗</span></a>
+  </div>
   <div class="stats">
    <button class:active={tab==='comments'} on:click={()=>tab='comments'}><b>{comments.length}</b><span>我的评论</span></button>
    <button class:active={tab==='likes'} on:click={()=>tab='likes'}><b>{likes.length}</b><span>♥ 点赞</span></button>
@@ -91,6 +102,14 @@
  .badge{font-size:.75rem;padding:.15rem .5rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--accent-ink);vertical-align:middle}
  .primary{margin-top:1rem;padding:.7rem 1.4rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800}
  .account-security{margin-top:.8rem;font-size:.85rem;color:var(--accent-ink);font-weight:700}
+ .correspondence-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:1rem 0 .2rem}
+ .correspondence-shortcuts a{display:flex;min-width:0;align-items:center;gap:.55rem;padding:.75rem;border:1px solid var(--line-divider);border-radius:var(--r-lg);background:color-mix(in oklab,var(--primary) 5%,var(--card-bg))}
+ .correspondence-shortcuts a:hover{border-color:var(--primary)} .correspondence-shortcuts a>div{flex:1;min-width:0}
+ .correspondence-shortcuts strong{display:block;font-size:.88rem;overflow-wrap:anywhere}.correspondence-shortcuts small{display:block;opacity:.7;font-size:.72rem;margin-top:.15rem;overflow-wrap:anywhere}
+ .correspondence-shortcuts a>span:last-child{color:var(--accent-ink)} .shortcut-icon{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:.5rem;background:var(--btn-regular-bg);color:var(--accent-ink);font-size:1.18rem}
+ .shortcut-icon.private{background:color-mix(in oklab,#cc9855 17%,var(--card-bg));color:#956629} :global(.dark) .shortcut-icon.private{color:#efc07d}
+ .unread{display:inline-block;font-size:.63rem;line-height:1.3;padding:.15rem .32rem;color:var(--action-fg);background:var(--action-bg);border-radius:999px;white-space:nowrap}
+ @media(max-width:475px){.correspondence-shortcuts{grid-template-columns:1fr}}
  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:1.2rem 0}
  .stats button{padding:.8rem;border-radius:var(--r-lg);background:var(--btn-regular-bg);display:flex;flex-direction:column;gap:.15rem;transition:.15s}
  .stats button b{font-size:1.3rem}.stats button span{font-size:.8rem;opacity:.6}
