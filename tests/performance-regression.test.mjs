@@ -34,3 +34,11 @@ test('homepage JS has no eager heavy search, lightbox engine or custom scrollbar
  assert.doesNotMatch(css,/\{ top: 110%; transform/,'Petals must not animate layout top');
  assert.match(css,/hero-full\.is-resting \.sakura-petal/);
 });
+
+test('SSR timeline disables controls until hydration and search result clicks dismiss panel',()=>{
+ const timeline=readFileSync(new URL('../src/components/WorksTimeline.svelte',import.meta.url),'utf8');
+ const search=readFileSync(new URL('../src/components/Search.svelte',import.meta.url),'utf8');
+ assert.match(timeline,/<button disabled=\{!ready\} class:active/);
+ assert.match(search,/on:click=\{closeResults\}/);
+ assert.match(search,/classList\.add\("float-panel-closed"\)/);
+});

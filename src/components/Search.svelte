@@ -136,6 +136,15 @@ function scheduleSearch(keyword: string, isDesktop: boolean, immediate=false) {
  };
  searchTimer=setTimeout(()=>{void execute()},immediate?0:140);
 }
+function closeResults(event: MouseEvent) {
+ // Preserve deliberate new-tab gestures. Normal clicks close the panel immediately.
+ if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+ ++requestId;
+ if(searchTimer!==undefined)clearTimeout(searchTimer);
+ isSearching=false;hasSearched=false;result=[];
+ keywordDesktop="";keywordMobile="";
+ document.getElementById("search-panel")?.classList.add("float-panel-closed");
+}
 onMount(()=>()=>{++requestId;if(searchTimer!==undefined)clearTimeout(searchTimer)});
 </script>
 
@@ -175,7 +184,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
 
     <!-- search results -->
     {#each result as item}
-        <a href={item.url}
+        <a href={item.url} on:click={closeResults}
            class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block
        rounded-xl text-lg px-3 py-2 hover:bg-[var(--btn-plain-bg-hover)] active:bg-[var(--btn-plain-bg-active)]">
             <div class="transition text-90 inline-flex font-bold group-hover:text-[var(--primary)]">

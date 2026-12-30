@@ -64,10 +64,10 @@
    </div>
   </header>
   <div class="viewer-desk">
-   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")} on:pointerenter={warmFirstRow} on:focus={warmFirstRow}><strong>原著书架</strong><span>18 卷</span></button></div></div>
-   <div class="progress-panel">
+   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button disabled={!ready} class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button disabled={!ready} class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")} on:pointerenter={warmFirstRow} on:focus={warmFirstRow}><strong>原著书架</strong><span>18 卷</span></button></div></div>
+   <div class="progress-panel" aria-busy={!ready}>
     <div class="progress-main"><div class="progress-heading"><h3>{tab==="anime"?"我的追番进度":"我的原著进度"}</h3><strong>{done}<span> / {total} {tab==="anime"?"话":"卷"}</span></strong><span class="progress-percent">{ready?percent:0}%</span></div><div class="track" role="progressbar" aria-valuenow={done} aria-valuemin="0" aria-valuemax={total} aria-label="完成进度"><span style="width:{percent}%"></span></div><p class="next">下一站：<strong>{nextName}</strong> <span>· 仅保存在当前浏览器</span></p></div>
-    <div class="progress-actions">{#if nextAnchor}<button class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
+    <div class="progress-actions">{#if nextAnchor}<button disabled={!ready} class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button disabled={!ready} class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button disabled={!ready} class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
    </div>
   </div>
  </div>
@@ -82,12 +82,12 @@
       <div class="season-content">
        <div class="poster"><img src={s.art} alt={s.title+" 季度封面"} loading="lazy"/><span>{s.phase}</span></div>
        <div class="season-info"><p class="season-kicker">{s.subtitle} <span>{s.date} · {s.episodes} 话</span></p><h3>{s.title}</h3><p class="season-desc">{s.desc}</p>
-        <div class="season-stat"><strong>{num(seasonKeys(s.id,s.episodes),checked)}/{s.episodes} 已看</strong><button on:click={()=>setAll(seasonKeys(s.id,s.episodes))}>{num(seasonKeys(s.id,s.episodes),checked)===s.episodes?"取消全选":"标记整季"}</button></div>
-        <div class="episodes" role="group" aria-label={s.subtitle+"逐集进度"}>{#each seasonKeys(s.id,s.episodes) as k,i}<button class:watched={checked.has(k)} aria-pressed={checked.has(k)} aria-label={"第 "+(i+1)+" 话 · "+(checked.has(k)?"已观看":"未观看")} title={"第 "+(i+1)+" 话"} on:click={()=>toggle(k)}>{checked.has(k)?"✓":String(i+1).padStart(2,"0")}</button>{/each}</div>
+        <div class="season-stat"><strong>{num(seasonKeys(s.id,s.episodes),checked)}/{s.episodes} 已看</strong><button disabled={!ready} on:click={()=>setAll(seasonKeys(s.id,s.episodes))}>{num(seasonKeys(s.id,s.episodes),checked)===s.episodes?"取消全选":"标记整季"}</button></div>
+        <div class="episodes" role="group" aria-label={s.subtitle+"逐集进度"}>{#each seasonKeys(s.id,s.episodes) as k,i}<button disabled={!ready} class:watched={checked.has(k)} aria-pressed={checked.has(k)} aria-label={"第 "+(i+1)+" 话 · "+(checked.has(k)?"已观看":"未观看")} title={"第 "+(i+1)+" 话"} on:click={()=>toggle(k)}>{checked.has(k)?"✓":String(i+1).padStart(2,"0")}</button>{/each}</div>
         <div class="season-links"><a class="watch" href={s.watch} target="_blank" rel="noopener noreferrer">▶ B 站番剧 ↗</a><a href={url("/posts/"+s.guide+"/")}>剧情导读 ↗</a><a href={s.source} target="_blank" rel="noopener noreferrer">播出资料 ↗</a></div>
        </div>
       </div>
-      <div class="ova"><span class="ova-thumb"><img src={s.ova.art} alt={s.ova.artLabel} loading="lazy"/></span><div><p class="ova-caption">EXTRA EPISODE · {s.ova.date}</p><h4>{s.ova.title} <span>1 话</span></h4><a class="ova-source" href={s.ova.source} target="_blank" rel="noopener noreferrer">{s.ova.artLabel} ↗</a></div><div class="ova-actions">{#if s.ova.watch}<a href={s.ova.watch} target="_blank" rel="noopener noreferrer">B 站 ↗</a>{:else}<a href={s.ova.source} target="_blank" rel="noopener noreferrer">发行资料 ↗</a>{/if}<button class:watched={checked.has(s.ova.id)} aria-pressed={checked.has(s.ova.id)} aria-label={s.ova.title+" · "+(checked.has(s.ova.id)?"已观看":"未观看")} on:click={()=>toggle(s.ova.id)}>{checked.has(s.ova.id)?"✓ 已看":"标记已看"}</button></div></div>
+      <div class="ova"><span class="ova-thumb"><img src={s.ova.art} alt={s.ova.artLabel} loading="lazy"/></span><div><p class="ova-caption">EXTRA EPISODE · {s.ova.date}</p><h4>{s.ova.title} <span>1 话</span></h4><a class="ova-source" href={s.ova.source} target="_blank" rel="noopener noreferrer">{s.ova.artLabel} ↗</a></div><div class="ova-actions">{#if s.ova.watch}<a href={s.ova.watch} target="_blank" rel="noopener noreferrer">B 站 ↗</a>{:else}<a href={s.ova.source} target="_blank" rel="noopener noreferrer">发行资料 ↗</a>{/if}<button disabled={!ready} class:watched={checked.has(s.ova.id)} aria-pressed={checked.has(s.ova.id)} aria-label={s.ova.title+" · "+(checked.has(s.ova.id)?"已观看":"未观看")} on:click={()=>toggle(s.ova.id)}>{checked.has(s.ova.id)?"✓ 已看":"标记已看"}</button></div></div>
      </div>
     </article>
   {/each}
@@ -96,11 +96,11 @@
  {:else}
   <div class="timeline-caption"><span>NOVEL CHRONICLE / 2011 — 2026</span><span>14 正卷 · 4 短篇／番外卷</span></div>
   <article id="novel-books" class="bookshelf">
-   <div class="shelf-head"><div><p class="kicker">MAIN SERIES / GAGAGA BUNKO</p><h3>原著卷册收藏架</h3><p>日本原版 18 卷 · 点击封面标记已读，正卷与番外独立记录。</p></div><button on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div>
+   <div class="shelf-head"><div><p class="kicker">MAIN SERIES / GAGAGA BUNKO</p><h3>原著卷册收藏架</h3><p>日本原版 18 卷 · 点击封面标记已读，正卷与番外独立记录。</p></div><button disabled={!ready} on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div>
    <div class="books">
     {#each volumes as v,i}
      <div class="book-slot">
-      <button class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
+      <button disabled={!ready} class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
        <span class="cover-frame">
         <span class="cover-placeholder" aria-hidden="true"><small>{v.includes(".5")?"EXTRA":"NOVEL"}</small><strong>{v}</strong><small>GAGAGA BUNKO</small></span>
         <img src={novelCovers[v].cover} alt={"《春物》第 "+v+" 卷日文版封面"} loading={i<6?"eager":"lazy"} fetchpriority={i<3?"high":i<6?"auto":"low"} decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{const img=e.currentTarget;if(img.naturalWidth>=10)img.classList.add("cover-ready");else img.classList.add("cover-unavailable")}} />
@@ -118,6 +118,7 @@
  {/if}
 </section>
 <style>
+ button:disabled{cursor:wait;opacity:.78}
  .timeline{--ink:#367cb5;--edge:color-mix(in oklab,var(--primary) 18%,var(--line-divider));margin:.65rem 0 1.8rem;min-width:0}
  :global(.dark) .timeline{--ink:#a2cffa}
  .archive-opening{border:1px solid var(--edge);border-radius:1.15rem;overflow:hidden;background:var(--card-bg)}
