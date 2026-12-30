@@ -1,8 +1,9 @@
-import{json,currentUser}from'../_lib.js';
+import{json,currentUser,effectiveUser}from'../_lib.js';
 export async function onRequestGet({request,env}){
  const user=await currentUser(env,request).catch(()=>null);
  if(!user||user.role!=='admin')return json({error:'仅管理员'},403);
- const one=async(sql)=>{try{return(await env.DB.prepare(sql).first())?.n||0}catch{return 0}};
+ try{
+ const one=async(sql)=>{const r=await env.DB.prepare(sql).first();if(typeof r?.n!=='number')throw new Error('stats unavailable');return r.n;};
  const stats={
   users:await one('SELECT COUNT(*) n FROM users'),
   articles:await one("SELECT COUNT(*) n FROM articles WHERE status='published'"),
@@ -15,5 +16,6 @@ export async function onRequestGet({request,env}){
  const recentUsers=(await env.DB.prepare(`SELECT id,name AS nickname,email,role FROM users ORDER BY id DESC LIMIT 20`).all()).results;
  const topLiked=(await env.DB.prepare(`SELECT post_slug AS slug,COUNT(*) n FROM likes GROUP BY post_slug ORDER BY n DESC LIMIT 10`).all()).results;
  const articles=(await env.DB.prepare(`SELECT slug,title,status,created_at FROM articles ORDER BY created_at DESC LIMIT 50`).all()).results;
- return json({stats,recentComments,recentUsers,topLiked,articles});
+ return json({stats,recentComments,recentUsers:recentUsers.map(u=>effectiveUser(env,u)),topLiked,articles});
+ }catch{return json({error:'站长后台暂时无法读取完整数据，请稍后重试。'},503);}
 }

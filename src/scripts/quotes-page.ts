@@ -223,7 +223,7 @@ function render() {
   sourceSelect.value=state.source;
   for(const option of Array.from(sourceSelect.options)){
    const filter=provenanceFilter(option.value);
-   option.textContent=filter==="all"?"全部出处（证据优先）":(filter==="pending"?"待核精选":provenanceLabel({status:filter,reason:""}))+" ("+counts[filter]+")";
+   option.textContent=filter==="all"?"全部出处":(filter==="pending"?"待核精选":filter==="verified"?"官方已核":"译本已核")+" ("+counts[filter]+")";
   }
 
  }

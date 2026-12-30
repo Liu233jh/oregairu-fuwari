@@ -1,18 +1,20 @@
 <script>
  import {onMount} from 'svelte';
- let user=null,data=null,loading=true,msg='',updated='';
+ let user=null,data=null,loading=true,msg='',updated='',epoch=0;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
+  const id=++epoch;
   try{
-   user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;
-   if(!user||user.role!=='admin'){data=null;loading=false;return}
-   const d=await(await fetch('/api/admin/overview',{cache:'no-store'})).json();
-   if(d.error){data=null;msg=d.error}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
-  }catch{msg='加载失败，稍后再试'}
-  loading=false;
+   const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('session unavailable');
+   const identity=await me.json();if(id!==epoch)return;user=identity.user;
+   if(!user||user.role!=='admin'){data=null;msg='';return}
+   const r=await fetch('/api/admin/overview',{cache:'no-store'});const d=await r.json();if(id!==epoch)return;
+   if(!r.ok||d.error){data=null;msg=d.error||'后台暂时无法读取'}else{data=d;msg='';updated=new Date().toLocaleTimeString('zh-CN',{hour12:false})}
+  }catch{if(id===epoch){msg='加载失败，稍后再试';data=null}}
+  finally{if(id===epoch)loading=false}
  }
- async function delComment(c){if(!confirm('删除这条评论？'))return;await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load()}
- onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
+ async function delComment(c){if(!confirm('删除这条评论？'))return;try{const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok){msg='删除失败，请重试。';return}await load()}catch{msg='删除失败，请重试。'}}
+ onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],
@@ -20,11 +22,13 @@
 </script>
 {#if loading}
  <section class="card-base p-10 text-center opacity-60" style="border-radius:var(--radius-large)">加载中… ❄</section>
+{:else if msg&&!user}<section class="card-base p-8 text-center"><p class="msg" role="alert">{msg}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {:else if !user||user.role!=='admin'}
  <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
   <p class="text-4xl mb-3">❄</p>
-  <h1 class="text-xl font-bold">这里什么都没有</h1>
-  <p class="opacity-60 mt-2">{user?'这个页面只有站长能看':'请先用站长邮箱登录'}</p>
+  <h1 class="text-xl font-bold">站长专用入口</h1>
+  <p class="opacity-60 mt-2">{user?'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。':'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+  {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
   <a class="back" href="/">← 回首页</a>
  </section>
 {:else if data}
@@ -81,8 +85,11 @@
    </div>
   {/each}
  </section>
+{:else}
+ <section class="card-base p-8 text-center"><h1 class="text-xl font-bold">站长后台暂不可读</h1><p class="msg">{msg||'暂时无法读取站长数据。'}</p><button class="primary mt-4" on:click={load}>重试</button></section>
 {/if}
 <style>
+ .gate-actions{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
  .back{display:inline-block;margin-top:1rem;font-weight:700;color:var(--accent-ink)}
  .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800;transition:.15s}
  .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)}

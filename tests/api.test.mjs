@@ -168,7 +168,8 @@ test('administrators: no hardcoded defaults; configured role revocation takes ef
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const a=await login(env,'owner@example.invalid');
  assert.equal(a.user.role,'admin');
- await call(overview,env,'/api/admin/overview','GET',undefined,a.cookie);
+ const dashboard=await call(overview,env,'/api/admin/overview','GET',undefined,a.cookie);
+ assert.equal(dashboard.d.recentUsers.find(u=>u.id===a.user.id).role,'admin');
  const revoked={...env,ADMIN_EMAIL:'replacement@example.invalid'};
  await call(overview,revoked,'/api/admin/overview','GET',undefined,a.cookie,403);
  assert.equal((await call(me,revoked,'/api/me','GET',undefined,a.cookie)).d.user.role,'user');
@@ -224,16 +225,18 @@ test('ordinary user cannot delete another comment; owner can delete it',async t=
  assert.equal(db.prepare('SELECT status FROM comments WHERE id=?').get(d.id).status,'deleted');
 });
 
-test('existing-account login is email-only, cannot register an unknown address, and does not expose existence',async t=>{
+test('explicit login/registration forms offer bounded account-state hints without sending mail or creating an account',async t=>{
  const {db,env}=fixture(); t.after(()=>db.close()); networkMock(t);
  const email='owner@example.invalid';
  db.prepare("INSERT INTO users(email,password_hash,name,role,email_verified) VALUES (?,?,?,?,1)").run(email,'','Existing','admin');
  const path='/api/auth/request-code';
- const {d:unknown}=await call(send,env,path,'POST',{email:'unknown@example.invalid',mode:'login'});
- assert.deepEqual(unknown,{ok:true,retryAfter:30});assert.equal(sends,0);
+ const {d:unknown}=await call(send,env,path,'POST',{email:'unknown@example.invalid',mode:'login'},null,404);
+ assert.equal(unknown.reason,'account_not_registered'); assert.ok(!('role' in unknown));assert.equal(sends,0);
  assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
  const {d:known}=await call(send,{...env,TURNSTILE_SECRET:undefined},path,'POST',{email,mode:'login'});
- assert.deepEqual(known,unknown);assert.equal(sends,1);
+ assert.deepEqual(known,{ok:true,retryAfter:30});assert.equal(sends,1);
+ const duplicate=await call(send,env,path,'POST',{email,mode:'register',turnstile:'valid'},null,409);
+ assert.equal(duplicate.d.reason,'account_already_registered');assert.equal(sends,1);assert.ok(!('role' in duplicate.d));
  const value=code;
  assert.deepEqual(db.prepare('SELECT attempts FROM login_codes WHERE email=?').get(email).attempts,0);
  await call(verify,env,'/api/auth/verify','POST',{email,code:value,mode:'register'},null,400);
@@ -257,9 +260,10 @@ test('a login-only OTP cannot create a user if the original account disappears',
 test('existing-account email requests enforce cooldown and hourly rate limits',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const email='limited@example.invalid';db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'','Limited');
- for(let i=0;i<12;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'});
+ for(let i=1;i<12;i++)await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
  assert.equal(sends,1);
- await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);
+ const blocked=await call(send,env,'/api/auth/request-code','POST',{email,mode:'login'},null,429);assert.match(blocked.d.error,/分钟/);
  assert.equal(sends,1);
 });
 
@@ -317,7 +321,7 @@ test('old account sets and resets password through purpose-bound OTP, preserving
 test('reset cannot create users, cannot change password with login or registration code, and never accepts a reused code',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const email='victim@example.invalid',password='NeverSet8';
- await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'});
+ assert.equal((await call(send,env,'/api/auth/request-code','POST',{email,mode:'password-reset'},null,404)).d.reason,'account_not_registered');
  assert.equal(sends,0);
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'password-reset',code:'123456',password},null,400);
  const old=await login(env,email);db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
@@ -326,9 +330,12 @@ test('reset cannot create users, cannot change password with login or registrati
  await call(verify,env,'/api/auth/verify','POST',{email,mode:'login',code,password});
  assert.equal(db.prepare('SELECT password_hash FROM users WHERE id=?').get(old.user.id).password_hash,'');
  db.prepare('UPDATE login_codes SET last_sent=0 WHERE email=?').run(email);
- await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
- await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password});
+ assert.equal((await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'},null,409)).d.reason,'account_already_registered');
  assert.equal(db.prepare('SELECT password_hash FROM users WHERE id=?').get(old.user.id).password_hash,'');
+ const fresh='register-purpose@example.invalid';
+ await call(send,env,'/api/auth/request-code','POST',{email:fresh,mode:'register',turnstile:'valid'});
+ await call(verify,env,'/api/auth/verify','POST',{email:fresh,mode:'password-reset',code,password},null,400);
+ assert.equal(db.prepare('SELECT count(*) n FROM users WHERE email=?').get(fresh).n,0);
 });
 
 test('parallel password reset admits only one new session and one password',async t=>{
@@ -567,4 +574,21 @@ test('profile keeps identity and article activity available when quote favorites
  const {d}=await call(activity,env,'/api/my-activity','GET',undefined,u.cookie);
  assert.equal(d.user.id,u.user.id);assert.equal(d.quoteFavoritesUnavailable,true);
  assert.deepEqual(d.quoteFavorites,[]);assert.deepEqual(d.comments,[]);
+});
+
+test('a concurrent registration safely logs into the existing mailbox-verified account without changing its password',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const email='register-race@example.invalid';
+ await call(send,env,'/api/auth/request-code','POST',{email,mode:'register',turnstile:'valid'});
+ db.prepare("INSERT INTO users(email,password_hash,name,email_verified) VALUES (?,?,?,1)").run(email,'preserve-hash','Existing');
+ const {d}=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code,password:'CandidateBlue12'});
+ assert.equal(d.registrationOutcome,'existing');assert.equal(d.user.email,email);
+ assert.equal(db.prepare('SELECT password_hash FROM users WHERE email=?').get(email).password_hash,'preserve-hash');
+});
+test('admin overview returns unavailable rather than fictitious zero counts when a table is missing',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const owner=await login(env,'owner@example.invalid');
+ db.exec('DROP TABLE likes');
+ const {d}=await call(overview,env,'/api/admin/overview','GET',undefined,owner.cookie,503);
+ assert.match(d.error,/暂时无法/);assert.equal('stats' in d,false);
 });

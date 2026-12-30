@@ -91,6 +91,6 @@ export async function onRequestPost({ request, env }) {
       if (state.attempts>=MAX_CODE_ATTEMPTS) return json({error:'验证码尝试次数已用完，请重新获取',reason:'code_exhausted'},400);
       return json({error:'账号需要站长核对，请联系站长',reason:'account_conflict'},409);
     }
-    return json({user:effectiveUser(env,user)},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+    return json({user:effectiveUser(env,user),...(body?.mode==="register"?{registrationOutcome:results[0]?.meta?.changes===1?"created":"existing"}:{})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
   } catch { return json({error:'登录服务暂不可用，请稍后再试'},503); }
 }

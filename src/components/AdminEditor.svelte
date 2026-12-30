@@ -1,19 +1,22 @@
 <script>
  import {onMount} from "svelte";
  let epoch=0;
- let user=null,title='',slug='',originalSlug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
- async function load(){const id=++epoch;try{const u=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;if(id!==epoch)return;user=u;if(user?.role!=='admin'){articles=[];clear();preview=false;return}const d=await(await fetch('/api/admin/posts',{cache:'no-store'})).json();if(id!==epoch)return;articles=d.articles||[];if(d.error&&user)msg=d.error}catch{}}
+ let loading=true,loadError='',user=null,title='',slug='',originalSlug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
+ async function load(){const id=++epoch;loadError='';try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)throw Error('无法读取登录状态');const u=(await r.json()).user;if(id!==epoch)return;user=u;if(user?.role!=='admin'){articles=[];clear();preview=false;return}const response=await fetch('/api/admin/posts',{cache:'no-store'}),d=await response.json();if(id!==epoch)return;if(!response.ok||d.error){loadError=d.error||'暂时无法读取文章';return}articles=d.articles||[]}catch{if(id===epoch)loadError='暂时无法连接站长编辑器，请重试。'}finally{if(id===epoch)loading=false}}
  async function save(status){if(!title.trim()||!content.trim()){msg='标题和正文都要填';return}busy=true;try{const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status,originalSlug})})).json();msg=d.error||(status==='draft'?'草稿已保存':'已发布：'+d.url);if(!d.error&&d.slug){slug=d.slug;originalSlug=d.slug;}await load()}catch{msg='保存失败'}busy=false}
  function edit(a){({slug,title,description,tags,content}=a);originalSlug=a.slug;window.scrollTo({top:0,behavior:'smooth'})}
  function clear(){title=slug=originalSlug=description=tags=content='';msg=''}
  async function del(s){if(!confirm('确定删除这篇？删除后公开链接失效，请确认已备份正文。'))return;try{const r=await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});const d=await r.json();if(!r.ok){msg=d.error||'删除失败';return}if(originalSlug===s)clear();msg='已删除';await load()}catch{msg='删除失败'}}
  onMount(()=>{const auth=e=>{++epoch;user=e.detail?.user??null;if(user?.role==='admin')load();else{articles=[];clear();preview=false}};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
 </script>
-{#if !user||user.role!=='admin'}
+{#if loading}<section class="card-base p-8 text-center">正在核对登录状态…</section>
+{:else if loadError&&!user}<section class="card-base p-8 text-center"><p role="alert">{loadError}</p><button class="primary mt-4" on:click={load}>重试</button></section>
+{:else if !user||user.role!=='admin'}
 <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
  <p class="text-4xl mb-3">❄</p>
- <h1 class="text-xl font-bold">这里什么都没有</h1>
- <p class="opacity-60 mt-2">{user?'这个页面只有站长能看':'请先用站长邮箱登录'}</p>
+ <h1 class="text-xl font-bold">站长专用入口</h1>
+ <p class="opacity-60 mt-2">{user?'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。':'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+ {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
  <a href="/" style="display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)">← 回首页</a>
 </section>
 {:else}
@@ -52,10 +55,11 @@
    </span>
   </div>
  {/each}
- {#if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
+ {#if loadError}<p class="msg" role="alert">{loadError} <button class="ghost small" on:click={load}>重试</button></p>{:else if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
 </section>
 {/if}
 <style>
+ .gate-actions{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
  .field{padding:.75rem .95rem;border-radius:var(--r-sm);background:var(--btn-regular-bg);outline:2px solid transparent;transition:.15s;width:100%}
  .field:focus{outline-color:var(--accent-ink)}
  .field.big{font-size:1.15rem;font-weight:800}

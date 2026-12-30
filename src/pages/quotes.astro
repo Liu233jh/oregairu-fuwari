@@ -80,7 +80,7 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
     <div class="q-search-wrap"><Icon name="fa6-solid:magnifying-glass" aria-hidden="true"/><input aria-label="搜索语录" id="q-search" type="search" placeholder="搜索语句、角色、主题…" autocomplete="off"/><button type="button" id="q-clear" class="chip hidden" aria-label="清除搜索">✕</button></div>
    </div>
    <div class="q-select-grid">
-    <label>出处<select id="q-source-filter" aria-label="筛选出处校对状态"><option value="all">全部出处（证据优先）</option><option value="verified">官方出处已核</option><option value="edition">民间译本已核</option><option value="pending">出处待核精选</option></select></label>
+    <label>出处<select id="q-source-filter" aria-label="筛选出处校对状态"><option value="all">全部出处</option><option value="verified">官方出处已核</option><option value="edition">民间译本已核</option><option value="pending">出处待核精选</option></select></label>
     <label>角色<select id="q-char-select" aria-label="筛选角色"><option value="all">全部角色</option>{chars.map(([c,n])=><option value={c}>{CHAR_NAMES[c]||c} · {n}</option>)}</select></label>
     <label>主题<select id="q-theme-select" aria-label="筛选主题"><option value="all">全部主题</option>{themes.map(([t,n])=><option value={t}>{t} · {n}</option>)}</select></label>
    </div>
@@ -110,6 +110,7 @@ const featuredCount = quotes.filter((q) => q.data.featured === true).length;
  .q-search-wrap{display:flex;align-items:center;gap:.5rem;flex:1;min-width:0;padding:.5rem .6rem;color:var(--text-75);border:1px solid var(--line-divider);border-radius:.5rem;background:var(--btn-regular-bg)}.q-search-wrap input{width:100%;min-width:0;outline:none;background:none;color:var(--text-90);font-size:.87rem}
  .q-select-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}.q-select-grid label{font-size:.69rem;color:var(--text-75);font-weight:750;min-width:0}
  .q-select-grid select{display:block;width:100%;margin-top:.25rem;border:1px solid var(--line-divider);background:var(--card-bg);color:var(--text-90);border-radius:.5rem;padding:.5rem .6rem;font-size:.8rem;min-height:42px}
+ .archive-quotes #q-clear.hidden,.archive-quotes #q-reset.hidden{display:none!important}
  .q-toolbar-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;color:var(--text-75);font-size:.73rem;margin-top:.6rem}.q-toolbar-bottom p{margin-left:auto}
  :global(.archive-quotes #quote-grid){display:block}:global(.archive-quotes #quote-grid.hidden){display:none}
  :global(.archive-quotes .q-shelf){margin:1.05rem 0}

@@ -46,22 +46,27 @@ export async function onRequestPost({ request, env }) {
       }
     }
     const now = Math.floor(Date.now() / 1000);
-    // Apply identical per-IP/email caps to all requests, including unknown
-    // addresses in the existing-account flow.
+    // Apply shared per-IP/email caps before returning any account-state hint.
     if (!await rateLimit(env, 'send-ip', ip, SEND_IP_MAX, 3600, now) ||
         !await rateLimit(env, 'send-email', email, SEND_EMAIL_MAX, 3600, now)) {
       const remaining = 3600 - now % 3600;
       return rateError('邮件请求次数已达上限，请约 '+Math.ceil(remaining/60)+' 分钟后再试。',remaining);
     }
     await pruneAuthRecords(env, now);
-    if (existingOnly) {
+    // Explicit form actions get a small, actionable account-state hint after
+    // throttling (and after Turnstile for registration). No role or identity
+    // information is returned. Legacy clients retain their entry behavior.
+    if (existingOnly || body?.mode === 'register') {
       const account = await env.DB.prepare('SELECT count(*) AS n FROM users WHERE lower(email)=?').bind(email).first();
-      // Do not reveal whether the account exists or send to unregistered mailboxes.
-      if (account?.n !== 1) return accepted();
+      if (account?.n > 1) return json({error:'账号需要站长核对，请联系站长。',reason:'account_conflict'},409);
+      if (existingOnly && account?.n !== 1)
+        return json({error:'该邮箱尚未注册，请先注册。',reason:'account_not_registered'},404);
+      if (body?.mode === 'register' && account?.n === 1)
+        return json({error:'该邮箱已注册，请直接登录。',reason:'account_already_registered'},409);
     }
     const previous = await env.DB.prepare('SELECT last_sent FROM login_codes WHERE email=?').bind(email).first();
     if (previous && now - previous.last_sent < SEND_COOLDOWN)
-      return existingOnly ? accepted() : rateError('验证码已请求，请稍等片刻再重发。',Math.max(1,SEND_COOLDOWN-(now-previous.last_sent)));
+      return rateError('验证码已请求，请稍等片刻再重发。',Math.max(1,SEND_COOLDOWN-(now-previous.last_sent)));
     // Rejection sampling produces six uniformly distributed digits.
     let n;
     do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4294000000);
@@ -74,7 +79,7 @@ export async function onRequestPost({ request, env }) {
         created_at=excluded.created_at,attempts=0,last_sent=excluded.last_sent
       WHERE login_codes.last_sent <= ?
     `).bind(email, hash, now + 600, now, now, now - SEND_COOLDOWN).run();
-    if (reserved.meta?.changes !== 1) return existingOnly ? accepted() : rateError('验证码已请求，请稍等片刻再重发。',SEND_COOLDOWN);
+    if (reserved.meta?.changes !== 1) return rateError('验证码已请求，请稍等片刻再重发。',SEND_COOLDOWN);
     const preview = new URL(request.url).hostname === 'preview.oregairu.top';
     const subject = (preview?'【体验服】':'') + (reset?'春物站设置密码验证码':existingOnly?'春物站登录验证码':'春物站注册验证码');
     const sent = await fetch('https://api.resend.com/emails', {
