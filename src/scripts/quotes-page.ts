@@ -1,5 +1,6 @@
 import { url } from "../utils/url-utils";
 import {loadQuoteData} from "./quote-data";
+import {escapeHtml, highlightQuote} from "./quote-highlight";
 import {canonicalQuoteId,isCuratedQuoteId} from "./quote-curation";
 import {quoteAvatarPath,quoteReadingScope,sortQuoteReadingOrder} from "./quote-reading";
 /**
@@ -77,18 +78,6 @@ let resetBtn: HTMLElement | null = null;
 let searchInput: HTMLInputElement | null = null;
 let clearBtn: HTMLElement | null = null;
 
-function escapeHtml(s: string) {
-	return s.replace(/[&<>"']/g, (c) =>
-		({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
-	);
-}
-
-function highlight(text: string, kw: string) {
-	const safe = escapeHtml(text);
-	if (!kw) return safe;
-	const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	return safe.replace(new RegExp(escaped, "gi"), (m) => `<mark class="q-mark">${m}</mark>`);
-}
 
 function readURL() {
 	const p = new URLSearchParams(location.search);
@@ -172,7 +161,7 @@ function cardMarkup(it:QuoteItem,kw:string,open=false){
  const attribution=status==="verified"||status==="edition"?"":"（归属待核）";
  return `<blockquote class="quote-card" data-char="${escapeHtml(it.char)}" data-tier="${status}">
  <div class="q-card-top"><button type="button" class="q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="查看该角色语录${attribution}">${avatarMarkup}<span class="q-char-copy"><strong>${escapeHtml(it.charName)}</strong><small>${escapeHtml([...(it.themes||[]).slice(0,2),...(attribution?["归属待核"]:[])].join(" · "))}</small></span></button></div>
- <p>「${highlight(it.text,kw)}」</p>
+ <p>「${highlightQuote(it.text,kw)}」</p>
  <footer><div class="q-card-line">${sourceMarkup(it,open)}${favoriteMarkup(it)}</div></footer></blockquote>`;
 }
 function favoriteMarkup(it:QuoteItem){

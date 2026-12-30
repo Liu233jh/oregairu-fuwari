@@ -10,7 +10,7 @@
  $: isRegistration=mode==='register';
  $: isReset=mode==='password-reset';
  $: wantsPassword=isReset||(isRegistration&&setPassword);
- $: minimum=resetForUser&&user?.role==='admin'?10:8;
+ $: minimum=resetForUser&&(user?.role==='admin'||user?.adminEligible)?10:8;
  $: waitSeconds=retryEmail===email.trim().toLowerCase()?Math.max(0,Math.ceil((retryAt-now)/1000)):0;
  function setCooldown(seconds){now=Date.now();retryAt=now+Math.max(1,seconds)*1000;retryEmail=cleanEmail();}
  const cooldownText=()=>waitSeconds>60?Math.ceil(waitSeconds/60)+' 分钟后重发':waitSeconds+' 秒后重发';
@@ -62,7 +62,8 @@
   const loaded=await load(true);
   if(!loaded||!user||user.id!==d.user.id){msg='未能确认浏览器登录状态，请刷新后检查，必要时重新登录。';return false;}
   dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';notify();
-  if(d.registrationOutcome){authFeedback=d.registrationOutcome==='existing'?'该邮箱已有账号，已登录原账号。':'注册成功，欢迎加入奉仕部。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',5000);}
+  if(user.adminMfaRequired){authFeedback='已登录普通会话。站长请在账号安全中完成二次验证。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',7000)}
+  else if(d.registrationOutcome){authFeedback=d.registrationOutcome==='existing'?'该邮箱已有账号，已登录原账号。':'注册成功，欢迎加入奉仕部。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',5000);}
   return true;
  }
  async function loginPassword(){
@@ -106,9 +107,10 @@
  <button class="btn-plain scale-animation rounded-lg h-11 px-2 font-bold active:scale-95 max-w-[8rem] truncate" aria-expanded={menuOpen||modalOpen} aria-haspopup={user?'true':'dialog'} on:click={togglePanel}>{#if user}<span class="nav-member"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="1.65rem" eager={true}/><span>{user.nickname}</span></span>{:else}游客 · 登录{/if}</button>
  {#if menuOpen&&user}
  <div class="account-menu card-base absolute right-0 top-12 z-50">
-  <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{/if}</div></div>
+  <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{:else if user.adminMfaRequired}<span class="role">站长 · 待验证</span>{/if}</div></div>
   {#if user.role==='admin'}<a class="menu" on:click={()=>menuOpen=false} href="/admin/panel/">❄　站长后台</a><a class="menu" on:click={()=>menuOpen=false} href="/admin/">✎　在线编辑器</a>{/if}
   <a class="menu" on:pointerdown={prefetchProfile} on:click={()=>{prefetchProfile();menuOpen=false}} href="/me/">个人中心 ↗</a>
+  <a class="menu" on:click={()=>menuOpen=false} href="/me/security/">{user.adminMfaRequired?'完成站长二次验证':'账号安全与设备'} ↗</a>
   <button type="button" class="menu" on:click={openReset}>设置 / 修改密码</button>
   <button type="button" class="menu logout" disabled={busy} on:click={logout}>退出当前设备</button>
   {#if msg}<p class="feedback" role="alert">{msg}</p>{/if}

@@ -32,3 +32,21 @@ https://preview.oregairu.top/_astro/*
 https://preview.oregairu.top/hero-wallpapers/v1/*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
+
+# Error document itself is never a canonical/indexable page.
+# Unknown content and asset requests receive this document with HTTP 404.
+/404
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/404.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/me/*
+  X-Robots-Tag: noindex, nofollow
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+/commissions/*
+  X-Robots-Tag: noindex, nofollow
+/qa/*
+  X-Robots-Tag: noindex, nofollow

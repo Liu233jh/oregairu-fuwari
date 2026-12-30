@@ -1,0 +1,7 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import AccountSecurity from "../../components/AccountSecurity.svelte";
+---
+<MainGridLayout exhibit={true} title="账号安全与设备">
+ <div class="mx-auto w-full max-w-[60rem] px-3 md:px-0"><AccountSecurity client:only="svelte" /></div>
+</MainGridLayout>

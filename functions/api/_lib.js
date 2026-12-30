@@ -1,3 +1,4 @@
+import {sessionAuthority} from './_session-security.js';
 // Shared API primitives. No privileged changes on read-only requests.
 export const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, private',
@@ -31,10 +32,13 @@ export function effectiveUser(env, user) {
 export async function currentUser(env, req) {
   const token = cookie(req, 'session');
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const user = await env.DB.prepare(
-    "SELECT u.id,u.email,u.name AS nickname,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>datetime('now')"
-  ).bind(await sha256(token)).first();
-  return effectiveUser(env, user);
+  const hash = await sha256(token);
+  const row = await env.DB.prepare(
+    "SELECT u.id,u.email,u.name AS nickname,u.role,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>datetime('now')"
+  ).bind(hash).first();
+  if (!row) return null;
+  const {email_verified,...user}=row;
+  return sessionAuthority(env,effectiveUser(env,user),hash,email_verified);
 }
 // Strict origin for state-changing calls. Same-origin Fetch Metadata or Referer
 // covers clients that legitimately omit Origin. Unknown/cross-site is denied.
@@ -48,10 +52,19 @@ export function sameOrigin(req) {
     return req.headers.get('sec-fetch-site') === 'same-origin';
   } catch { return false; }
 }
-export async function readJson(req) {
+export async function readJson(req, maxBytes=1024*1024) {
   if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return null;
+  const declared=Number(req.headers.get('content-length')||0);
+  if (!Number.isFinite(declared)||declared<0||declared>maxBytes||!req.body) return null;
   try {
-    const value = await req.json();
+    const reader=req.body.getReader(), decoder=new TextDecoder();let source='',length=0;
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      length+=value.byteLength;
+      if(length>maxBytes){try{await reader.cancel()}catch{}return null;}
+      source+=decoder.decode(value,{stream:true});
+    }
+    const value=JSON.parse(source+decoder.decode());
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch { return null; }
 }

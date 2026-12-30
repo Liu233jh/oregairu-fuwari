@@ -4,6 +4,7 @@ import "@fontsource/roboto/latin-500.css";
 import "@fontsource/roboto/latin-700.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
+import PerformanceProbe from "@components/PerformanceProbe.astro";
 import MusicPlayer from "@components/MusicPlayer.svelte";
 import { siteEditorConfig, siteConfig } from "@/config";
 import {
@@ -36,7 +37,7 @@ let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
 // so use Swup hooks instead to change the height immediately when a link is clicked
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
-const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me|commissions)\/?$/.test(Astro.url.pathname);
+const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/security)?|commissions)\/?$/.test(Astro.url.pathname);
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 
 // defines global css variables
@@ -84,6 +85,7 @@ const bannerOffset =
 		<title>{previewBuild ? `[体验服] ${pageTitle}` : pageTitle}</title>
 
 		<meta charset="UTF-8" />
+		{previewBuild && <PerformanceProbe />}
 		<meta name="description" content={description || pageTitle}>
 		<meta name="author" content={siteEditorConfig.name}>
 
@@ -114,6 +116,7 @@ const bannerOffset =
 			/>
 		))}
 
+		<style is:inline>:root { --hue:var(--configHue,247); color-scheme:light; } :root.dark { color-scheme:dark; }</style>
 		<!-- Set the theme before the page is rendered to avoid a flash -->
 		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue}}>
 			// Load the theme from local storage
@@ -122,7 +125,9 @@ const bannerOffset =
 			try {
 				const stored = localStorage.getItem('theme');
 				if ([LIGHT_MODE, DARK_MODE, AUTO_MODE].includes(stored)) theme = stored;
-				hue = localStorage.getItem('hue') || configHue;
+				const storedHue = localStorage.getItem('hue');
+				const parsedHue = storedHue !== null && storedHue.trim() ? Number(storedHue) : NaN;
+				if (Number.isFinite(parsedHue) && parsedHue >= 0 && parsedHue <= 360) hue = Math.round(parsedHue);
 			} catch { /* Storage may be unavailable in restricted browsers. */ }
 			switch (theme) {
 				case LIGHT_MODE:
@@ -141,6 +146,7 @@ const bannerOffset =
 
 			// Load the hue from local storage
 			document.documentElement.style.setProperty('--hue', hue);
+			document.documentElement.style.colorScheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
 			// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
 			let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));

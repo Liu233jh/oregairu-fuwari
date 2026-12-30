@@ -1,0 +1,153 @@
+<script>
+ import {onMount} from 'svelte';
+ let data=null,user=null,loading=true,busy=false,error='',message='',password='',otp='',recovery='',useRecovery=false,pending=null,saved=false,active=true,epoch=0;
+ const openLogin=()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'));
+ const clearEnrollment=()=>{pending=null;saved=false;password='';otp='';recovery='';};
+ function time(value){
+  const d=typeof value==='number'?new Date(value*1000):new Date(String(value).replace(' ','T')+'Z');
+  return Number.isNaN(d.getTime())?'未知':d.toLocaleString('zh-CN',{hour12:false});
+ }
+ const events={
+  'session.password-login':'密码登录','session.email-login':'邮箱验证码登录','session.password-reset':'重置密码','session.logout':'退出会话','session.revoke-one':'结束其他会话','session.revoke-others':'结束全部其他会话',
+  'mfa.enrollment-started':'开始绑定验证器','mfa.enrollment-denied':'绑定验证未通过','mfa.enrolled':'完成绑定/更新验证器','mfa.verified':'二次验证成功','mfa.verification-denied':'二次验证未通过','mfa.recovery-used':'使用一次性恢复码',
+  'article.created':'创建在线文章','article.updated':'更新在线文章','article.deleted':'删除在线文章','comment.deleted':'管理员删除评论',
+  'guestbook.moderated':'管理留言','commission.moderated':'管理委托'
+ };
+ async function load(){
+  const token=++epoch;loading=true;error='';
+  try{
+   const me=await fetch('/api/me',{cache:'no-store'});if(!me.ok)throw Error('登录状态读取失败。');
+   const identity=(await me.json()).user;
+   if(!active||epoch!==token)return;
+   if(user?.id!==identity?.id)clearEnrollment();
+   user=identity;data=null;
+   if(!user)return;
+   const r=await fetch('/api/auth/security',{cache:'no-store'}),d=await r.json();
+   if(!active||epoch!==token)return;
+   if(!r.ok)throw Error(d.error||'安全服务暂不可用。');data=d;
+  }catch(e){if(active&&epoch===token)error=e.message||'安全服务暂不可用。'}
+  finally{if(active&&epoch===token)loading=false}
+ }
+ async function mutate(payload,done){
+  if(!user||busy)return;
+  let token=epoch,uid=user.id;busy=true;error='';message='';
+  try{
+   const r=await fetch('/api/auth/security',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}),d=await r.json();
+   if(!active||epoch!==token||user?.id!==uid)return;
+   if(!r.ok){error=d.error||'操作未完成，请重试。';return;}
+   await done(d);
+  }catch(e){if(active&&epoch===token)error='操作结果暂未确认，请刷新核对。'}
+  finally{if(active)busy=false}
+ }
+ async function refreshIdentity(){
+  const r=await fetch('/api/me',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.user)throw Error('请重新登录');
+  window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user:d.user}}));
+ }
+ async function begin(){
+  const p=password;password='';
+  await mutate({action:'begin-enroll',password:p},async d=>{pending=d;otp='';saved=false;message='请添加验证器，并先离线保存恢复码。现有二次验证仍未改变。';});
+ }
+ async function confirmBinding(){
+  await mutate({action:'confirm-enroll',enrollmentId:pending?.enrollmentId,code:otp,savedRecoveryCodes:saved},async()=>{
+   clearEnrollment();message='管理员二次验证已绑定，本会话已验证。其他旧会话需要重新二次验证。';await refreshIdentity();
+  });
+ }
+ async function verify(){
+  const action=useRecovery?'recovery':'verify',code=useRecovery?recovery:otp;
+  await mutate({action,code},async d=>{
+   otp='';recovery='';message=d.recoveryUsed?'一次性恢复码已使用，本会话已验证。请在安全环境内重新绑定验证器并保存新恢复码。':'本会话已完成管理员二次验证。';await refreshIdentity();
+  });
+ }
+ async function revoke(id){
+  if(!confirm(id?'结束此设备的登录会话？':'结束全部其他设备的登录会话？本设备不会退出。'))return;
+  await mutate(id?{action:'revoke-one',deviceId:id}:{action:'revoke-others'},async d=>{message='已结束 '+d.revoked+' 个会话。';await load();});
+ }
+ onMount(()=>{
+  active=true;
+  const changed=e=>{if(user?.id!==e.detail?.user?.id)clearEnrollment();load();};
+  window.addEventListener('oregairu:auth',changed);load();
+  return()=>{active=false;++epoch;clearEnrollment();window.removeEventListener('oregairu:auth',changed)};
+ });
+</script>
+<div class="security-page card-base">
+ <header><span class="eyebrow">SERVICE CLUB / SECURITY</span><h1>账号安全与设备</h1><p>保护你的账号，管理已登录设备。每一次管理员权限验证都由服务端独立核对。</p><a href="/me/">← 个人中心</a></header>
+ {#if loading}<p class="muted" role="status">正在核对安全状态…</p>
+ {:else if !user}
+  <p>请先登录后查看自己的设备和安全状态。</p><button class="primary" on:click={openLogin}>登录账号</button>
+ {:else if data}
+  {#if data.admin}
+   <section aria-label="管理员二次验证">
+    <div class="section-head"><div><h2>管理员二次验证</h2><p>身份验证器与邮箱/密码独立。绑定后，任何设备都须通过二次验证才能使用站长权限。未验证仍可进行普通部员操作。</p></div><span class="badge">{data.enrolled?(data.verified?'本设备已验证':'待验证'):'尚未开启'}</span></div>
+    {#if data.securityUnavailable}<p class="error">当前管理员安全配置异常，请联系维护者。管理员权限已暂时限制。</p>
+    {:else if !data.configured}<p class="muted">{data.enrolled?'验证器密钥配置不可用，请联系维护者恢复。已绑定账户不会自动取消二次验证。':'服务端尚未配置验证器密钥。当前管理员权限不受影响，完成配置后才开放自愿绑定。'}</p>
+    {:else if data.enrolled&&!data.verified}
+     <form on:submit|preventDefault={verify}>
+      {#if useRecovery}<label for="recovery">一次性恢复码</label><input id="recovery" bind:value={recovery} autocomplete="off" placeholder="输入离线保存的恢复码" maxlength="80" required>
+      {:else}<label for="verify-otp">身份验证器上的 6 位动态验证码</label><input id="verify-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" pattern="[0-9]{6}" required>{/if}
+      <div class="actions"><button class="primary" disabled={busy||(useRecovery?!recovery:!/^\d{6}$/.test(otp))}>{busy?'正在验证…':'验证本设备'}</button><button type="button" class="ghost" on:click={()=>{useRecovery=!useRecovery;otp='';recovery='';error=''}}>{useRecovery?'改用验证器':'使用离线恢复码'}</button></div>
+     </form>
+     <p class="muted">已绑定管理员无法通过重置邮箱密码取消二次验证。请保管设备和恢复码。</p>
+    {:else if pending}
+     <div class="binding">
+      <h3>1. 添加身份验证器</h3><p>在已有验证器 App 中手动添加时间型账号，复制下方密钥。请勿截屏上传或把密钥发给他人。</p><code class="secret">{pending.secret}</code>
+      <h3>2. 离线保存一次性恢复码</h3><p>每个仅能使用一次。确认绑定后不会再次展示；不要与密码放在同一位置。</p>
+      <ul class="recovery-grid">{#each pending.recoveryCodes as code}<li><code>{code}</code></li>{/each}</ul>
+      <form on:submit|preventDefault={confirmBinding}>
+       <label class="check"><input type="checkbox" bind:checked={saved} required>我已离线保存恢复码，确认绑定后开启独立二次验证。</label>
+       <label for="enroll-otp">3. 输入验证器的 6 位验证码</label><input id="enroll-otp" bind:value={otp} inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+       <div class="actions"><button class="primary" disabled={busy||!saved||!/^\d{6}$/.test(otp)}>确认绑定</button><button type="button" class="ghost" on:click={clearEnrollment}>暂不绑定</button></div>
+      </form>
+     </div>
+    {:else}
+     {#if data.enrolled}<p class="muted">本设备二次验证有效期最长 12 小时。剩余恢复码：{data.recoveryRemaining??'—'} 个。</p><a class="inline-link" href="/admin/panel/">打开站长后台 ↗</a>{/if}
+     <p class="muted">{data.enrolled?'换新验证器会重新生成恢复码，旧绑定仅在确认新验证码后失效。':'这是可选的渐进式保护，不会自动绑定或锁定现有站长账号。请准备验证器 App 及独立的恢复码保存位置。'}</p>
+     {#if data.emailReauth}
+      <form on:submit|preventDefault={begin}><label for="security-password">再次确认站长密码</label><input id="security-password" type="password" bind:value={password} autocomplete="current-password" maxlength="256" required><button class="primary" disabled={busy||!password}>{data.enrolled?'重新绑定验证器':'开始绑定验证器'}</button></form>
+     {:else}<p class="muted">为避免凭单一被盗凭据绑定，请先退出并使用邮箱验证码重新登录，在 10 分钟内返回本页（已绑定的管理员还需完成二次验证）。密码忘记可先使用原密码重置入口，再重新进行邮箱登录。</p>{/if}
+    {/if}
+   </section>
+  {/if}
+  {#if data.deviceManagement}
+   <section aria-label="登录设备">
+    <div class="section-head"><div><h2>登录设备</h2><p>当前账号有 {data.total} 个有效会话。设备标签来自简化的浏览器信息，不记录原始设备指纹或 IP。</p></div><button class="ghost danger" disabled={busy||data.total<2} on:click={()=>revoke(null)}>结束其他设备</button></div>
+    {#each data.devices as device (device.id)}
+     <div class="row"><div><b>{device.label}{#if device.current} <span class="badge">本设备</span>{/if}</b><p class="muted">登录：{time(device.createdAt)}　到期：{time(device.expiresAt)}</p></div>{#if !device.current}<button class="ghost danger" disabled={busy} on:click={()=>revoke(device.id)}>结束会话</button>{/if}</div>
+    {/each}
+    {#if data.total>data.devices.length}<p class="muted">仅显示最近100个会话；“结束其他设备”覆盖全部。</p>{/if}
+   </section>
+  {/if}
+  {#if data.admin&&data.verified}
+   <section aria-label="管理员审计记录"><h2>最近安全记录</h2><p class="muted">最多展示近 50 条本站长的安全和管理事件，不显示密码、验证码、会话令牌或私人正文。</p>
+    {#each data.audit as item (item.id)}<div class="row"><div><b>{events[item.event]||item.event}</b>{#if item.target}<p class="muted">{item.target}</p>{/if}</div><small>{time(item.createdAt)}</small></div>{:else}<p class="muted">暂时没有记录。</p>{/each}
+   </section>
+  {/if}
+ {/if}
+ {#if error}<p class="error" role="alert">{error}</p><button class="ghost" disabled={busy} on:click={load}>刷新状态</button>{/if}
+ {#if message}<p class="notice" role="status">{message}</p>{/if}
+</div>
+<style>
+ .security-page{padding:clamp(1rem,3vw,2.2rem);border-radius:var(--radius-large);display:grid;gap:1rem;max-width:100%;min-width:0}
+ header{display:grid;gap:.5rem;margin-bottom:.5rem}h1{font-weight:900;font-size:clamp(1.65rem,4vw,2.2rem)}h2{font-weight:800;font-size:1.22rem}h3{font-weight:750;margin-top:.8rem}
+ .eyebrow{color:var(--accent-ink);font-size:.72rem;font-weight:800;letter-spacing:.13em}
+ header p,.section-head p,.muted{color:var(--text-75);font-size:.84rem;line-height:1.7}
+ header a,.inline-link{color:var(--accent-ink);font-weight:750;max-width:max-content}
+ section{border-top:1px solid var(--line-divider);padding-top:1rem;display:grid;gap:.7rem;min-width:0}
+ .section-head,.row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+ .section-head>div{flex:1;min-width:min(15rem,100%)}
+ .badge{background:var(--btn-regular-bg);color:var(--accent-ink);padding:.3rem .65rem;border-radius:999px;font-size:.72rem;white-space:nowrap;display:inline-block;font-weight:700}
+ form{display:grid;gap:.65rem;max-width:35rem}
+ label{font-weight:700;font-size:.85rem}
+ input:not([type=checkbox]){border:1px solid var(--line-divider);background:var(--btn-regular-bg);border-radius:var(--r-sm);padding:.75rem;width:100%;outline-color:var(--accent-ink)}
+ .check{display:flex;align-items:flex-start;gap:.55rem;line-height:1.65}
+ .primary,.ghost{min-height:44px;border-radius:var(--r-sm);font-weight:750;padding:.6rem 1rem;max-width:max-content}
+ .primary{color:var(--action-fg);background:var(--action-bg)}.ghost{background:var(--btn-regular-bg);color:var(--accent-ink)}
+ .primary:disabled,.ghost:disabled{opacity:.5;cursor:not-allowed}.danger{color:var(--accent-ink)}
+ .actions{display:flex;gap:.6rem;flex-wrap:wrap}.binding{display:grid;gap:.55rem;padding:.8rem;background:var(--btn-regular-bg);border-radius:var(--r-sm);min-width:0}
+ .secret,.recovery-grid code{overflow-wrap:anywhere;font-family:ui-monospace,monospace;user-select:all;color:var(--base-text)}
+ .secret{display:block;padding:.7rem;background:var(--card-bg);border-radius:var(--r-sm)}
+ .recovery-grid{display:grid;gap:.35rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));font-size:.75rem;list-style:none;padding:0}
+ .recovery-grid li{padding:.5rem;background:var(--card-bg);border-radius:var(--r-sm)}
+ .row{border-bottom:1px solid var(--line-divider);padding:.75rem 0}
+ .row small{font-size:.75rem;color:var(--text-75)}
+ .error,.notice{padding:.7rem;border-radius:var(--r-sm);background:var(--btn-regular-bg);font-size:.88rem;color:var(--accent-ink)}
+</style>

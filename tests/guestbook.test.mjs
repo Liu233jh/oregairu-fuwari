@@ -7,9 +7,9 @@ import {sha256} from '../functions/api/_lib.js';
 const base='https://preview.oregairu.top';
 async function fixture(t){
  const db=new DatabaseSync(':memory:');
- for(const migration of ['0001_init.sql','0002_auth_rate_limits.sql','0003_guestbook.sql'])db.exec(readFileSync(new URL('../migrations/'+migration,import.meta.url),'utf8'));
+ for(const migration of ['0001_init.sql','0002_auth_rate_limits.sql','0003_guestbook.sql','0008_admin_security.sql'])db.exec(readFileSync(new URL('../migrations/'+migration,import.meta.url),'utf8'));
  t.after(()=>db.close());
- const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return{results:db.prepare(sql).all(...vals)}},async run(){const r=db.prepare(sql).run(...vals);return{meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}}}}};
+ const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return{results:db.prepare(sql).all(...vals)}},execute(){const r=db.prepare(sql).run(...vals);return{meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.execute());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
  const env={DB,CODE_PEPPER:'fixture-only',ADMIN_EMAIL:'owner@example.invalid'};
  const cookies={};
  for(const [i,[key,email,name,role,verified]] of Object.entries([['alice','alice@example.invalid','Alice','admin',1],['bob','bob@example.invalid','bob@example.invalid','user',1],['owner','owner@example.invalid','站长','user',1],['unverified','unverified@example.invalid','未验证','user',0]])){
@@ -73,6 +73,7 @@ test('one-level replies, own notes, idempotent reaction, reporting, moderation a
  await call('POST','alice',{action:'delete',id:root.id});assert.equal((await call('GET','alice',undefined,'?view=mine')).entries.length,0);
  await call('POST','owner',{action:'restore',id:root.id},'',404);
  assert.equal(db.prepare('SELECT body FROM guestbook_entries WHERE id=?').get(root.id).body,'');
+ assert.equal(db.prepare("SELECT count(*) n FROM admin_security_audit WHERE event='guestbook.moderated'").get().n,5);
  assert.equal((await call('GET',null)).entries[0].id,other.id);
 });
 test('bounded length, invalid values, pagination and anti-flood counters',async t=>{

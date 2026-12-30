@@ -8,7 +8,7 @@ const accepted = () => json({ok:true,retryAfter:SEND_COOLDOWN});
 const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
-  const body = await readJson(request);
+  const body = await readJson(request,8192);
   const email = canonicalEmail(body?.email), token = body?.turnstile;
   // Existing accounts use a separate email-only authentication flow; new accounts
   // always require a valid challenge. The default preserves legacy clients.

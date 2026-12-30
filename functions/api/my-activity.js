@@ -38,7 +38,7 @@ export async function onRequestGet({request,env}){
    db.prepare(quoteSql+ownSession+quoteSuffix).bind(hash),
    db.prepare(mailSql+verifiedSession).bind(hash),
   ]);
-  const user=memberFromRow(env,identity.results?.[0]);
+  const user=await memberFromRow(env,identity.results?.[0]);
   if(!user)return guest();
   const mail=user.profileEditable?data[4].results?.[0]??null:null;
   return response(user,data.slice(0,3).map(x=>x.results||[]),canonicalFavoriteRows(data[3].results),false,mail);

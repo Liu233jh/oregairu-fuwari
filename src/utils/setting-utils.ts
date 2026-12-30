@@ -6,20 +6,22 @@ import {
 } from "@constants/constants.ts";
 import { expressiveCodeConfig } from "@/config";
 import type { LIGHT_DARK_MODE } from "@/types/config";
+import { normalizeHue } from "./theme-preferences.ts";
 
 export function getDefaultHue(): number {
-	const fallback = "250";
+	const fallback = 247;
 	const configCarrier = document.getElementById("config-carrier");
-	return Number.parseInt(configCarrier?.dataset.hue || fallback, 10);
+	return normalizeHue(configCarrier?.dataset.hue, fallback);
 }
 
 export function getHue(): number {
 	let stored: string | null = null;
 	try { stored = localStorage.getItem("hue"); } catch { /* optional preference */ }
-	return stored ? Number.parseInt(stored, 10) : getDefaultHue();
+	return normalizeHue(stored, getDefaultHue());
 }
 
 export function setHue(hue: number): void {
+	hue = normalizeHue(hue, getDefaultHue());
 	try { localStorage.setItem("hue", String(hue)); } catch { /* apply anyway */ }
 	const r = document.querySelector(":root") as HTMLElement;
 	if (!r) {

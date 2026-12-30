@@ -1,4 +1,5 @@
 // Private correspondence. Never expose through public article/guestbook feeds.
+import {auditMutation} from './_session-security.js';
 import {json,currentUser,sameOrigin,rand} from './_lib.js';
 import {rateLimit} from './_rate.js';
 import {avatarMap,avatarFields,displayNickname} from './_profiles.js';
@@ -128,8 +129,9 @@ async function post({request,env}){
   if(!await rateLimit(env,`commissions/reply/${admin?'admin':'owner'}`,String(u.id),120,3600))return json({error:'这小时的回复较多，请稍后再试。'},429);
   // Re-check openness atomically with message insertion; the trigger advances
   // status/markers. A simultaneous close/withdraw/spam wins when it runs first.
-  const r=await env.DB.prepare(`INSERT INTO commission_messages(commission_id,sender_role,body)
-    SELECT id,?,? FROM commissions WHERE id=? AND status IN ('pending','replied')${scope}`).bind(admin?'admin':'owner',data.body.trim(),id,...scopeValues).run();
+  const mutation=env.DB.prepare(`INSERT INTO commission_messages(commission_id,sender_role,body)
+    SELECT id,?,? FROM commissions WHERE id=? AND status IN ('pending','replied')${scope}`).bind(admin?'admin':'owner',data.body.trim(),id,...scopeValues);
+  const r=admin?await auditMutation(env,u.id,mutation,'commission.moderated','reply'):await mutation.run();
   return hasChanges(r)?json({ok:true}):json(ERR_STATUS,409);
  }
  if(action==='withdraw'){
@@ -144,7 +146,8 @@ async function post({request,env}){
   if(!from)return json({error:'您无权设置该状态。'},403);
   if(!from.includes(ticket.status))return json(ERR_STATUS,409);
   if(!await rateLimit(env,`commissions/status/${admin?'admin':'owner'}`,String(u.id),120,3600))return json({error:'操作较频繁，请稍后再试。'},429);
-  const r=await env.DB.prepare(`UPDATE commissions SET status=?,updated_at=unixepoch() WHERE id=? AND status IN (${from.map(()=>'?').join(',')})${scope}`).bind(next,id,...from,...scopeValues).run();
+  const mutation=env.DB.prepare(`UPDATE commissions SET status=?,updated_at=unixepoch() WHERE id=? AND status IN (${from.map(()=>'?').join(',')})${scope}`).bind(next,id,...from,...scopeValues);
+  const r=admin?await auditMutation(env,u.id,mutation,'commission.moderated','status:'+next):await mutation.run();
   return hasChanges(r)?json({ok:true}):json(ERR_STATUS,409);
  }
  return json({error:'未知操作。'},400);

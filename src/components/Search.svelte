@@ -6,6 +6,7 @@ import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
 import { loadQuoteData } from "../scripts/quote-data";
+import { settleSearchTask } from "../scripts/search-recovery";
 
 let keywordDesktop = "";
 let keywordMobile = "";
@@ -15,6 +16,9 @@ let requestId = 0;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let pagefindPromise: Promise<Window["pagefind"] | null> | null = null;
 let hasSearched = false;
+let searchFailures = 0;
+let lastQuery = "";
+let lastDesktop = true;
 
 /* ══════════════════════════════════════════════
    语录检索（本站的主内容，Pagefind 搜不到）
@@ -110,26 +114,28 @@ function scheduleSearch(keyword: string, isDesktop: boolean, immediate=false) {
  const id=++requestId;
  if(searchTimer!==undefined)clearTimeout(searchTimer);
  const query=keyword.trim();
+ lastQuery=query;lastDesktop=isDesktop;searchFailures=0;result=[];
  if(!query){result=[];isSearching=false;hasSearched=false;setPanelVisibility(false,isDesktop);return;}
  isSearching=true;
  hasSearched=false;
  setPanelVisibility(true,isDesktop);
  const execute=async()=>{
   // Independent article and quote searches, with latest-input-wins and bounded result hydration.
-  const quoteTask=searchQuotes(query).catch(e=>{console.warn("Quote index unavailable",e);return []});
-  const articleTask=(async()=>{
+  const quoteTask=settleSearchTask(searchQuotes(query));
+  const articleTask=settleSearchTask((async()=>{
    if(import.meta.env.DEV)return fakeResult;
    const index=await getPagefind();
-   if(!index)return [];
+   if(!index)throw new Error("Article index unavailable");
    const response=await index.search(query);
    return Promise.all(response.results.slice(0,ARTICLE_LIMIT).map(item=>item.data()));
-  })().catch(e=>{console.warn("Article search unavailable",e);return []});
+  })());
   const quoteHits=await quoteTask;
   if(id!==requestId)return;
-  result=quoteHits;
+  result=quoteHits.items;
   const articleHits=await articleTask;
   if(id!==requestId)return;
-  result=[...quoteHits,...articleHits];
+  result=[...quoteHits.items,...articleHits.items];
+  searchFailures=Number(quoteHits.failed)+Number(articleHits.failed);
   hasSearched=true;
   isSearching=false;
  };
@@ -140,7 +146,7 @@ function closeResults(event: MouseEvent) {
  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
  ++requestId;
  if(searchTimer!==undefined)clearTimeout(searchTimer);
- isSearching=false;hasSearched=false;result=[];
+ isSearching=false;hasSearched=false;result=[];searchFailures=0;lastQuery="";
  keywordDesktop="";keywordMobile="";
  document.getElementById("search-panel")?.classList.add("float-panel-closed");
 }
@@ -199,7 +205,13 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
          ⚠️ 这里是写死的中文：站点 siteConfig.lang 就是 zh_CN，
             而「无结果」在 fuwari 的 i18n 里没有对应键。要国际化就补一个键。 -->
     {#if isSearching && result.length === 0}<div class="px-3 py-4 text-sm text-50" role="status">搜索中…</div>{/if}
-    {#if hasSearched && !isSearching && result.length === 0}
+    {#if hasSearched && !isSearching && searchFailures>0}
+        <div class="px-3 py-3 text-sm text-75 flex flex-wrap items-center justify-between gap-2" role="status">
+            <span>{searchFailures===2 ? "搜索暂时不可用，请检查网络连接。" : "部分搜索索引暂不可用，已展示可用结果。"}</span>
+            <button type="button" class="btn-regular rounded-lg px-3 py-2" on:click={()=>scheduleSearch(lastQuery,lastDesktop,true)}>重试</button>
+        </div>
+    {/if}
+    {#if hasSearched && !isSearching && searchFailures === 0 && result.length === 0}
         <div class="px-3 py-6 text-center text-sm text-50">没有找到相关内容</div>
     {/if}
 </div>

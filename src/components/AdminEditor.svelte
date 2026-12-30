@@ -15,15 +15,16 @@
 <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
  <p class="text-4xl mb-3">❄</p>
  <h1 class="text-xl font-bold">站长专用入口</h1>
- <p class="opacity-60 mt-2">{user?'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。':'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
- {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
+ <p class="opacity-60 mt-2">{user?(user.adminMfaRequired?'请先完成管理员二次验证。':'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。'):'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+ {#if user?.adminMfaRequired}<div class="gate-actions"><a class="primary" href="/me/security/">完成站长二次验证</a></div>{/if}
+  {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
  <a href="/" style="display:inline-block;margin-top:1rem;font-weight:700;color:var(--primary)">← 回首页</a>
 </section>
 {:else}
 <section class="card-base p-5 md:p-8" style="border-radius:var(--radius-large)">
  <div class="flex items-center justify-between flex-wrap gap-3">
   <h1 class="text-2xl md:text-3xl font-bold">✎ 在线编辑器</h1>
-  <a class="ghost" href="/admin/panel/">❄ 站长后台</a>
+  <div class="flex flex-wrap gap-2"><a class="ghost" href="/me/security/">账号安全</a><a class="ghost" href="/admin/panel/">❄ 站长后台</a></div>
  </div>
  <p class="opacity-60 mt-1 mb-6">当前：{user.email} · 管理员</p>
  <div class="grid gap-3">

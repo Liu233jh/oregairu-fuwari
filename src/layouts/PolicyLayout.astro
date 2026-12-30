@@ -1,0 +1,56 @@
+---
+import MainGridLayout from "./MainGridLayout.astro";
+import {url} from "../utils/url-utils";
+interface Props { title:string; description:string; kicker:string; updated:string; current:"privacy"|"rules"; sections:{id:string,label:string}[] }
+const {title,description,kicker,updated,current,sections}=Astro.props;
+---
+<MainGridLayout exhibit={true} title={title} description={description}>
+ <div class="exhibit-page exhibit-content policy-page">
+  <a class="policy-crumb" href={url("/about/")}>← 关于与来源</a>
+  <header class="policy-cover">
+   <div><p>{kicker}</p><h1>{title}<span>。</span></h1><p class="policy-subtitle">{description}</p></div>
+   <time datetime={updated}>更新于<br/><strong>{updated}</strong></time>
+  </header>
+  <nav class="policy-tabs" aria-label="站点政策">
+   <a href={url("/privacy/")} aria-current={current==="privacy"?"page":undefined}>隐私政策</a>
+   <a href={url("/rules/")} aria-current={current==="rules"?"page":undefined}>社区规范</a>
+  </nav>
+  <div class="policy-workbench">
+   <aside class="policy-nav"><h2>本文目录</h2><nav aria-label="本文目录">{sections.map(({id,label},i)=><a href={"#"+id} data-no-swup><span>{String(i+1).padStart(2,"0")}</span>{label}</a>)}</nav></aside>
+   <article class="policy-content"><slot /></article>
+  </div>
+ </div>
+</MainGridLayout>
+<style>
+ :global(#main-grid > main:has(.policy-page)){overflow:visible;overflow:clip}
+ .policy-page{--policy-line:color-mix(in oklab,var(--primary) 12%,var(--line-divider));--policy-ink:var(--accent-ink);min-width:0}
+ .policy-crumb{display:inline-block;font-size:.78rem;font-weight:700;color:var(--policy-ink);margin:0 0 .55rem}
+ .policy-cover{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:clamp(1.05rem,3.5vw,2rem);border:1px solid #84a9cb40;border-radius:1rem;background:repeating-linear-gradient(0deg,transparent 0 25px,#b9d4ed0c 25px 26px),linear-gradient(115deg,#213950,#3d647e);color:#f0f7ff}
+ .policy-cover p:first-child{font-size:.63rem;letter-spacing:.15em;font-weight:800;color:#c2dcef}
+ .policy-cover h1{font-size:clamp(1.9rem,4.5vw,3.15rem);line-height:1.2;letter-spacing:-.02em;font-weight:850;margin:.35rem 0 .65rem}.policy-cover h1 span{color:#b2ddf3}
+ .policy-subtitle{font-size:.83rem;line-height:1.65;color:#eff5f8;max-width:40rem}
+ .policy-cover time{flex:none;line-height:1.7;border:1px solid #b6d2e58f;border-radius:.55rem;padding:.65rem .8rem;font-size:.65rem;color:#d2e8f5;text-align:center}
+ .policy-cover time strong{display:block;color:white;font-size:.92rem}
+ .policy-tabs{display:flex;gap:.5rem;border-bottom:1px solid var(--policy-line);padding:.65rem .1rem;margin:.25rem 0 .8rem}
+ .policy-tabs a{padding:.55rem .8rem;color:var(--policy-ink);font-size:.83rem;font-weight:700;border-radius:.45rem;border:1px solid transparent}
+ .policy-tabs a[aria-current="page"]{border-color:var(--primary);background:var(--btn-regular-bg)}
+ .policy-workbench{display:grid;grid-template-columns:minmax(10rem,.8fr) minmax(0,3fr);gap:clamp(.65rem,2vw,1.15rem);align-items:start}
+ .policy-nav{border:1px solid var(--policy-line);border-radius:.75rem;background:var(--card-bg);padding:.8rem 0;position:sticky;top:5.5rem;min-width:0}
+ .policy-nav h2{font-size:.82rem;font-weight:800;padding:.1rem .8rem .45rem}
+ .policy-nav a{display:flex;gap:.5rem;align-items:center;padding:.55rem .7rem;font-size:.75rem;line-height:1.45;color:var(--text-90)}
+ .policy-nav a span{color:var(--policy-ink);font-size:.68rem;font-weight:800}.policy-nav a:hover{background:var(--btn-regular-bg)}
+ .policy-content{min-width:0;background:var(--card-bg);padding:clamp(.95rem,3vw,1.85rem);border:1px solid var(--policy-line);border-radius:.75rem;line-height:1.8;overflow-wrap:anywhere}
+ .policy-content :global(section){scroll-margin-top:5.3rem;border-top:1px solid var(--policy-line);padding:1.2rem 0 .9rem}
+ .policy-content :global(section:first-of-type){margin-top:.9rem}
+ .policy-content :global(section:last-child){padding-bottom:0}
+ .policy-content :global(h2){font-weight:850;font-size:1.22rem;line-height:1.5;margin:0 0 .65rem;color:var(--text-90)}
+ .policy-content :global(h3){font-size:.94rem;font-weight:800;color:var(--text-90);margin:.85rem 0 .35rem}
+ .policy-content :global(p),.policy-content :global(li){font-size:.86rem;color:var(--text-90);margin:.45rem 0;line-height:1.8}
+ .policy-content :global(ul),.policy-content :global(ol){padding-left:1.25rem;margin:.4rem 0;list-style:disc}.policy-content :global(ol){list-style:decimal}
+ .policy-content :global(a){font-weight:700;color:var(--policy-ink);text-decoration:underline;text-underline-offset:.17em}
+ .policy-content :global(code){font-size:.78rem;background:var(--btn-regular-bg);border-radius:.25rem;padding:.1rem .2rem;word-break:break-all}
+ .policy-content :global(.policy-summary){padding:.65rem .85rem;border-left:3px solid var(--primary);border-radius:.35rem;background:var(--btn-regular-bg)}
+ .policy-content :global(.policy-summary p:first-child){font-weight:800;margin-top:.1rem}
+ .policy-page :is(a):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+ @media(max-width:760px){.policy-workbench{grid-template-columns:1fr}.policy-nav{position:static;padding:.65rem}.policy-nav h2{padding:.15rem}.policy-nav nav{display:flex;gap:.35rem;flex-wrap:wrap}.policy-nav a{padding:.32rem .4rem;border:1px solid var(--policy-line);border-radius:.35rem}.policy-cover{flex-wrap:wrap;gap:.7rem}.policy-cover time{display:flex;align-items:center;gap:.4rem;padding:.3rem .5rem}.policy-cover time br{display:none}.policy-cover time strong{font-size:.78rem}.policy-content :global(section){padding:1rem 0 .65rem}}
+</style>

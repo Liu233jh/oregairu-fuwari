@@ -1,3 +1,4 @@
+import {auditMutation} from './_session-security.js';
 import {json,currentUser,sameOrigin,readJson} from './_lib.js';
 import {rateLimit} from './_rate.js';
 import {avatarMap,avatarFields,displayNickname} from './_profiles.js';
@@ -106,17 +107,17 @@ async function post({request,env}){
  }
  if(action==='hide'||action==='restore'){
   const from=action==='hide'?'visible':'hidden',to=action==='hide'?'hidden':'visible';
-  const r=await env.DB.prepare("UPDATE guestbook_entries SET status=? WHERE id=? AND status=?").bind(to,id,from).run();
+  const r=await auditMutation(env,user.id,env.DB.prepare("UPDATE guestbook_entries SET status=? WHERE id=? AND status=?").bind(to,id,from),'guestbook.moderated',action+':'+id);
   return r.meta?.changes===1?json({ok:true}):errors('留言不存在或状态已变化',404);
  }
  if(action==='pin'||action==='feature'){
   if(typeof data.value!=='boolean')return errors('无效的设置值',400);
   const field=action==='pin'?'pinned':'featured';
-  const r=await env.DB.prepare(`UPDATE guestbook_entries SET ${field}=? WHERE id=? AND parent_id IS NULL AND status='visible'`).bind(+data.value,id).run();
+  const r=await auditMutation(env,user.id,env.DB.prepare(`UPDATE guestbook_entries SET ${field}=? WHERE id=? AND parent_id IS NULL AND status='visible'`).bind(+data.value,id),'guestbook.moderated',action+':'+id);
   return r.meta?.changes===1?json({ok:true}):errors('仅可设置公开主留言',404);
  }
  if(action==='resolve'){
-  const r=await env.DB.prepare("UPDATE guestbook_reports SET status='resolved' WHERE entry_id=? AND status='open'").bind(id).run();
+  const r=await auditMutation(env,user.id,env.DB.prepare("UPDATE guestbook_reports SET status='resolved' WHERE entry_id=? AND status='open'").bind(id),'guestbook.moderated',action+':'+id);
   return r.meta?.changes?json({ok:true}):errors('没有待处理举报',404);
  }
  const entry=await env.DB.prepare(`SELECT e.id,e.user_id FROM guestbook_entries e WHERE e.id=? AND ${publicVisibility}`).bind(id).first();

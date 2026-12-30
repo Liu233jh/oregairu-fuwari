@@ -2,13 +2,14 @@
  import {onMount} from "svelte";
  import MemberAvatar from "./MemberAvatar.svelte";
  import ProfileEditor from "./ProfileEditor.svelte";
+ import DeleteAccountCard from "./DeleteAccountCard.svelte";
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
  import {sharedRead} from "../scripts/shared-read";
  let activeQuoteIds=new Set();
  const isCuratedQuoteId=id=>activeQuoteIds.has(id);
  let removing='',removeError='';
- let mailSummary=null;
+ let mailSummary=null,deletionNotice=false;
  let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quoteIds=[],quotesError=false,quoteLoading=false,quoteLoaded=false,loading=true,activityLoading=true,activityError=false,tab='comments',loadEpoch=0,loadError=false,profileGeneration=0;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  function clearActivities(){mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quoteIds=[];quotesError=false;quoteLoaded=false;quoteLoading=false;}
@@ -68,10 +69,11 @@
  }
  onMount(()=>{
   const visible=()=>{if(!document.hidden)void load(true)};
-  const auth=()=>void load();
+  const auth=e=>{if(e.detail?.user)deletionNotice=false;void load();};
+  const deleted=()=>{deletionNotice=true;};
   const profile=e=>{const next=e.detail?.user;if(user&&next?.id===user.id){profileGeneration++;user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}};
-  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);void load();
-  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)};
+  window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);window.addEventListener('oregairu:account-deleted',deleted);document.addEventListener('visibilitychange',visible);void load();
+  return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);window.removeEventListener('oregairu:account-deleted',deleted);document.removeEventListener('visibilitychange',visible)};
  });
 </script>
 <section class="member-center" aria-label="个人中心">
@@ -87,6 +89,7 @@
    <button type="button" class="primary" on:click={load}>重试</button>
   </div>
  {:else if !user}
+  {#if deletionNotice}<p class="deletion-success" role="status">当前站点账号已经注销，所有设备的登录会话已退出。</p>{/if}
   <div class="card-base member-guest">
    <div class="profile-identity"><MemberAvatar size="4.25rem" nickname="游客"/><div class="profile-copy">
     <p class="member-kicker">MY CLUBROOM / 个人中心</p><h1>游客模式</h1>
@@ -158,9 +161,11 @@
     </div>
    </section>
   </div>
+  {#key user.id}<DeleteAccountCard {user}/>{/key}
  {/if}
 </section>
 <style>
+ .deletion-success{border:1px solid var(--line-divider);padding:.8rem 1rem;background:var(--card-bg);border-radius:.7rem;color:var(--accent-ink);font-weight:700;font-size:.85rem;line-height:1.6}
  .member-center{--member-line:color-mix(in oklab,var(--primary) 12%,var(--line-divider));display:grid;gap:1rem;min-width:0}
  .member-masthead,.member-guest{padding:clamp(1rem,2.4vw,1.65rem);border:1px solid var(--member-line);background:linear-gradient(110deg,color-mix(in oklab,var(--primary) 6%,var(--card-bg)),var(--card-bg) 64%);min-width:0}
  .member-masthead{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;align-items:center;gap:.65rem .75rem}

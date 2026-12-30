@@ -1,4 +1,5 @@
 import {cookie,sha256,currentUser,effectiveUser} from './_lib.js';
+import {sessionAuthority} from './_session-security.js';
 export const AVATAR_KEYS = Object.freeze([
  'club','yukino','yui','iroha','hachiman','komachi','hiratsuka','haruno','hayama','totsuka','miura','ebina','kawasaki',
 ]);
@@ -55,18 +56,19 @@ export async function profileRow(env,id){
  catch{return {available:false,row:null}}
 }
 // Authenticate and fetch the small profile metadata in the same D1 round-trip.
-export function memberFromRow(env,row){
+export async function memberFromRow(env,row){
  if(!row)return null;
- const {avatar_key,avatar_version,email_verified,...user}=row;
- return {...effectiveUser(env,user),nickname:displayNickname(user.nickname),...avatarFields(user.id,{avatar_key,avatar_version}),profileEditable:email_verified===1};
+ const {avatar_key,avatar_version,email_verified,session_hash,...user}=row;
+ const sessionUser=await sessionAuthority(env,effectiveUser(env,user),session_hash,email_verified);
+ return {...sessionUser,nickname:displayNickname(user.nickname),...avatarFields(user.id,{avatar_key,avatar_version}),profileEditable:email_verified===1};
 }
-export const MEMBER_SESSION_SQL="SELECT u.id,u.email,u.name AS nickname,u.role,u.email_verified,p.avatar_key,p.avatar_version FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN member_profiles p ON p.user_id=u.id WHERE s.id=? AND s.expires_at>datetime('now')";
+export const MEMBER_SESSION_SQL="SELECT u.id,u.email,u.name AS nickname,u.role,u.email_verified,p.avatar_key,p.avatar_version,s.id AS session_hash FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN member_profiles p ON p.user_id=u.id WHERE s.id=? AND s.expires_at>datetime('now')";
 export async function currentMember(env,request){
  const token=cookie(request,'session');
  if(!token||!/^[a-f0-9]{64}$/.test(token))return null;
  try{
   const row=await env.DB.prepare(MEMBER_SESSION_SQL).bind(await sha256(token)).first();
-  return memberFromRow(env,row);
+  return await memberFromRow(env,row);
  }catch{
   // Older deployments without the additive profile migration remain readable.
   return enrichUser(env,await currentUser(env,request));

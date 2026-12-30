@@ -134,7 +134,7 @@ export default defineConfig({
 			}
 		}),
         svelte(),
-		sitemap({ filter: page => !/\/(?:admin(?:\/(?:panel|commissions))?|me|commissions)\/?$/.test(new URL(page).pathname) && !new URL(page).pathname.includes("/qa/mobile/") }),
+		sitemap({ filter: page => !/\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/security)?|commissions)\/?$/.test(new URL(page).pathname) && !new URL(page).pathname.includes("/qa/") && !/\/404(?:\.html)?\/?$/.test(new URL(page).pathname) }),
 		// Keystatic 本地写作界面：http://localhost:4321/keystatic
 		...(IS_CF_PAGES ? [] : [react(), markdoc(), keystatic()]),
 	],

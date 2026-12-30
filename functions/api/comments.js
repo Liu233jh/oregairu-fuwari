@@ -1,3 +1,4 @@
+import {auditMutation} from './_session-security.js';
 import{json,currentUser,sameOrigin,cookie,sha256}from'./_lib.js';
 import {currentMember,memberFromRow,MEMBER_SESSION_SQL,avatarFields,displayNickname} from './_profiles.js';
 import{publicTarget}from'./_targets.js';
@@ -24,7 +25,7 @@ export async function onRequestGet({request,env}){
    db.prepare('SELECT COUNT(*) n,COALESCE(MAX(user_id='+viewer+'),0) active FROM likes WHERE post_slug=?').bind(...params),
    db.prepare("SELECT COUNT(*) n,COALESCE(MAX(user_id="+viewer+"),0) active FROM favorites WHERE target_type='post' AND target_id=?").bind(...params),
   ]);
-  const user=hash?memberFromRow(env,results.shift().results?.[0]):null;
+  const user=hash?await memberFromRow(env,results.shift().results?.[0]):null;
   return articleResponse(user,results[0].results,results[1].results?.[0],results[2].results?.[0]);
  }catch{
   // Preserve old deployments without the additive profile table.
@@ -54,8 +55,9 @@ export async function onRequestDelete({request,env}){
  const user=await currentUser(env,request);if(!user)return json({error:'先登录'},401);
  const{id,userId}=await request.json().catch(()=>({}));
  if(userId!==undefined&&userId!==user.id)return json({error:'登录状态已变更，请刷新后重试'},409);
- if(!id)return json({error:'缺少id'},400);
- const changed=await env.DB.prepare("UPDATE comments SET status='deleted' WHERE id=? AND status='visible' AND (user_id=? OR ?='admin')").bind(id,user.id,user.role).run();
+ if(!Number.isSafeInteger(id)||id<1)return json({error:'缺少有效的评论编号'},400);
+ const mutation=env.DB.prepare("UPDATE comments SET status='deleted' WHERE id=? AND status='visible' AND (user_id=? OR ?='admin')").bind(id,user.id,user.role);
+ const changed=user.role==='admin'?await auditMutation(env,user.id,mutation,'comment.deleted',String(id)):await mutation.run();
  if(!(changed.meta?.changes>0))return json({error:'评论不存在或无权限'},404);
  return json({ok:true});
 }

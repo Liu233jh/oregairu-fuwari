@@ -8,6 +8,14 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [main, 'dot/preview']
+    env:
+      CF_PAGES: "1"
+      CF_PAGES_BRANCH: ${{ matrix.target }}
+      ASTRO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,7 +28,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
-        env:
-          CF_PAGES: "1"
-          ASTRO_TELEMETRY_DISABLED: "1"
       - run: pnpm check:build
+      - run: python3 scripts/check-local-links.py

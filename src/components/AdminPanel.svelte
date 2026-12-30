@@ -35,7 +35,8 @@
  <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">
   <p class="text-4xl mb-3">❄</p>
   <h1 class="text-xl font-bold">站长专用入口</h1>
-  <p class="opacity-60 mt-2">{user?'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。':'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+  <p class="opacity-60 mt-2">{user?(user.adminMfaRequired?'请先完成管理员二次验证。':'当前账号没有站长权限。请在导航栏退出后换用授权邮箱。'):'使用站长授权邮箱登录。若首次使用体验服，请先独立注册；验证邮箱后自动识别站长权限。'}</p>
+  {#if user?.adminMfaRequired}<div class="gate-actions"><a class="primary" href="/me/security/">完成站长二次验证</a></div>{/if}
   {#if !user}<div class="gate-actions"><button class="primary" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login'))}>登录站长账号</button><button class="ghost" on:click={()=>window.dispatchEvent(new CustomEvent('oregairu:open-login',{detail:{mode:'register'}}))}>首次注册</button></div>{/if}
   <a class="back" href="/">← 回首页</a>
  </section>
@@ -45,6 +46,7 @@
    <div class="admin-ident"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="3.3rem" eager={true}/><div><h1 class="text-2xl md:text-3xl font-bold">站长后台</h1><p class="opacity-60 mt-1 text-sm">{user.email} · 管理员{#if updated} · 更新于 {updated}{/if}</p></div></div>
    <div class="flex gap-2">
     <a class="ghost" href="/admin/">✎ 写文章</a>
+    <a class="ghost" href="/me/security/">账号安全</a>
     <button class="primary" on:click={load}>刷新</button>
    </div>
   </div>

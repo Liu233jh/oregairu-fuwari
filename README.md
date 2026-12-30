@@ -1,64 +1,50 @@
-# 春物语录 · Cloudflare Pages 生产站
+# 春物语录 · OREGAIRU / FAN ARCHIVE
 
-《我的青春恋爱物语果然有问题》主题站 —— **给朋友看的公网版本**。
-本地自用版另有其一（那份带 Keystatic 写作后台，跑在本地 Node 上）。
+《我的青春恋爱物语果然有问题》非官方粉丝档案馆。基于 Astro 5 + Fuwari，Cloudflare Pages 与 D1 提供账号、互动和管理功能。
 
-## 线上地址
+## 环境与发布状态
 
-**https://oregairu.top/**（正式站）
+| 环境 | 地址 | 分支 / 数据 |
+|---|---|---|
+| 正式服 | [oregairu.top](https://oregairu.top/) | `main`，Production D1 `oregairu-db` |
+| 先行体验服 | [preview.oregairu.top](https://preview.oregairu.top/) | `dot/preview`，Preview D1 `oregairu-db-preview` |
+| 历史静态镜像 | [GitHub Pages](https://liu233jh.github.io/oregairu-fuwari/) | 固定旧版，只读历史入口，不是当前部署 |
 
-历史静态镜像： https://liu233jh.github.io/oregairu-fuwari/
+本分支是体验服的候选版本，功能及代码不能据此认定已发布正式服。独立数据库绑定在 2026-12-30 已经复核；每次上线前仍须检查。体验服不复制生产用户及活动数据，`noindex` 不是访问控制。
 
-## 这里面有什么
+## 主要入口与功能
 
-| 板块 | 内容 |
+| 展区 | 内容 |
 |---|---|
-| 首页 | 全屏 4K 壁纸开屏（打字机标语 + 日语金句轮播 + 樱花飘落）+ 通栏全员群像 |
-| 语录库 | 450 条语录（177 条精选），可按角色 / 主题筛选，也能关键词搜索 |
-| 角色页 | 3 个角色接入 Live2D：雪之下雪乃 / 由比滨结衣 / 一色彩羽；可换装、切姿态、14 个表情、27 个动作 |
-| 博客 | 14 篇春物导读、逐季编年与角色分析 |
-| 搜索 | 两路合并：语录（客户端）+ 文章（Pagefind） |
-| 其它 | 深色/浅色主题、Swup 软导航、响应式 |
+| 首页 `/` | 壁纸开屏、全员群像、四展区与阅读导航 |
+| `/works/` | 动画编年 41 话（含电视番外及 3 部 OVA）、原著 18 册，追番进度保存在当前浏览器 |
+| `/quotes/` | 450 条历史语录保留稳定编号；当前公开展柜 183 条，不等于全量原文校勘；来源分级、检索、登录收藏、历史重复链接映射 |
+| `/club/` | 三角色档案及统一的 Live2D 舞台，独立角色深链保留；部室留言簿与私密委托箱 |
+| `/articles/` | 14 篇静态馆藏与在线发布文章入口；评论、点赞及收藏 |
+| `/gallery/` | 壁纸选览 |
+| `/me/` | 账号、个人资料、头像、活动、收藏、私密通信 |
+| `/admin/`、`/admin/panel/`、`/admin/commissions/` | 服务端角色鉴权保护的编辑、站长管理及通信管理 |
+| 全站 | 深浅色、响应式、Swup 导航、音乐播放器（站长提供的 4 首音轨，播放需用户主动启用） |
 
-## 与本地版的差异
+展柜数字由 `src/data/quote-curation.json` 计算，450 条历史记录中 183 条公开、267 条退展；历史编号或遗留收藏不代表仍可展示该内容。详见[出处核验说明](docs/QUOTE-PROVENANCE.md)。其他在线数据量不是固定数字，除授权验收外不应查询生产用户数据来更新 README。
 
-这是**独立的部署副本**，本地那份完全没动。为适配纯静态托管做了这些改动：
+## 本地运行与发布门禁
 
-| 改动 | 原因 |
-|---|---|
-| `astro.config.mjs` 设 `site` + `base = /oregairu-fuwari/` | GitHub Pages 项目页在子路径下，且 RSS/sitemap 需要正确的绝对 URL |
-| 摘掉导航栏的「写作」链接 | Keystatic 是 `prerender: false` 的 SSR 路由，不在静态产物里，留着只会 404 |
-| Live2D 模型路径、角色页互跳、首页角色卡、`quotes-data.json` 改走 `url()` | 这些原本写死了绝对根路径，在 `base` 下会 404 |
+需 Node.js 24、pnpm 9.14.4、Python 3.9+（离线链接检查）。
 
-生产站已提供站长在线编辑器；历史 GitHub Pages 只提供静态内容。维护请从 [交接文档](docs/HANDOVER.md) 和 [工程治理](docs/FOUNDATION.md) 开始。
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+CF_PAGES=1 CF_PAGES_BRANCH=dot/preview pnpm build
+CF_PAGES=1 CF_PAGES_BRANCH=dot/preview pnpm check:build
+python3 scripts/check-local-links.py
+# 正式构建另跑同样检查，将 CF_PAGES_BRANCH 设为 main。
+```
 
-## 部署方式
+构建产物为 `dist/client`，业务 API 是仓库 `functions/api/` 下的 Pages Functions，不是 Node SSR 生产服务。自动测试仅使用内存 SQLite、合成账号及模拟邮件/验证服务，不依赖真实 D1 或 Resend 凭据；CI 验证两个 Pages 环境目标，不自动发布。线上完整验收还须使用独立体验账号及实际设备。
 
-推 `main` 分支 → GitHub Actions 自动构建 → 产物推到 `gh-pages` 分支 → Pages 从这里发布。
-工作流见 `.github/workflows/deploy.yml`。
+正式发布、迁移及回滚流程见 [维护交接](docs/HANDOVER.md)、[运维发布手册](docs/RELEASE-RUNBOOK.md)、[体验环境说明](docs/PREVIEW-ENVIRONMENT.md)。GitHub Pages 的手动工作流固定历史提交，不承担 Cloudflare 的正式部署。
 
-> 注意 `publish_dir` 是 `dist/client` 而不是 `dist` —— 项目装了 `@astrojs/node` adapter，
-> 产物会分成 `dist/client`（静态）+ `dist/server`（SSR）。静态托管只需要前者。
+## 声明和致谢
 
-## 技术栈
-
-Astro 5 + [Fuwari](https://github.com/saicaca/fuwari)（MIT）· TailwindCSS + Stylus ·
-PixiJS 6 + pixi-live2d-display + Live2D Cubism 4 Core · Pagefind · Swup
-
-## 致谢
-
-| 感谢 | 提供了什么 |
-|---|---|
-| [Steam 用户 76561199518678886](https://steamcommunity.com/profiles/76561199518678886/) | 首页开屏壁纸 |
-| B 站 UP 主 **嘘暖liu** | 雪之下雪乃 Live2D 模型 |
-| [Sjkhx/yukinoDigital](https://github.com/Sjkhx/yukinoDigital) · [B 站 @452731021](https://space.bilibili.com/452731021) | 整体思路与灵感 |
-| [saicaca/fuwari](https://github.com/saicaca/fuwari) | 主题基底（MIT） |
-| 伊緒直道 | 全员群像插画 |
-
-作者：**Abyss探险者**（[2985773121@qq.com](mailto:2985773121@qq.com) · [B 站](https://space.bilibili.com/543388364)）
-
-## 声明
-
-- 本站为**非官方粉丝作品**，仅供个人学习研究使用
-- 《我的青春恋爱物语果然有问题》版权归原作者、出版社及动画制作委员会所有
-- **Live2D 模型版权归模型制作者所有**，请勿用于商业用途，请勿公开分发模型素材
+非官方同人档案；作品版权归原作者、出版社、动画制作委员会等权利人。站内模型、插画、音乐等版权不因代码 MIT 许可证而转移。Live2D 模型公开分发授权未完成最终核验，存在收回/替换风险；不得将本站资产用于再分发或商业目的。曲库为站长提供的素材，发布前仍需确认实际公开授权，不下载或新增未经授权的音乐。历史素材与技术灵感来源包括 [Fuwari](https://github.com/saicaca/fuwari)、[yukinoDigital](https://github.com/Sjkhx/yukinoDigital)、伊緒直道、嘘暖liu、Steam Wallpaper Engine 创作者等，感谢其贡献。

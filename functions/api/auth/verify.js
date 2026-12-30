@@ -1,11 +1,12 @@
 import { json, sha256, rand, sameOrigin, canonicalEmail, validEmail, readJson, effectiveUser, configuredSecret } from '../_lib.js';
 import { rateLimit } from '../_rate.js';
+import {sessionAuthority,recordDevice,auditSecurity} from '../_session-security.js';
 import { validateNickname } from '../_profiles.js';
 import { validPassword, validNewPassword, hashPassword, ADMIN_PASSWORD_MIN, PASSWORD_POLICY_MESSAGE, adminPasswordRequired } from './_password.js';
 const MAX_CODE_ATTEMPTS = 20;
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
-  const body = await readJson(request);
+  const body = await readJson(request,8192);
   const email = canonicalEmail(body?.email);
   const reset = body?.mode === 'password-reset';
   const existingOnly = body?.mode === 'login' || reset;
@@ -69,6 +70,11 @@ export async function onRequestPost({ request, env }) {
         env.DB.prepare(`DELETE FROM sessions WHERE id<>? AND user_id=(SELECT user_id FROM sessions WHERE id=?)
           AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(sessionHash,sessionHash,...args)
       ] : []),
+      // A valid, purpose-bound OTP is proof of mailbox ownership, including
+      // existing legacy accounts whose email_verified flag was never set.
+      env.DB.prepare(`UPDATE users SET email_verified=1 WHERE lower(email)=?
+        AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)
+        AND EXISTS(SELECT 1 FROM login_codes WHERE ${eligible})`).bind(email,sessionHash,...args),
       env.DB.prepare(`UPDATE login_codes SET code_hash='',expires_at=0,attempts=?
         WHERE ${eligible} AND EXISTS(SELECT 1 FROM sessions WHERE id=?)`)
         .bind(MAX_CODE_ATTEMPTS,...args,sessionHash),
@@ -95,6 +101,9 @@ export async function onRequestPost({ request, env }) {
       if (state.attempts>=MAX_CODE_ATTEMPTS) return json({error:'验证码尝试次数已用完，请重新获取',reason:'code_exhausted'},400);
       return json({error:'账号需要站长核对，请联系站长',reason:'account_conflict'},409);
     }
-    return json({user:effectiveUser(env,user),...(body?.mode==="register"?{registrationOutcome:results[0]?.meta?.changes===1?"created":"existing"}:{})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+    await recordDevice(env,sessionHash,reset?'reset':'email',request);
+    const roleUser=effectiveUser(env,user);
+    if(roleUser.role==='admin')await auditSecurity(env,user.id,reset?'session.password-reset':'session.email-login');
+    return json({user:await sessionAuthority(env,roleUser,sessionHash,1),...(body?.mode==="register"?{registrationOutcome:results[0]?.meta?.changes===1?"created":"existing"}:{})},200,{'set-cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
   } catch { return json({error:'登录服务暂不可用，请稍后再试'},503); }
 }

@@ -1,0 +1,44 @@
+<!-- Preview-only, opt-in lab observation, never sends telemetry. Keep this
+     before page rendering so Core Web Vitals candidates are buffered. -->
+<script is:inline>
+(() => {
+ if (new URLSearchParams(location.search).get('qa') !== 'perf') return;
+ const root = document.documentElement;
+ const report = {lcpMs:null, cls:null, interactionSampleMs:null, interactionSamples:0, fcpMs:null, ttfbMs:null};
+ const observations = [];
+ function publish(){ root.dataset.perfLab=JSON.stringify(report); }
+ function observe(type, handler, extra={}){
+  if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes.includes(type)) return;
+  const observer = new PerformanceObserver(list => { handler(list.getEntries()); publish(); });
+  try { observer.observe({type, buffered:true, ...extra}); observations.push(observer); } catch {}
+ }
+ const round = n => Math.round(n);
+ observe('largest-contentful-paint', entries => { for (const e of entries) report.lcpMs=round(e.startTime); });
+ let first=null,last=null,session=0,max=0;
+ observe('layout-shift', entries => {
+  for(const e of entries){
+   if(e.hadRecentInput) continue;
+   if(first===null || e.startTime-last>=1000 || e.startTime-first>=5000){first=e.startTime;session=0;}
+   last=e.startTime; session+=e.value; max=Math.max(max,session);
+  }
+  report.cls=Math.round(max*10000)/10000;
+ });
+ // Event Timing only emits entries above its threshold. Report the worst
+ // measured interaction here rather than claiming field INP or zero latency.
+ const interaction=new Map();
+ observe('event', entries => {
+  for(const e of entries){if(e.interactionId) interaction.set(e.interactionId,Math.max(interaction.get(e.interactionId)||0,e.duration));}
+  report.interactionSamples=interaction.size;
+  report.interactionSampleMs=interaction.size?round(Math.max(...interaction.values())):null;
+ },{durationThreshold:16});
+ observe('paint', entries=>{for(const e of entries) if(e.name==='first-contentful-paint') report.fcpMs=round(e.startTime);});
+ const nav=performance.getEntriesByType('navigation')[0];if(nav)report.ttfbMs=round(nav.responseStart);
+ function finish(){ const nav=performance.getEntriesByType('navigation')[0]; if(nav) report.ttfbMs=round(nav.responseStart); publish(); }
+ window.addEventListener('load',finish,{once:true});
+ // Metrics refer to this hard navigation, not later Swup visits.
+ document.addEventListener('swup:content:replace',()=>{for(const o of observations)o.disconnect();},{once:true});
+ // A supported CLS observer may never deliver entries for a stable page.
+ if(typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes.includes('layout-shift'))report.cls=0;
+ publish();
+})();
+</script>
