@@ -15,9 +15,13 @@ const HOLD_MS = 2400; // 打完停留
 const GAP_MS = 420; // 擦完停顿
 
 let timer: number | null = null;
+let visibilityObserver: IntersectionObserver | null = null;
+let visibilityHandler: (()=>void)|null=null;
 
 /** 清理：Swup 换页时调用，否则定时器会一直跑在已移除的节点上 */
 export function destroyHeroTyping() {
+	visibilityObserver?.disconnect();visibilityObserver=null;
+	if(visibilityHandler)document.removeEventListener("visibilitychange",visibilityHandler);visibilityHandler=null;
 	if (timer !== null) {
 		clearTimeout(timer);
 		timer = null;
@@ -49,8 +53,12 @@ export function initHeroTyping() {
 	}
 
 	let li = 0;
-	let ci = 0;
-	let erasing = false;
+	let ci = lines[0].length;
+	let erasing = true;
+	const hero=host.closest(".hero-full");
+	let visible=true;
+	let running=false;
+	const sync=()=>{const active=!document.hidden&&visible;hero?.classList.toggle("is-resting",!active);if(!active){if(timer!==null)clearTimeout(timer);timer=null;running=false;}else if(!running){running=true;timer=window.setTimeout(step,HOLD_MS)}};
 
 	const step = () => {
 		const line = lines[li];
@@ -80,5 +88,8 @@ export function initHeroTyping() {
 		timer = window.setTimeout(step, ERASE_MS);
 	};
 
-	step();
+	out.textContent=lines[0];
+	visibilityHandler=sync;document.addEventListener("visibilitychange",sync);
+	if(hero&&"IntersectionObserver" in window){visibilityObserver=new IntersectionObserver(([entry])=>{visible=!!entry?.isIntersecting;sync()},{threshold:.01});visibilityObserver.observe(hero)}
+	sync();
 }

@@ -51,7 +51,7 @@ const JP_LINES = [
 // 逐字浮现：每个字的 animation-delay 依次 +0.085s
 const TITLE_CHARS = [...TITLE].map((ch, i) => ({
 	ch,
-	delay: (0.45 + i * 0.085).toFixed(2),
+	delay: (i * 0.008).toFixed(3),
 }));
 
 // 樱花：位置/大小/时长/漂移构建期随机。负 delay ⇒ 首屏一进来就是「飘到一半」，
@@ -98,7 +98,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 
 	<div class="hero-full-copy">
 		<p class="hf-typing" data-hero-typing={JSON.stringify(TYPING_LINES)}>
-			<span class="hf-typing-text"></span><span class="hf-caret" aria-hidden="true"></span>
+			<span class="hf-typing-text">{TYPING_LINES[0]}</span><span class="hf-caret" aria-hidden="true"></span>
 		</p>
 		<h1 class="hf-title">
 			{TITLE_CHARS.map((c) => <span class="hf-char" style={`animation-delay:${c.delay}s`}>{c.ch}</span>)}
@@ -107,7 +107,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 		<div class="hf-rotator">
 			{
 				JP_LINES.map((l, i) => (
-					<div class="hf-slide" style={`animation-delay:${(2.4 + i * 6).toFixed(1)}s`}>
+					<div class="hf-slide" style={`animation-delay:${(-0.8 + i * 6).toFixed(1)}s`}>
 						<p class="hf-jp">{l.jp}</p>
 						<p class="hf-jp-note">{l.note}</p>
 					</div>

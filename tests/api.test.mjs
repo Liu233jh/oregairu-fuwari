@@ -451,3 +451,23 @@ test('unconfigured admin fallback is checked transactionally, but explicitly con
  await call(passwordLogin,promotedDuringLogin,'/api/auth/password','POST',{email,password:'y'.repeat(12)},null,401);
  assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,before);
 });
+
+test('reject fabricated static post interactions, and concurrent requests avoid uniqueness errors',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
+ const u=await login(env,'reader@example.invalid');
+ const missing='never-published-qa';
+ await call(comments.onRequestGet,env,'/api/comments?slug='+missing,'GET',undefined,null,404);
+ await call(comments.onRequestPost,env,'/api/comments','POST',{slug:missing,content:'fixture'},u.cookie,404);
+ for(const type of ['like','favorite'])await call(react,env,'/api/react','POST',{slug:missing,type},u.cookie,404);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM comments').get().n,0);
+ const slug='season-1';
+ for(const [type,table] of [['like','likes'],['favorite','favorites']]){
+  const req=()=>call(react,env,'/api/react','POST',{slug,type},u.cookie);
+  // Both requests may observe the same initial state. The write must not throw
+  // a unique constraint error, and each response describes its actual snapshot.
+  await Promise.all([req(),req()]);
+  assert.ok(db.prepare('SELECT COUNT(*) n FROM '+table).get().n<=1);
+  const state=db.prepare('SELECT COUNT(*) n FROM '+table).get().n===1;
+  assert.equal((await req()).d.active,!state);
+ }
+});

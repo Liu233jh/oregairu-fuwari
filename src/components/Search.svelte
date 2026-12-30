@@ -5,13 +5,15 @@ import Icon from "@iconify/svelte";
 import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
+import { loadQuoteData } from "../scripts/quote-data";
 
 let keywordDesktop = "";
 let keywordMobile = "";
 let result: SearchResult[] = [];
 let isSearching = false;
-let pagefindLoaded = false;
-let initialized = false;
+let requestId = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let pagefindPromise: Promise<Window["pagefind"] | null> | null = null;
 let hasSearched = false;
 
 /* ══════════════════════════════════════════════
@@ -32,38 +34,21 @@ let hasSearched = false;
       `(text + charName + themes).toLowerCase().includes(kw)`，
       拿整句当关键词能精确落到那一条。
    ══════════════════════════════════════════════ */
-type QuoteItem = {
-	i: number;
-	text: string;
-	char: string;
-	charName: string;
-	themes: string[];
-	featured: boolean;
-	note: string;
-	volume: number;
-};
-
 const QUOTE_LIMIT = 8;
-let quotesIndex: QuoteItem[] | null = null;
-let quotesLoading: Promise<void> | null = null;
-
-function ensureQuotes(): Promise<void> {
-	if (quotesIndex) return Promise.resolve();
-	if (!quotesLoading) {
-		quotesLoading = fetch(url("/quotes-data.json"))
-			.then((r) => (r.ok ? r.json() : null))
-			.then((d) => {
-				// ⚠️ 端点返回的是对象 { items, charNames, charCount, ... }，不是数组
-				quotesIndex = Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : [];
-			})
-			.catch((e) => {
-				console.warn("quotes index unavailable:", e);
-				quotesIndex = [];
-			});
-	}
-	return quotesLoading;
+const ARTICLE_LIMIT = 10;
+async function getPagefind() {
+ if(!import.meta.env.PROD) return null;
+ if(window.pagefind) return window.pagefind;
+ if(!pagefindPromise) {
+  const scriptUrl=url("/pagefind/pagefind.js");
+  pagefindPromise=import(/* @vite-ignore */ scriptUrl).then(async m=>{
+   await m.options({excerptLength:20});
+   window.pagefind=m;
+   return m;
+  }).catch(e=>{console.warn("Pagefind unavailable",e);pagefindPromise=null;return null;});
+ }
+ return pagefindPromise;
 }
-
 /** excerpt 是走 {@html} 渲染的，必须转义 */
 function esc(s: string): string {
 	return s.replace(
@@ -73,10 +58,10 @@ function esc(s: string): string {
 }
 
 async function searchQuotes(keyword: string): Promise<SearchResult[]> {
-	await ensureQuotes();
+	const { items }=await loadQuoteData();
 	const kw = keyword.trim().toLowerCase();
-	if (!kw || !quotesIndex) return [];
-	const hits = quotesIndex.filter((q) =>
+	if (!kw) return [];
+	const hits = items.filter((q) =>
 		`${q.text} ${q.charName} ${(q.themes || []).join(" ")}`.toLowerCase().includes(kw),
 	);
 	// 精选（金句）优先，其余保持原顺序
@@ -122,101 +107,36 @@ const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 	}
 };
 
-const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
-		setPanelVisibility(false, isDesktop);
-		result = [];
-		hasSearched = false;
-		return;
-	}
-
-	if (!initialized) {
-		return;
-	}
-
-	isSearching = true;
-
-	try {
-		// ① 语录：客户端检索（dev 下也能用，不像 Pagefind）
-		const quoteHits = await searchQuotes(keyword);
-
-		// ② 文章：Pagefind
-		let articleHits: SearchResult[] = [];
-		if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
-			const response = await window.pagefind.search(keyword);
-			articleHits = await Promise.all(
-				response.results.map((item) => item.data()),
-			);
-		} else if (import.meta.env.DEV) {
-			articleHits = fakeResult;
-		}
-
-		result = [...quoteHits, ...articleHits];
-		hasSearched = true;
-		// ⚠️ 这里不能再用 result.length > 0 决定显不显示：
-		//    那样「没搜到」时面板直接关闭，用户会以为是自己没按对 ——
-		//    现在面板常开，由下面渲染「没有找到」。
-		setPanelVisibility(true, isDesktop);
-	} catch (error) {
-		console.error("Search error:", error);
-		result = [];
-		hasSearched = true;
-		setPanelVisibility(true, isDesktop);
-	} finally {
-		isSearching = false;
-	}
-};
-
-onMount(() => {
-	const initializeSearch = () => {
-		initialized = true;
-		pagefindLoaded =
-			typeof window !== "undefined" &&
-			!!window.pagefind &&
-			typeof window.pagefind.search === "function";
-		console.log("Pagefind status on init:", pagefindLoaded);
-		if (keywordDesktop) search(keywordDesktop, true);
-		if (keywordMobile) search(keywordMobile, false);
-	};
-
-	if (import.meta.env.DEV) {
-		console.log(
-			"Pagefind is not available in development mode. Using mock data.",
-		);
-		initializeSearch();
-	} else {
-		document.addEventListener("pagefindready", () => {
-			console.log("Pagefind ready event received.");
-			initializeSearch();
-		});
-		document.addEventListener("pagefindloaderror", () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
-			initializeSearch(); // Initialize with pagefindLoaded as false
-		});
-
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000); // Adjust timeout as needed
-	}
-});
-
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
+function scheduleSearch(keyword: string, isDesktop: boolean, immediate=false) {
+ const id=++requestId;
+ if(searchTimer!==undefined)clearTimeout(searchTimer);
+ const query=keyword.trim();
+ if(!query){result=[];isSearching=false;hasSearched=false;setPanelVisibility(false,isDesktop);return;}
+ isSearching=true;
+ hasSearched=false;
+ setPanelVisibility(true,isDesktop);
+ const execute=async()=>{
+  // Independent article and quote searches, with latest-input-wins and bounded result hydration.
+  const quoteTask=searchQuotes(query).catch(e=>{console.warn("Quote index unavailable",e);return []});
+  const articleTask=(async()=>{
+   if(import.meta.env.DEV)return fakeResult;
+   const index=await getPagefind();
+   if(!index)return [];
+   const response=await index.search(query);
+   return Promise.all(response.results.slice(0,ARTICLE_LIMIT).map(item=>item.data()));
+  })().catch(e=>{console.warn("Article search unavailable",e);return []});
+  const quoteHits=await quoteTask;
+  if(id!==requestId)return;
+  result=quoteHits;
+  const articleHits=await articleTask;
+  if(id!==requestId)return;
+  result=[...quoteHits,...articleHits];
+  hasSearched=true;
+  isSearching=false;
+ };
+ searchTimer=setTimeout(()=>{void execute()},immediate?0:140);
 }
-
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
-}
+onMount(()=>()=>{++requestId;if(searchTimer!==undefined)clearTimeout(searchTimer)});
 </script>
 
 <!-- search bar for desktop view -->
@@ -225,7 +145,7 @@ $: if (initialized && keywordMobile) {
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
+    <input placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:input={(e)=>scheduleSearch(e.currentTarget.value,true)} on:focus={()=>{if(keywordDesktop.trim())scheduleSearch(keywordDesktop,true,true)}}
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
     >
@@ -247,7 +167,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-        <input placeholder="Search" bind:value={keywordMobile}
+        <input placeholder="Search" bind:value={keywordMobile} on:input={(e)=>scheduleSearch(e.currentTarget.value,false)}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                focus:w-60 text-black/50 dark:text-white/50"
         >
@@ -270,6 +190,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
     <!-- 没搜到时的提示。
          ⚠️ 这里是写死的中文：站点 siteConfig.lang 就是 zh_CN，
             而「无结果」在 fuwari 的 i18n 里没有对应键。要国际化就补一个键。 -->
+    {#if isSearching && result.length === 0}<div class="px-3 py-4 text-sm text-50" role="status">搜索中…</div>{/if}
     {#if hasSearched && !isSearching && result.length === 0}
         <div class="px-3 py-6 text-center text-sm text-50">没有找到相关内容</div>
     {/if}

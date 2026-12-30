@@ -1,5 +1,5 @@
 <script>
- import {onDestroy} from 'svelte';
+ import {onMount} from 'svelte';
  let user=null,data=null,loading=true,msg='',updated='';
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
@@ -12,13 +12,7 @@
   loading=false;
  }
  async function delComment(c){if(!confirm('删除这条评论？'))return;await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load()}
- const timer=typeof window!=='undefined'?setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000):null;
- if(typeof window!=='undefined'){
-  window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
- }
- onDestroy(()=>timer&&clearInterval(timer));
- load();
+ onMount(()=>{const timer=setInterval(()=>{if(!document.hidden&&user?.role==='admin')load()},30000);const auth=e=>{user=e.detail?.user??null;if(!user||user.role!=='admin')data=null;load()};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{clearInterval(timer);window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
  $: cards=data?[
   ['注册用户',data.stats.users,'❄'],['已发布文章',data.stats.articles,'✎'],['草稿',data.stats.drafts,'✎'],
   ['评论',data.stats.comments,'✦'],['点赞',data.stats.likes,'♥'],['收藏',data.stats.favorites,'★'],

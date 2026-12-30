@@ -698,7 +698,7 @@ main#swup-container:has(.wa-band) {
   border-radius: 100% 0 100% 0;
   background: linear-gradient(135deg, #ffe6f1 0%, #ffb4d2 55%, #ff8fbb 100%);
   box-shadow: 0 0 6px rgba(255, 150, 190, .5);
-  will-change: top, transform, opacity;
+  will-change: transform, opacity;
 }
 
 /* 文字层：整体压到下半部。
@@ -858,32 +858,32 @@ main#swup-container:has(.wa-band) {
   }
 
   @keyframes sakura-fall {
-    0%   { top: -14%; transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
     8%   { opacity: var(--op, .6); }
     85%  { opacity: var(--op, .6); }
-    100% { top: 110%; transform: translate3d(var(--dx, 0), 0, 0) rotate(var(--rot, 540deg)); opacity: 0; }
+    100% { transform: translate3d(var(--dx, 0), 124dvh, 0) rotate(var(--rot, 540deg)); opacity: 0; }
   }
 
   /* 逐字浮现：每个 span 的 delay 由组件在构建期内联写死 */
   .hf-char {
     display: inline-block;
-    opacity: 0;
-    transform: translateY(.55em) rotateX(-55deg);
-    animation: hfCharIn .72s cubic-bezier(.22, 1, .36, 1) forwards;
+    opacity: 1;
+    animation: hfCharIn .20s ease-out backwards;
   }
 
   @keyframes hfCharIn {
+    from { opacity:.94; transform:translateY(3px); }
     to { opacity: 1; transform: none; }
   }
 
   /* 弹性滑入：回弹感来自 cubic-bezier 第三段过冲 */
   .hf-sub {
-    opacity: 0;
-    transform: translateX(-46px);
-    animation: hfSlideIn 1.5s cubic-bezier(.68, -.55, .265, 1.55) 1.15s forwards;
+    opacity: 1;
+    animation: hfSlideIn .18s ease-out backwards;
   }
 
   @keyframes hfSlideIn {
+    from {opacity:.94; transform:translateY(3px);}
     to { opacity: 1; transform: none; }
   }
 
@@ -1401,3 +1401,9 @@ main#swup-container:has(.wa-band) {
 :root.dark .l2d-activate { background: var(--c-char); color: var(--on-pastel); }
 .l2d-cast-tabs button[aria-pressed=true] i { color: var(--on-pastel); }
 @media(min-width:641px) { .l2d-cast-tabs button[aria-pressed=true] i { color:var(--tab-color); } }
+
+/* Native scrolling and compositor-only ambience. Avoid work offscreen while preserving the original design. */
+html { scrollbar-width:thin; scrollbar-color:var(--scrollbar-bg) transparent; overflow-x:clip; }
+.katex-display { max-width:100%; overflow-x:auto; overflow-y:hidden; }
+.hero-full.is-resting .sakura-petal,.hero-full.is-resting .hf-caret,.hero-full.is-resting .hf-slide,.hero-full.is-resting .hero-full-scroll { animation-play-state:paused; }
+@media(max-width:640px){ .hero-full-sakura .sakura-petal:nth-child(n+13){display:none} }

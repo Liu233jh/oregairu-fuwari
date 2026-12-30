@@ -1,13 +1,16 @@
 <script>
  import TurnstileWidget from './TurnstileWidget.svelte';
  import {onMount} from 'svelte';
+ import {sharedRead} from '../scripts/shared-read';
+ let loadEpoch=0;
  let mode='login';
  function setMode(value){if(busy||sent)return;mode=value;tsToken='';msg='';}
  export let slug='';
  let user=null,comments=[],likes=0,favorites=0,liked=false,favorited=false;
  let email='',code='',text='',msg='',busy=false,sent=false,loading=true,tsToken='',widget,resending=false,sentAt=0;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return String(t).slice(0,16).replace('T',' ');const p=n=>String(n).padStart(2,'0');const now=new Date();const sameDay=d.toDateString()===now.toDateString();return (sameDay?'':`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} `)+`${p(d.getHours())}:${p(d.getMinutes())}`};
- async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;const d=await(await fetch('/api/comments?slug='+encodeURIComponent(slug))).json();comments=d.comments||[];likes=d.likes||0;favorites=d.favorites||0;liked=!!d.liked;favorited=!!d.favorited}catch{}loading=false}
+ async function load(fresh=false){const id=++loadEpoch;try{const [me,d]=await Promise.all([sharedRead("/api/me",fresh),sharedRead("/api/comments?slug="+encodeURIComponent(slug),fresh)]);if(id!==loadEpoch)return;user=me.user;comments=d.comments||[];likes=d.likes||0;favorites=d.favorites||0;liked=!!d.liked;favorited=!!d.favorited}catch{}if(id===loadEpoch)loading=false}
+
  function changeEmail(){if(busy)return;sent=false;resending=false;sentAt=0;code='';tsToken='';msg='';}
  function startResend(){if(busy)return;if(Date.now()-sentAt<60000){msg='请等待1分钟再重新获取验证码';return}resending=true;tsToken='';msg=mode==='login'?'请点击重新发送；已收到邮件可先尝试登录。':'请验证后重新发送；如果已收到上一封邮件，可先尝试登录。';}
  async function sendCode(){
@@ -33,15 +36,15 @@
    const r=await fetch('/api/auth/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,mode,code})});
    const d=await r.json();
    if(!r.ok||!d.user){msg=d.error||'登录失败，请重试';if(d.reason==='code_mismatch'&&Number.isInteger(d.remaining))msg+='（还可尝试 '+d.remaining+' 次）';return}
-   code='';sent=false;resending=false;sentAt=0;tsToken='';user=d.user;await load();
+   code='';sent=false;resending=false;sentAt=0;tsToken='';user=d.user;await load(true);
    if(!user){msg='验证码已通过，但浏览器未保存登录状态。请使用浏览器打开本站后重新获取验证码。';return}
    window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
   }catch{msg='网络不太顺，稍后再试'}finally{busy=false}
  }
- async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load()}catch{msg='发表失败，稍后再试'}busy=false}
+ async function comment(){if(busy||!text.trim()){if(!text.trim())msg='先写点什么吧';return}busy=true;msg='';try{const d=await(await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,content:text.trim()})})).json();msg=d.error||'';if(!d.error)text='';await load(true)}catch{msg='发表失败，稍后再试'}busy=false}
  async function react(type){if(busy)return;if(!user){msg='登录后才能点赞收藏';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}busy=true;try{const d=await(await fetch('/api/react',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,type})})).json();if(d.error)msg=d.error;else if(type==='like'){liked=!!d.active;if(typeof d.likes==='number')likes=d.likes;window.dispatchEvent(new CustomEvent('oregairu:react',{detail:{slug,likes,liked}}))}else{favorited=!!d.active;if(typeof d.favorites==='number')favorites=d.favorites}}catch{msg='操作失败，稍后再试'}busy=false}
- async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load()}catch{msg='删除失败'}busy=false}
- onMount(()=>{const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:react',onReact);document.addEventListener('visibilitychange',onVisible);load();return()=>{window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:react',onReact);document.removeEventListener('visibilitychange',onVisible)}});
+ async function del(c){if(busy||!confirm('删除这条评论？'))return;busy=true;try{await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id})});await load(true)}catch{msg='删除失败'}busy=false}
+ onMount(()=>{const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const onVisible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:react',onReact);document.addEventListener('visibilitychange',onVisible);load();return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:react',onReact);document.removeEventListener('visibilitychange',onVisible)}});
 
 </script>
 <section class="card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">

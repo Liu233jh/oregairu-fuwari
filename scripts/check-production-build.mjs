@@ -32,6 +32,15 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
  const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
  assert.ok(guard>=0&&guard<html.indexOf('</head>'),path+' critical no-flash CSS must be in head');
 }
+// Performance invariants: exhibits omit the hidden historical profile entirely,
+ // and a visitor who is only browsing does not eagerly import Pagefind.
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html']){
+ const html=read(path);
+ assert.doesNotMatch(html,/Profile Image of the Author/,'Hidden sidebar transferred on '+path);
+ assert.doesNotMatch(html,/DOMContentLoaded[^<]{0,30}loadPagefind|const pagefind = await import\(scriptUrl\)/,'Eager pagefind init on '+path);
+ assert.match(html,/<div id="sidebar" hidden[^>]*>/,'Swup sidebar placeholder missing '+path);
+}
+assert.match(read('quotes/index.html'),/Profile Image of the Author/,'Article-style archive sidebar must remain');
 const worksHead=read('works/index.html').split('</head>')[0];
 assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/covers\.openlibrary\.org"/);
 assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/archive\.org"/);

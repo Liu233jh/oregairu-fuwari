@@ -1,12 +1,13 @@
 <script>
+ import {onMount} from "svelte";
+ let epoch=0;
  let user=null,title='',slug='',originalSlug='',description='',tags='',content='',msg='',articles=[],preview=false,busy=false;
- async function load(){try{user=(await(await fetch('/api/me')).json()).user;const d=await(await fetch('/api/admin/posts')).json();articles=d.articles||[];if(d.error&&user)msg=d.error}catch{}}
+ async function load(){const id=++epoch;try{const u=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;if(id!==epoch)return;user=u;if(user?.role!=='admin'){articles=[];clear();preview=false;return}const d=await(await fetch('/api/admin/posts',{cache:'no-store'})).json();if(id!==epoch)return;articles=d.articles||[];if(d.error&&user)msg=d.error}catch{}}
  async function save(status){if(!title.trim()||!content.trim()){msg='标题和正文都要填';return}busy=true;try{const d=await(await fetch('/api/admin/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug,title,description,tags,content,status,originalSlug})})).json();msg=d.error||(status==='draft'?'草稿已保存':'已发布：'+d.url);if(!d.error&&d.slug){slug=d.slug;originalSlug=d.slug;}await load()}catch{msg='保存失败'}busy=false}
  function edit(a){({slug,title,description,tags,content}=a);originalSlug=a.slug;window.scrollTo({top:0,behavior:'smooth'})}
  function clear(){title=slug=originalSlug=description=tags=content='';msg=''}
  async function del(s){if(!confirm('确定删除这篇？删除后公开链接失效，请确认已备份正文。'))return;try{const r=await fetch('/api/admin/posts',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({slug:s})});const d=await r.json();if(!r.ok){msg=d.error||'删除失败';return}if(originalSlug===s)clear();msg='已删除';await load()}catch{msg='删除失败'}}
- if(typeof window!=='undefined'){window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;if(user?.role==='admin')load();else articles=[]});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
- load();
+ onMount(()=>{const auth=e=>{++epoch;user=e.detail?.user??null;if(user?.role==='admin')load();else{articles=[];clear();preview=false}};const visible=()=>{if(!document.hidden)load()};window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);load();return()=>{++epoch;window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible)}})
 </script>
 {#if !user||user.role!=='admin'}
 <section class="card-base p-10 text-center" style="border-radius:var(--radius-large)">

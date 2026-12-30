@@ -53,9 +53,11 @@ test('cloud favorite is private to an account, idempotent, survives reload, and 
  await call(favorite.onRequestPost,env,'POST',body);
  assert.deepEqual((await call(favorite.onRequestGet,env)).ids,[id]);
  assert.deepEqual((await call(favorite.onRequestGet,env,'GET',undefined,2)).ids,[]);
- await call(react,env,'POST',{slug:id,type:'favorite'});
+ await call(react,env,'POST',{slug:id,type:'favorite'},1,404);
+ // A pre-fix orphaned post favorite must remain isolated, not be deleted or linked.
+ db.prepare("INSERT INTO favorites(user_id,target_type,target_id) VALUES(1,'post',?)").run(id);
  const a=await call(activity,env);
- assert.deepEqual(a.quoteFavorites,[id]);assert.equal(a.favorites[0].slug,id);
+ assert.deepEqual(a.quoteFavorites,[id]);assert.equal(a.favorites[0].slug,id);assert.equal(a.favorites[0].available,false);assert.equal(a.favorites[0].href,null);
  await call(favorite.onRequestPost,env,'POST',{...body,active:false});
  await call(favorite.onRequestPost,env,'POST',{...body,active:false});
  assert.deepEqual((await call(favorite.onRequestGet,env)).ids,[]);

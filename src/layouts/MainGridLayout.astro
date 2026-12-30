@@ -97,7 +97,7 @@ const mainPanelTop = siteConfig.banner.enable
                 </div>
             </main>
 
-            <SideBar class="mb-4 col-start-1 row-start-2 row-end-3 col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation" headings={headings}></SideBar>
+            {exhibit ? <div id="sidebar" hidden aria-hidden="true"></div> : <SideBar class="mb-4 col-start-1 row-start-2 row-end-3 col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation" headings={headings}></SideBar>}
 
             <div class="footer col-span-2 onload-animation block lg:hidden">
                 <Footer></Footer>

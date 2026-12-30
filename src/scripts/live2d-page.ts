@@ -41,12 +41,33 @@ function loadScript(src: string): Promise<void> {
 	void promise.catch(() => { if (scriptPromises.get(src) === promise) scriptPromises.delete(src); });
 	return promise;
 }
+// The selected model's bytes and the runtime can travel concurrently. Only warm the
+// current outfit, and keep the HTTP browser cache as the owner of the binary data.
+const modelWarming=new Map<string,Promise<void>>();
+function warmModel(modelUrl:string) {
+ const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+ if(connection?.saveData||/(^|-)2g$/.test(connection?.effectiveType||""))return Promise.resolve();
+ const old=modelWarming.get(modelUrl);if(old)return old;
+ const warm=(async()=>{
+  const response=await fetch(modelUrl);
+  if(!response.ok)throw Error("model manifest unavailable");
+  const data=await response.json();
+  const dir=new URL(modelUrl,location.href);
+  const files=[data?.FileReferences?.Moc,...(data?.FileReferences?.Textures||[])].filter(Boolean);
+  await Promise.all(files.map(async(file:string)=>{
+   const r=await fetch(new URL(file,dir).href);if(!r.ok)throw Error("model resource unavailable");await r.arrayBuffer();
+  }));
+ })().catch(()=>{modelWarming.delete(modelUrl)});
+ modelWarming.set(modelUrl,warm);
+ return warm;
+}
 let runtimePromise: Promise<void> | null = null;
 function ensureRuntime() {
 	const w = window as any;
 	if (w.PIXI?.live2d?.Live2DModel) return Promise.resolve();
 	if (!runtimePromise) {
 		const promise = (async () => {
+			if(!document.querySelector("link[data-l2d-bridge]")){const link=document.createElement("link");link.rel="preload";link.as="script";link.href=RUNTIME_SCRIPTS[2];link.dataset.l2dBridge="1";document.head.appendChild(link)}
 			await Promise.all([w.PIXI ? Promise.resolve() : loadScript(RUNTIME_SCRIPTS[0]), w.Live2DCubismCore ? Promise.resolve() : loadScript(RUNTIME_SCRIPTS[1])]);
 			await loadScript(RUNTIME_SCRIPTS[2]);
 			if (!w.PIXI?.live2d?.Live2DModel) {
@@ -331,16 +352,18 @@ class StageSession {
 		this.syncTicker();
 	}
 	async load(id: number, selection: Selection) {
+		const ch = LIVE2D_CHARACTERS[selection.key];
+		// Runtime and model assets start together; warm is opportunistic and the actual loader stays authoritative.
+		void warmModel(ch.models[selection.outfit]);
 		await this.prepareRenderer();
 		if (!this.current(id)) return;
 		const PIXI = (window as any).PIXI, a = this.app;
-		const ch = LIVE2D_CHARACTERS[selection.key];
 		const stillCurrent = () => this.current(id) && this.app === a;
 		const start = Date.now();
 		const ticker = this.timer(() => { if (stillCurrent()) this.setText("l2d-hint", "仍在加载 · " + Math.round((Date.now()-start)/1000) + " 秒"); }, 4000, true);
 		this.progress(45);
 		let obsolete = false, next: any = null;
-		const loaded = Promise.resolve().then(() => PIXI.live2d.Live2DModel.from(ch.models[selection.outfit], { autoInteract: false, autoUpdate: false })).then(result => {
+		const loaded = Promise.resolve().then(() => PIXI.live2d.Live2DModel.from(ch.models[selection.outfit], { autoInteract: false, autoUpdate: false, motionPreload:"NONE" })).then(result => {
 			if (obsolete || !stillCurrent()) {
 				this.disposeModel(result);
 				throw new Error("模型请求已过期");

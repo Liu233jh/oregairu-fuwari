@@ -1,0 +1,16 @@
+import { url } from "../utils/url-utils";
+import type { QuoteItem } from "./quote-provenance";
+export type QuoteIndex = { items: QuoteItem[]; charNames: Record<string,string> };
+let pending: Promise<QuoteIndex> | null = null;
+// One in-flight request for search and the archive; retry on the next real request after failure.
+export function loadQuoteData(): Promise<QuoteIndex> {
+ if(!pending) {
+  pending=fetch(url("/quotes-data.json")).then(async r=>{
+   if(!r.ok)throw new Error("HTTP "+r.status);
+   const data=await r.json();
+   if(!Array.isArray(data?.items))throw new Error("语录数据格式异常");
+   return {items:data.items,charNames:data.charNames||{}};
+  }).catch(e=>{pending=null;throw e});
+ }
+ return pending;
+}

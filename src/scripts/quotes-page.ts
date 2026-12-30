@@ -1,4 +1,5 @@
 import { url } from "../utils/url-utils";
+import {loadQuoteData} from "./quote-data";
 /**
  * 语录页逻辑
  *
@@ -269,9 +270,7 @@ export async function initQuotes() {
 	if (!allItems.length) {
 		if (statusEl) statusEl.textContent = "正在加载语录…";
 		try {
-			const res = await fetch(url("/quotes-data.json"));
-			if (!res.ok) throw new Error("HTTP " + res.status);
-			const data = await res.json();
+			const data = await loadQuoteData();
 			allItems = data.items || [];
 			charNames = data.charNames || {};
 		} catch (err) {

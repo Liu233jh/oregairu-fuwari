@@ -1,7 +1,10 @@
 <script>
+ import {onMount} from "svelte";
+ import {sharedRead} from "../scripts/shared-read";
+ let epoch=0;
  export let slug='';
  let user=null,likes=0,liked=false,busy=false,msg='',pop=false;
- async function load(){try{user=(await(await fetch('/api/me',{cache:'no-store'})).json()).user;const d=await(await fetch('/api/comments?slug='+encodeURIComponent(slug),{cache:'no-store'})).json();likes=d.likes||0;liked=!!d.liked}catch{}}
+ async function load(){const id=++epoch;try{const [me,d]=await Promise.all([sharedRead("/api/me"),sharedRead("/api/comments?slug="+encodeURIComponent(slug))]);if(id!==epoch)return;user=me.user;likes=d.likes||0;liked=!!d.liked}catch{}}
  async function toggle(){
   if(busy)return;
   if(!user){msg='登录后就能点赞啦';window.dispatchEvent(new CustomEvent('oregairu:open-login'));return}
@@ -14,12 +17,7 @@
   }catch{({likes,liked}=prev);msg='网络不太顺，稍后再试'}
   busy=false;
  }
- if(typeof window!=='undefined'){
-  window.addEventListener('oregairu:auth',e=>{user=e.detail?.user??null;load()});
-  window.addEventListener('oregairu:react',e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
- }
- load();
+ onMount(()=>{const onAuth=e=>{user=e.detail?.user??null;load()};const onReact=e=>{if(e.detail?.slug===slug){likes=e.detail.likes??likes;liked=!!e.detail.liked}};const visible=()=>{if(!document.hidden)load()};window.addEventListener("oregairu:auth",onAuth);window.addEventListener("oregairu:react",onReact);document.addEventListener("visibilitychange",visible);load();return()=>{++epoch;window.removeEventListener("oregairu:auth",onAuth);window.removeEventListener("oregairu:react",onReact);document.removeEventListener("visibilitychange",visible)}})
 </script>
 <div class="wrap">
  <button class="like" class:active={liked} class:pop disabled={busy} aria-pressed={liked} aria-label="给这篇文章点赞" on:click={toggle}>

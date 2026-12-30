@@ -1,6 +1,7 @@
 <script>
  import { onMount } from 'svelte';
  import { url } from '../utils/url-utils';
+ import {articleDate,articleSortTime} from '../scripts/article-date';
  import Comments from './Comments.svelte';
  import LikeButton from './LikeButton.svelte';
  export let staticPosts=[];
@@ -8,7 +9,7 @@
  let articles=[],article=null,loading=true,error='',slug='',keyword='',filter='all';
  let rows=[];
  const tagList=t=>Array.isArray(t)?t:String(t||'').split(',').filter(Boolean);
- $: rows=[...staticPosts.map(a=>({...a,kind:'static'})),...articles.map(a=>({...a,kind:'online',href:url('/articles/?slug='+encodeURIComponent(a.slug))}))].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
+ $: rows=[...staticPosts.map(a=>({...a,kind:'static'})),...articles.map(a=>({...a,kind:'online',href:url('/articles/?slug='+encodeURIComponent(a.slug))}))].sort((a,b)=>articleSortTime(b.created_at)-articleSortTime(a.created_at));
  $: filtered=rows.filter(a=>(filter==='all'||a.kind===filter)&&[a.title,a.description,a.category,...tagList(a.tags)].join(' ').toLowerCase().includes(keyword.trim().toLowerCase()));
  $: featured=filter==='all'&&!keyword.trim()?(filtered.find(a=>a.kind==='static'&&a.slug==='core-concepts')||filtered[0]||null):null;
  $: readingList=featured?filtered.filter(a=>a.kind!==featured.kind||a.slug!==featured.slug):filtered;
@@ -62,7 +63,7 @@
      <div class="feature-mark"><span>EDITOR’S PICK</span><strong>本期推荐</strong><small>READING SELECTION</small></div>
     </div>
     <a class="feature-story" href={featured.href} data-no-swup={featured.kind==='online'?'true':undefined}>
-     <div class="entry-meta"><span class="entry-category" data-topic={topic(featured)}>{featured.category||'站长新文'}</span><span>{String(featured.created_at).slice(0,10)}</span></div>
+     <div class="entry-meta"><span class="entry-category" data-topic={topic(featured)}>{featured.category||'站长新文'}</span><span>{articleDate(featured.created_at)}</span></div>
      <h2>{featured.title}</h2>
      {#if featured.description}<p>{featured.description}</p>{/if}
      <div class="feature-bottom"><div class="entry-tags">{#each tagList(featured.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div><span class="read-link">阅读全文 ↗</span></div>
@@ -74,7 +75,7 @@
    <div class="journal-list">
     {#each readingList as a (a.kind+':'+a.slug)}
      <a class="entry" href={a.href} data-no-swup={a.kind==='online'?'true':undefined}>
-      <div class="entry-meta"><span class="entry-category" data-topic={topic(a)}>{a.category||(a.kind==='online'?'站长新文':'馆藏文章')}</span><span class="entry-date">{String(a.created_at).slice(0,10)}</span></div>
+      <div class="entry-meta"><span class="entry-category" data-topic={topic(a)}>{a.category||(a.kind==='online'?'站长新文':'馆藏文章')}</span><span class="entry-date">{articleDate(a.created_at)}</span></div>
       <h3>{a.title}</h3>
       {#if a.description}<p>{a.description}</p>{/if}
       <div class="entry-bottom"><div class="entry-tags">{#each tagList(a.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div><span class="entry-arrow" aria-hidden="true">↗</span></div>
