@@ -56,7 +56,7 @@ const transitionActions = [...ACTION_GROUPS.transition];
 {!selectable && RUNTIME_SCRIPTS.map((src) => <link rel="preload" as="script" href={src} />)}
 {!selectable && <link rel="preload" as="fetch" crossorigin href={ch.models[ch.outfits[0].key]} />}
 <div class:list={["l2d-console", {"l2d-unified":selectable}]} style={themeVars} data-selectable={String(selectable)} data-layout-preview={layoutPreview ? "true" : undefined} data-busy="false">
-{selectable && <div id="character-tabs" class="l2d-cast-tabs" aria-label="选择舞台角色">
+{selectable && <div id="character-tabs" class="l2d-cast-tabs" data-image-cohort aria-label="选择舞台角色">
   {cast.map(c=><button type="button" data-character={c.key} aria-pressed={c.key===key} style={`--tab-color:${LIVE2D_CHARACTERS[c.key].theme.accent}`}>
    <Image src={c.image} width={240} alt="" loading="eager"/>
    <span><small>{c.en}</small><strong>{LIVE2D_CHARACTERS[c.key].name}</strong><em>{c.role}</em></span><i aria-hidden="true">●</i>

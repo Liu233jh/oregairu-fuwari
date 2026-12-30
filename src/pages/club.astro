@@ -43,7 +43,7 @@ const activities = [
   </section>
   <section class="club-section" id="club-cast" aria-labelledby="cast-title">
    <header class="club-section-head"><div><p class="club-label">02 / MEET THE CHARACTERS</p><h2 id="cast-title">今天想见谁？</h2></div><span class="club-counter">3 位可互动角色</span></header>
-   <div class="club-cast-grid">
+   <div class="club-cast-grid" data-image-cohort>
     {cast.map(c=>{
      const model = LIVE2D_CHARACTERS[c.key as Live2DCharacterKey];
      const total = quotes.filter(q=>q.data.character===c.key).length;

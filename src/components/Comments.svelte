@@ -52,7 +52,7 @@
   return()=>{++loadEpoch;window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);document.removeEventListener('visibilitychange',onVisible)}
  });
 </script>
-<section class="card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">
+<section class="article-comments card-base p-5 md:p-7 mt-4" style="border-radius:var(--radius-large)" aria-label="评论区">
  <div class="flex items-center justify-between flex-wrap gap-3">
   <h2 class="text-xl font-bold leading-none">评论 <span class="text-sm font-normal opacity-50">{comments.length} 条</span></h2>
 
@@ -96,34 +96,3 @@
   {:else if failed}<p class="text-center opacity-60 py-4">评论暂时无法读取。 <button class="chip" on:click={()=>load(true)}>重试</button></p>{:else if !comments.length}<p class="text-center opacity-50 py-6">还没有评论，来写第一条吧 ❄</p>{/if}
  </div>
 </section>
-<style>
- .unified-login{display:flex;align-items:center;justify-content:space-between;gap:.9rem;flex-wrap:wrap}
- .login-actions{display:flex;align-items:center;gap:.5rem;flex:none}
- .login-actions button{min-height:44px}
- @media(max-width:480px){.unified-login{align-items:stretch}.login-actions{width:100%}.login-actions button{flex:1}}
- .auth-modes{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;margin-bottom:.7rem;font-size:.84rem}
- .auth-modes button{padding:.5rem;border:1px solid transparent;border-radius:.5rem;line-height:1.5}
- .auth-modes button.chosen{border-color:var(--accent-ink);color:var(--accent-ink);font-weight:700}
-
- .row{display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.75rem;align-items:start}
- .formrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:stretch}
- @media (max-width:480px){.formrow{grid-template-columns:minmax(0,1fr)}.formrow .primary{width:100%}}
- .chip{padding:.45rem .9rem;border-radius:9999px;font-weight:700;line-height:1;background:var(--btn-regular-bg);transition:.15s}
- .chip:hover{color:var(--accent-ink);transform:translateY(-1px)} .chip:active{transform:scale(.95)} .chip:disabled{opacity:.6}
- .chip.active{background:var(--action-bg);color:var(--action-fg)}
- .avatar-small{margin:.15rem auto 0}
- .field{box-sizing:border-box;width:100%;min-width:0;padding:.7rem .9rem;border-radius:var(--r-sm);background:var(--btn-regular-bg);outline:2px solid transparent;transition:.15s}
- .field:focus{outline-color:var(--accent-ink)}
- .field.code{letter-spacing:.35em;text-align:center;font-weight:700}
- textarea.field{resize:vertical;display:block}
- .primary{padding:.6rem 1.2rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800;line-height:1.4;white-space:nowrap;transition:.15s}
- .primary:hover{filter:brightness(1.08)} .primary:active{transform:scale(.97)} .primary:disabled{opacity:.55}
- .loginbox{margin-top:1.2rem;padding:1.1rem;border-radius:var(--r-lg);background:var(--btn-regular-bg)}
- 
- .bubble{min-width:0;padding:.8rem 1rem;border-radius:.35rem 1rem 1rem 1rem;background:var(--btn-regular-bg);overflow-wrap:anywhere}
- 
- .del{margin-left:auto;font-size:.75rem;opacity:.45;transition:.15s}.del:hover{opacity:1;color:var(--c-pink-dark)}
- .retry-actions{display:flex;justify-content:space-between;gap:.65rem;margin-top:.5rem;font-size:.8rem;color:var(--accent-ink)}
- .retry-actions button:disabled{opacity:.5}
- .msg{font-size:.85rem;margin-top:.6rem;color:var(--accent-ink)}
-</style>

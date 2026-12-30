@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -31,3 +31,15 @@ jobs:
       - run: pnpm check:build
       - run: python3 scripts/check-local-links.py
       - run: node scripts/performance-budget.mjs --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.62.0
+      - name: Prepare Chromium
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "BROWSER_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            python -m playwright install --with-deps chromium --only-shell
+          fi
+      - run: python scripts/browser-regression.py

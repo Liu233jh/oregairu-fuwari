@@ -44,7 +44,7 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
   </header>
   <section class="q-characters" aria-labelledby="q-role-title">
    <div class="q-role-heading"><h2 id="q-role-title">想听谁的话？</h2><span>按角色浏览 · {quotes.length} 条馆藏</span></div>
-   <div id="char-filter" class="q-role-rail" role="group" aria-label="主要角色">
+   <div id="char-filter" class="q-role-rail" data-image-cohort role="group" aria-label="主要角色">
     {quickRoles.map(role=><button type="button" class:list={["q-role",{"active":role==="all"}]} data-role={role} data-quote-control disabled title={role==="all"?"全部角色":CHAR_NAMES[role]} aria-label={"查看"+(role==="all"?"全部角色":CHAR_NAMES[role])+"语录"} aria-pressed={role==="all"?"true":"false"}>
      <img src={url(quoteAvatarPath(role)!)} alt="" width="50" height="50" decoding="async" />
      <span class="q-role-copy"><strong>{SHORT_NAMES[role]}</strong><small>{role==="all"?quotes.length:charCount[role]} 条</small></span>

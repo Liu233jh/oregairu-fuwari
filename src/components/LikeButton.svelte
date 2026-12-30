@@ -62,16 +62,3 @@
  </div>
  {#if failed}<p class="msg" role="status">文章互动暂时无法读取。<button on:click={()=>load(true)}>重试</button></p>{:else if busy}<p class="msg" role="status">正在同步…</p>{:else if msg}<p class="msg" role="status">{msg}{#if favorited} <a href="/me/">去个人中心 ↗</a>{/if}</p>{/if}
 </section>
-<style>
- .article-actions{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1.25rem;margin:.3rem 0 1rem;border:1px solid var(--line-divider);border-radius:.9rem;background:linear-gradient(110deg,color-mix(in oklab,var(--action-bg) 7%,var(--card-bg)),var(--card-bg) 52%)}
- .caption{display:flex;flex-direction:column;gap:.22rem;min-width:0}
- .eyebrow{font-size:.62rem;letter-spacing:.13em;color:var(--accent-ink);font-weight:750}.caption strong{font-size:1.05rem;font-weight:800;color:var(--text-90)}.caption small{font-size:.76rem;color:var(--text-75);line-height:1.5}
- .actions{display:flex;align-items:center;gap:.55rem;flex:0 0 auto}
- .action{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.65rem .85rem;min-height:44px;min-width:6.6rem;border:1px solid var(--line-divider);border-radius:.65rem;background:var(--card-bg);color:var(--text-90);font-size:.85rem;font-weight:750;white-space:nowrap;transition:background .15s,border-color .15s,transform .15s}
- .action svg{width:1.15rem;height:1.15rem;flex:none}.count{font-variant-numeric:tabular-nums;opacity:.75;font-size:.78rem}
- .like.active{background:var(--c-pink);color:var(--on-pastel);border-color:var(--c-pink)}.favorite.active{background:var(--action-bg);color:var(--action-fg);border-color:var(--action-bg)}
- .action:hover:not(:disabled){border-color:var(--accent-ink);transform:translateY(-1px)}.action:active:not(:disabled){transform:scale(.97)}.action:disabled{opacity:.65;cursor:not-allowed}.action.pending{opacity:1;cursor:progress}.action:focus-visible,.msg button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
- .msg{width:100%;font-size:.76rem;margin:-.35rem 0 0;color:var(--accent-ink);text-align:right}.msg a,.msg button{font-weight:750;text-decoration:underline}
- @media(max-width:560px){.article-actions{padding:.9rem;gap:.75rem}.actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.action{min-width:0;padding:.65rem .5rem}.msg{text-align:left}}
- @media(prefers-reduced-motion:reduce){.action{transition:none}}
-</style>

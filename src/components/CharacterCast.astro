@@ -14,7 +14,7 @@ const cast=[
 ---
 <div class:list={["cast-panel","cast-"+variant]}>
   {variant==="foyer"&&<div class="cast-heading"><span>CHARACTER FILES</span><a href={url("/club/")}>奉仕部全员 ↗</a></div>}
-  <div class="cast-grid">
+  <div class="cast-grid" data-image-cohort>
     {cast.map(c=><a class="cast-card" href={url(c.href)} style={`--cast-accent:${c.color};--cast-ink:${c.ink}`} aria-label={c.name+"角色档案"}>
       <div class="cast-picture">
         <Image src={c.image} alt={c.name+" · AI绘制角色头像"} width={512} height={820} widths={[192,320,512]} sizes="(max-width: 640px) 30vw, (max-width: 1023px) 28vw, 17vw" loading="lazy" decoding="async" />

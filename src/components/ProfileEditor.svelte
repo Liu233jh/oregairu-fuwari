@@ -119,9 +119,9 @@
      </div>
      <p class="privacy-note">昵称和头像会公开显示在评论与留言中，邮箱不会公开。请不要使用含住址、证件号码等敏感信息的照片，也不要冒用他人的照片或身份。</p>
      <h3>选择喜欢的角色头像 <small>任选其一</small></h3>
-     <div class="avatar-grid" aria-label="内置头像">
+     <div class="avatar-grid" data-image-cohort aria-label="内置头像">
       {#each presets as [key,label]}
-       <button type="button" class="avatar-option" class:selected={avatarKey===key} aria-pressed={avatarKey===key} disabled={busy||processing} on:click={()=>selectPreset(key)}><MemberAvatar avatarUrl={presetPath(key)} nickname={label} size="3.15rem"/><span>{label}</span>{#if avatarKey===key}<span class="selected-mark" aria-hidden="true">✓</span>{/if}</button>
+       <button type="button" class="avatar-option" class:selected={avatarKey===key} aria-pressed={avatarKey===key} disabled={busy||processing} on:click={()=>selectPreset(key)}><MemberAvatar avatarUrl={presetPath(key)} nickname={label} size="3.15rem" eager={true}/><span>{label}</span>{#if avatarKey===key}<span class="selected-mark" aria-hidden="true">✓</span>{/if}</button>
       {/each}
      </div>
      <div class="upload-box">
@@ -143,30 +143,3 @@
   </section>
  {/if}
 </div>
-<style>
- .profile-editor{margin:.75rem 0}
- .editor-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
- .edit-button{font-size:.82rem;font-weight:750;color:var(--accent-ink);padding:.5rem .75rem;border:1px solid var(--line-divider);border-radius:.55rem;background:var(--btn-regular-bg)}
- .edit-button:hover{border-color:var(--primary)}.save-notice{font-size:.8rem;color:var(--positive-ink,var(--accent-ink));line-height:1.5}
- .editor-paper{margin-top:.65rem;border:1px solid var(--line-divider);border-radius:1rem;padding:clamp(.8rem,3vw,1.4rem);background:linear-gradient(140deg,color-mix(in oklab,var(--primary) 5%,var(--card-bg)),var(--card-bg) 60%)}
- .editor-paper header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.85rem}
- .eyebrow{font-size:.63rem;letter-spacing:.15em;font-weight:800;color:var(--accent-ink);margin:0 0 .15rem}
- .editor-paper h2{font-size:1.25rem;font-weight:800;line-height:1.4}
- .close-btn{width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;font-size:1.5rem;line-height:1;background:var(--btn-regular-bg);color:var(--accent-ink)}
- .preview-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.95fr);align-items:center;gap:1rem;border:1px solid var(--line-divider);border-radius:.8rem;padding:.8rem;background:var(--card-bg)}
- .preview-main{display:flex;align-items:center;gap:.75rem;min-width:0}.preview-main>div{min-width:0}.preview-main strong{display:block;font-size:1.15rem;font-weight:800;line-height:1.45;overflow-wrap:anywhere}.preview-label{display:block;font-size:.58rem;font-weight:750;letter-spacing:.06em;color:var(--accent-ink)}.staff{display:inline-block;font-size:.65rem;color:var(--accent-ink);padding:.1rem .4rem;background:var(--btn-regular-bg);border-radius:.35rem}
- .nickname-label{display:block;font-size:.82rem;font-weight:700;line-height:1.6;min-width:0}.nickname-label span{float:right;font-size:.67rem;opacity:.7;font-weight:400}.nickname-label input{display:block;width:100%;background:var(--btn-regular-bg);padding:.6rem .7rem;border:1px solid var(--line-divider);border-radius:.55rem;margin-top:.25rem;min-width:0;font-size:1rem;color:inherit}.nickname-label input:focus{outline:2px solid var(--primary)}
- .privacy-note,.muted{font-size:.77rem;line-height:1.7;opacity:.76;margin:.65rem 0 .9rem}
- .editor-paper h3{font-weight:750;font-size:.92rem;line-height:1.5;margin-bottom:.45rem}.editor-paper h3 small{font-size:.7rem;font-weight:400;opacity:.7;margin-left:.35rem}
- .avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25rem,1fr));gap:.4rem}
- .avatar-option{position:relative;display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:0;padding:.45rem .25rem .35rem;border:1px solid var(--line-divider);border-radius:.65rem;background:var(--card-bg);font-size:.72rem;line-height:1.3}
- .avatar-option:hover,.avatar-option.selected{border-color:var(--primary);background:var(--btn-regular-bg)}.avatar-option.selected{outline:1px solid var(--primary);font-weight:800;color:var(--accent-ink)}
- .selected-mark{position:absolute;right:.25rem;top:.2rem;border-radius:999px;background:var(--action-bg);color:var(--action-fg);font-size:.66rem;width:1rem;height:1rem;display:grid;place-items:center;line-height:1}
- .upload-box{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:.6rem;margin-top:1rem;border:1px dashed var(--line-divider);border-radius:.75rem;padding:.75rem}.upload-box>div:first-child{flex:1;min-width:min(100%,15rem)}.upload-box h3{margin:0 0 .2rem}.upload-box p{font-size:.73rem;line-height:1.6;opacity:.78}.upload-controls{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
- .file-field{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.preview-info{flex-basis:100%;color:var(--accent-ink)}
- footer{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-top:1px solid var(--line-divider);padding-top:.8rem;margin-top:.75rem}footer span{font-size:.72rem;opacity:.7;line-height:1.5}footer>div{display:flex;gap:.5rem;flex:none}
- .primary,.secondary{padding:.55rem .85rem;font-size:.78rem;font-weight:750;line-height:1.5;border-radius:.55rem;border:1px solid var(--line-divider)}.primary{background:var(--action-bg);color:var(--action-fg);border-color:transparent}.secondary{background:var(--btn-regular-bg);color:var(--accent-ink)}button:disabled{opacity:.5;cursor:not-allowed}
- .form-error{border:1px solid #bf796a;background:color-mix(in oklab,var(--card-bg) 96%,#bf796a);border-radius:.5rem;padding:.55rem .65rem;font-size:.78rem;line-height:1.5;margin:.65rem 0}
- @media(max-width:520px){.preview-card{grid-template-columns:1fr;gap:.65rem}.avatar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.avatar-option{padding:.35rem .05rem;font-size:.66rem}.upload-controls{width:100%}.upload-controls .secondary{flex:1}.editor-paper footer{align-items:stretch;flex-direction:column}.editor-paper footer>div button{flex:1;min-height:44px}}
- @media(max-width:325px){.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style>

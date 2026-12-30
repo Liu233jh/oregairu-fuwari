@@ -77,6 +77,7 @@ export default defineConfig({
 			preload: { hover: true, visible: false },
 			loadOnIdle: false,
 			accessibility: true,
+			// v1.7 integration configures the head plugin with awaitAssets:true.
 			updateHead: true,
 			updateBodyClass: false,
 			globalInstance: true,
