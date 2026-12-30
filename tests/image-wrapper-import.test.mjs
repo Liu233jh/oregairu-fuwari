@@ -10,3 +10,10 @@ test("dynamic image wrapper never imports route, component, CSS or JS modules", 
  assert.doesNotMatch(text,/import\.meta\.glob<ImageMetadata>\("\.\.\/\.\.\/\*\*"/);
  assert.match(text,/if \(!file\) \{[\s\S]*?\} else \{\s*img = await file\(\);/);
 });
+
+test('shared base style dependencies are explicit after narrowing the image glob',()=>{
+ const layout=readFileSync(new URL('../src/layouts/Layout.astro',import.meta.url),'utf8');
+ for(const name of ['variables.styl','main.css','markdown.css','markdown-extend.styl','expressive-code.css','photoswipe.css','scrollbar.css','transition.css','custom.css']){
+  assert.ok(layout.includes('import "../styles/'+name+'"'),name);
+ }
+});

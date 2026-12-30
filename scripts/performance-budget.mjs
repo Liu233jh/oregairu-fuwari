@@ -8,7 +8,7 @@ function resolveAsset(src,from=root){if(!src||/^https?:/.test(src))return null;c
 // Build budgets are compressed-byte estimates, not field Core Web Vitals.
 // Keep a modest headroom for maintenance without allowing accidental bundles
 // to ship unchecked. Only the shell and statically referenced code are counted.
-const limits={html_gzip:30000,css_gzip:46080,js_static_gzip:125000,css_count:9};
+const limits={html_gzip:30000,css_gzip:53248,js_static_gzip:125000,css_count:9};
 const metrics={};
 for(const route of routes){
  const b=readFileSync(join(root,route));const html=b.toString(),js=new Set(),css=new Set();

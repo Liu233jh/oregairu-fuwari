@@ -20,6 +20,16 @@ import {
 import { defaultFavicons } from "../constants/icon";
 import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
+// These are shared Fuwari styles. Previously they were loaded accidentally by
+// the overly broad ImageWrapper glob; keep their real dependencies explicit.
+import "../styles/variables.styl";
+import "../styles/main.css";
+import "../styles/markdown.css";
+import "../styles/markdown-extend.styl";
+import "../styles/expressive-code.css";
+import "../styles/photoswipe.css";
+import "../styles/scrollbar.css";
+import "../styles/transition.css";
 import "../styles/custom.css";
 
 interface Props {

@@ -65,6 +65,16 @@ for(const {cover} of Object.values(covers)) {
  const bytes=readFileSync(join(root,cover.slice(1)));
  assert.equal(bytes.toString('ascii',8,12),'WEBP','Cover not bundled: '+cover);
 }
+// Verify actual linked styles rather than all files in the build directory:
+ // a global stylesheet accidentally omitted by route splitting can expose
+ // normally closed navigation panels and remove the shared card/theme rules.
+for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map(p=>'posts/'+p.slice(0,-3)+'/index.html')]){
+ const html=read(path);
+ const css=[...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(m=>read(m[1].replace(/^\//,''))).join('\n')+html;
+ for(const selector of ['.float-panel-closed','.card-base','--card-bg:','--page-bg:','.custom-md']){
+  assert.ok(css.includes(selector),path+' missing shared CSS '+selector);
+ }
+}
 const cssAssets=readdirSync(join(root,'_astro')).filter(p=>p.endsWith('.css')).map(p=>read('_astro/'+p)).join('\n');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*opacity:1/,'Svelte image reveal style missing from compiled CSS');
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
