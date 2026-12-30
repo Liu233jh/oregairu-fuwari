@@ -36,6 +36,9 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
   assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion\.mp4$/);
   assert.ok(statSync('public'+x.motion).size<2_000_000,x.id);
  }
+ const portrait=active.find(x=>x.id==='bridge').motionMobile;
+ assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile\.mp4$/);
+ assert.ok(statSync('public'+portrait).size<2_000_000);
  const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
  assert.equal(wallpaperMotionAllowed(base),true);
  for(const [key,value] of Object.entries(base))assert.equal(wallpaperMotionAllowed({...base,[key]:!value}),false,key);

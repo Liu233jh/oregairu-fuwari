@@ -1,4 +1,4 @@
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string };
+type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string };
 const KEY = "spring-hero-wallpaper-v1";
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
@@ -79,7 +79,7 @@ export function initHeroWallpaper() {
    on(current,"playing",()=>{if(video!==current || !canMotion())return;current.classList.add("is-playing");});
    on(current,"error",fail);
    stack.append(current);
-   current.src=scene.motion!;
+   current.src=mobile.matches && scene.motionMobile ? scene.motionMobile : scene.motion!;
    void current.play().catch((error)=>{if(error?.name!=="AbortError" && video===current && canMotion())fail();});
   },900);
  }

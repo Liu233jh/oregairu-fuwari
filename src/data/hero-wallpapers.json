@@ -8,7 +8,8 @@
     "desktop": "",
     "large": "",
     "mobileTreatment": "crop",
-    "motion": ""
+    "motion": "",
+    "motionMobile": ""
   },
   {
     "id": "club",
@@ -19,7 +20,8 @@
     "desktop": "/hero-wallpapers/v1/club-1280.webp",
     "large": "/hero-wallpapers/v1/club-1920.webp",
     "mobileTreatment": "fit",
-    "motion": ""
+    "motion": "",
+    "motionMobile": ""
   },
   {
     "id": "rain",
@@ -30,7 +32,8 @@
     "desktop": "/hero-wallpapers/v1/rain-1280.webp",
     "large": "/hero-wallpapers/v1/rain-1920.webp",
     "mobileTreatment": "crop",
-    "motion": "/hero-wallpapers/v1/rain-motion.mp4"
+    "motion": "/hero-wallpapers/v1/rain-motion.mp4",
+    "motionMobile": ""
   },
   {
     "id": "bridge",
@@ -41,7 +44,8 @@
     "desktop": "/hero-wallpapers/v1/bridge-1280.webp",
     "large": "/hero-wallpapers/v1/bridge-1920.webp",
     "mobileTreatment": "fit",
-    "motion": "/hero-wallpapers/v1/bridge-motion.mp4"
+    "motion": "/hero-wallpapers/v1/bridge-motion.mp4",
+    "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile.mp4"
   },
   {
     "id": "sea",
@@ -52,7 +56,8 @@
     "desktop": "/hero-wallpapers/v1/sea-1280.webp",
     "large": "/hero-wallpapers/v1/sea-1920.webp",
     "mobileTreatment": "crop",
-    "motion": ""
+    "motion": "",
+    "motionMobile": ""
   },
   {
     "id": "ensemble",
@@ -63,6 +68,7 @@
     "desktop": "/hero-wallpapers/v1/ensemble-1280.webp",
     "large": "/hero-wallpapers/v1/ensemble-1920.webp",
     "mobileTreatment": "fit",
-    "motion": ""
+    "motion": "",
+    "motionMobile": ""
   }
 ]
