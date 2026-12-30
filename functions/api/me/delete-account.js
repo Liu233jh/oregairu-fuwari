@@ -106,6 +106,10 @@ async function executeDeletion(env,account,sessionHash,code,now,ip){
   * session is removed only after all related data. Explicit deletion also covers
   * older live tables where ON DELETE CASCADE was not declared.
   */
+ // Migration 0009 may not yet exist on a legacy deployment. Its AFTER DELETE
+ // trigger also removes progress in the user-deletion transaction.
+ const hasProgress=!!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='member_progress'").first();
+ const hasWorkspaces=!!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='article_workspaces'").first();
  const ops=[
   db.prepare(`UPDATE account_deletion_codes SET claim_token=? WHERE user_id=? AND session_hash=? AND code_hash=?
     AND expires_at>? AND attempts<? AND claim_token='' AND ${withSession} AND ${eligibleAccount}`)
@@ -128,6 +132,8 @@ async function executeDeletion(env,account,sessionHash,code,now,ip){
   guarded('DELETE FROM likes WHERE user_id=?',id),
   guarded('DELETE FROM favorites WHERE user_id=?',id),
   guarded('DELETE FROM member_profiles WHERE user_id=?',id),
+  ...(hasProgress?[guarded('DELETE FROM member_progress WHERE user_id=?',id),assertNone('EXISTS(SELECT 1 FROM member_progress WHERE user_id=?)',id)]:[]),
+  ...(hasWorkspaces?[guarded('DELETE FROM article_workspaces WHERE owner_id=?',id),assertNone('EXISTS(SELECT 1 FROM article_workspaces WHERE owner_id=?)',id)]:[]),
   guarded('DELETE FROM login_codes WHERE lower(email)=?',email),
   // The phase-one security/device tables are part of the same release gate.
   // Explicit cleanup is intentional even though the new schema declares FKs.

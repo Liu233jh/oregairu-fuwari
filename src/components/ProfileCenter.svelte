@@ -161,6 +161,7 @@
     </div>
    </section>
   </div>
+  <section class="card-base member-panel" aria-label="我的追番与阅读足迹"><h2>我的春物旅程</h2><p class="member-muted">追番进度、原著阅读和最近浏览的文章，由你选择是否跨设备同步。</p><a class="primary" href={url('/me/progress/')}>查看阅读足迹 ↗</a></section>
   {#key user.id}<DeleteAccountCard {user}/>{/key}
  {/if}
 </section>

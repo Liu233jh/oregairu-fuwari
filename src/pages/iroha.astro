@@ -1,4 +1,6 @@
 ---
+import SpoilerGate from "../components/SpoilerGate.astro";
+import {articleSpoilerRequirement,quoteSpoilerRequirement} from "../scripts/spoiler-policy";
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
@@ -47,6 +49,7 @@ const PROFILE = [
 		</div>
 	</div>
 
+	<div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
 	<Live2DConsole character="iroha" />
 
 	<!-- ══ 资料 ══ -->
@@ -69,13 +72,13 @@ const PROFILE = [
 			<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
 				<Icon name="fa6-solid:heart" class="text-[var(--c-pink)]" /> 性格分析
 			</h2>
-			<div class="space-y-3 text-sm leading-relaxed text-90">
+			<SpoilerGate rule={articleSpoilerRequirement("character-guide")}><div class="space-y-3 text-sm leading-relaxed text-90">
 				<p><strong class="text-[var(--c-pink-dark)]">善于调整姿态</strong> —— 她善于根据场合调整语气，常用看似轻松的学妹姿态处理人际压力。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">精于算计</strong> —— 她会利用既有关系和局势，而不是事事自己承担，这也让她与八幡有过多次谈判。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">意外的行动力</strong> —— 学生会选举起初并非她主动争取，但后来逐渐承担会长职责，在实际活动中展示行动力。</p>
 				<p><strong class="text-[var(--c-pink-dark)]">柔软语气与明确目的</strong> —— 乖巧的表面和直接提出要求可以同时存在，不宜只把她归为一种固定的萌属性。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">对八幡的态度</strong> —— 她常以学妹身份向八幡求助或开玩笑。二人的来往既有实际合作，也有相互试探。</p>
-			</div>
+			</div></SpoilerGate>
 		</div>
 	</div>
 
@@ -90,11 +93,11 @@ const PROFILE = [
 			<div class="quote-grid">
 				{irohaQuotes.map((q) => (
 					<blockquote class="quote-card" data-char="iroha">
-						<p>「{q.data.text}」</p>
+						<SpoilerGate rule={quoteSpoilerRequirement({id:quoteId(q.id),provenance:quoteAudit(q)})}><p>「{q.data.text}」</p>
 						<footer>
 							<span class="q-char">{quoteAudit(q).status === "verified" ? "官方出处已核" : quoteAudit(q).status === "edition" ? "民间译本已核" : "旧录入归属：一色彩羽 · 待核"}</span>
 						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
-						</footer>
+						</footer></SpoilerGate>
 					</blockquote>
 				))}
 			</div>

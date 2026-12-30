@@ -35,10 +35,11 @@ test('homepage JS has no eager heavy search, lightbox engine or custom scrollbar
  assert.match(css,/hero-full\.is-resting \.sakura-petal/);
 });
 
-test('SSR timeline disables controls until hydration and search result clicks dismiss panel',()=>{
+test('SSR timeline view waits for hydration, while marking waits for identity; search result clicks dismiss panel',()=>{
  const timeline=readFileSync(new URL('../src/components/WorksTimeline.svelte',import.meta.url),'utf8');
  const search=readFileSync(new URL('../src/components/Search.svelte',import.meta.url),'utf8');
- assert.match(timeline,/<button disabled=\{!ready\} class:active/);
+ assert.match(timeline,/<button disabled=\{!mounted\} class:active/);
+ assert.match(timeline,/<button disabled=\{!ready\} class:watched/);
  assert.match(search,/on:click=\{closeResults\}/);
  assert.match(search,/classList\.add\("float-panel-closed"\)/);
 });

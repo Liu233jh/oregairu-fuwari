@@ -57,13 +57,16 @@ PRAGMA table_info(auth_session_devices);
 PRAGMA table_info(admin_mfa);
 PRAGMA table_info(admin_mfa_pending);
 PRAGMA table_info(admin_security_audit);
+PRAGMA table_info(member_progress);
+PRAGMA table_info(article_versions);
+PRAGMA table_info(article_workspaces);
 PRAGMA index_list(favorites);
 PRAGMA foreign_key_check;
 ```
 
 对照完整迁移文件及测试中的必需字段。对于意外结构差异，先停止发布、评估无损迁移。仅运行 `CREATE TABLE IF NOT EXISTS` 不会为已存在的表增加字段。例如 favorites 缺 created_at，如旧表为空则已在体验库验证可补列；**有数据的旧库不要直接执行含 datetime('now') 非常量默认值的 ALTER**，SQLite 可能拒绝。应制定独立兼容迁移及历史记录时间处理策略，先备份、验证合成旧表和体验数据、获站长批准后再执行正式版本；不伪造历史收藏时间，不删旧表。
 
-空库完整应用所有现有迁移（本候选 0001–0008）；0007/0008 仅为新增迁移，不意味着已在线上执行。已有库从实际 schema 和迁移记录核对尚缺增量，优先新增表/索引。所有涉及真实 D1 写入的操作不属于离线门禁，需单独授权与确认环境。生产数据库不能作为 QA 测试库。
+空库完整应用所有现有迁移（本候选 0001–0010）；0009 为选用同步的私有进度，0010 为私有恢复稿和文章版本；迁移以实际目标库核验为准。已有库从实际 schema 和迁移记录核对尚缺增量，优先新增表/索引。所有涉及真实 D1 写入的操作不属于离线门禁，需单独授权与确认环境。生产数据库不能作为 QA 测试库。
 
 ## 三、体验服上线后验收
 

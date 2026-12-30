@@ -4,6 +4,7 @@ import "@fontsource/roboto/latin-500.css";
 import "@fontsource/roboto/latin-700.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
+import SpoilerBootstrap from "@components/SpoilerBootstrap.astro";
 import PerformanceProbe from "@components/PerformanceProbe.astro";
 import MusicPlayer from "@components/MusicPlayer.svelte";
 import { siteEditorConfig, siteConfig } from "@/config";
@@ -47,7 +48,11 @@ let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
 // so use Swup hooks instead to change the height immediately when a link is clicked
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const previewBuild = process.env.CF_PAGES === "1" && !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== "main";
-const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/security)?|commissions)\/?$/.test(Astro.url.pathname);
+// Public, original site-brand share image. The experience server points to its
+// own deployed asset while canonical URLs still identify the formal site.
+const socialImage = new URL(url("/social/spring-archive-v1.jpg"), previewBuild ? "https://preview.oregairu.top" : canonical.origin);
+const socialImageAlt = "春物语录 · 非官方春物档案馆";
+const privatePage = /\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/[^/]+)*|commissions)\/?$/.test(Astro.url.pathname);
 const isHomePage = pathsEqual(Astro.url.pathname, url("/"));
 
 // defines global css variables
@@ -91,6 +96,7 @@ const bannerOffset =
 <html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]"
 >
 	<head>
+        <SpoilerBootstrap />
 
 		<title>{previewBuild ? `[体验服] ${pageTitle}` : pageTitle}</title>
 
@@ -105,6 +111,11 @@ const bannerOffset =
 		{!privatePage && <link rel="canonical" href={canonical.href} />}
 		<meta property="og:title" content={pageTitle}>
 		<meta property="og:description" content={description || pageTitle}>
+		<meta property="og:image" content={socialImage.href}>
+		<meta property="og:image:type" content="image/jpeg">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content={socialImageAlt}>
 		{setOGTypeArticle ? (
         <meta property="og:type" content="article" />
         ) : (
@@ -112,9 +123,11 @@ const bannerOffset =
         )}
 
 		<meta name="twitter:card" content="summary_large_image">
-		<meta property="twitter:url" content={canonical}>
+		<meta name="twitter:url" content={canonical}>
 		<meta name="twitter:title" content={pageTitle}>
 		<meta name="twitter:description" content={description || pageTitle}>
+		<meta name="twitter:image" content={socialImage.href}>
+		<meta name="twitter:image:alt" content={socialImageAlt}>
 
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />

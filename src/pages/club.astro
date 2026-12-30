@@ -2,6 +2,7 @@
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import Live2DConsole from "../components/Live2DConsole.astro";
 import ClubCorrespondence from "../components/ClubCorrespondence.astro";
+import ClubCalendar from "../components/ClubCalendar.svelte";
 import { url } from "../utils/url-utils";
 import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
@@ -57,6 +58,7 @@ const activities = [
     })}
    </div>
   </section>
+  <ClubCalendar client:load />
   <section class="club-section" aria-labelledby="experience-title">
    <header class="club-section-head"><div><p class="club-label">03 / INSIDE THE CLUBROOM</p><h2 id="experience-title">部室互动指南</h2></div><span class="club-counter">LIVE2D / 互动模式</span></header>
    <div class="club-experiences">

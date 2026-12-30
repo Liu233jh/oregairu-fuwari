@@ -1,0 +1,12 @@
+---
+import type {SpoilerRequirement} from "../scripts/spoiler-policy";
+const {rule,main=false}=Astro.props as {rule:SpoilerRequirement;main?:boolean};
+---
+<div data-spoiler-rule={JSON.stringify(rule)} data-spoiler-safe={String(rule.kind==="safe")} data-spoiler-main={String(main)}>
+ <div data-spoiler-content><slot/></div>
+ <div data-spoiler-placeholder class="spoiler-note">
+  <strong>可能包含尚未阅读的剧情</strong>
+  <p>已按当前追番或原著进度保护内容。出处或范围不明时也会暂时隐藏。</p>
+  <button type="button" data-spoiler-reveal>仅查看此处</button><a href="/works/">调整进度 ↗</a>
+ </div>
+</div>

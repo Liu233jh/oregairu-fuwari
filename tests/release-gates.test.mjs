@@ -29,6 +29,9 @@ function requireSchema(db){
     admin_mfa:['user_id','version','encrypted_secret','recovery_hashes','last_totp_step','enrolled_at'],
     admin_mfa_pending:['user_id','session_id','version','base_version','encrypted_secret','recovery_hashes','expires_at'],
     admin_security_audit:['id','actor_user_id','event','target','created_at'],
+    member_progress:['user_id','enabled','revision','checked','reading'],
+    article_versions:['article_id','revision','title','description','content','tags','status','saved_at','source'],
+    article_workspaces:['id','owner_id','revision','base_article_id','base_article_revision','base_slug','slug','title','description','tags','content','updated_at'],
   };
   for(const [table, keys] of Object.entries(required)){
     const actual=columns(db,table);

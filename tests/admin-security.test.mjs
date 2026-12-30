@@ -111,7 +111,7 @@ test('confirmed enrollment atomically gates every old and new administrator API/
  const posted=await call(comments.onRequestPost,f.env,'/api/comments','POST',{slug:'season-1',content:'fixture only'},normal.cookie);
  await call(comments.onRequestDelete,f.env,'/api/comments','DELETE',{id:posted.d.id},old.cookie,404);
  assert.equal((await call(me,f.env,'/api/me','GET',undefined,normal.cookie)).d.user.role,'user');
- await call(adminPosts.onRequestPost,f.env,'/api/admin/posts','POST',{title:'fixture',content:'nothing',slug:'sample',status:'draft'},enroller.cookie);
+ await call(adminPosts.onRequestPost,f.env,'/api/admin/posts','POST',{title:'fixture',content:'nothing',slug:'sample',status:'draft',expectedUserId:enroller.user.id},enroller.cookie);
  assert.equal(f.db.prepare("SELECT count(*) n FROM admin_security_audit WHERE event='article.created'").get().n,1);
  // Secret configuration accidentally removed: enrollment remains, pending cannot escalate.
  const keyMissing={...f,env:{...f.env,ADMIN_MFA_KEY:undefined}};

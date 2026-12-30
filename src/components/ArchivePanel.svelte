@@ -1,4 +1,5 @@
 <script lang="ts">
+	import {articleSpoilerRequirement} from "../scripts/spoiler-policy";
 	import { onMount } from "svelte";
 	import { url } from "../utils/url-utils";
 	import { articleDate } from "../scripts/article-date";
@@ -103,14 +104,14 @@
 				{#each group.entries as entry (entry.kind+":"+entry.slug)}
 					<li class="archive-entry">
 						<time datetime={articleDate(entry.created_at)==="日期待核"?undefined:articleDate(entry.created_at)}>{dateLabel(entry.created_at)}</time>
-						<div class="archive-row">
+						<div class="archive-row" data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(entry.slug,entry.kind))} data-spoiler-safe={String(articleSpoilerRequirement(entry.slug,entry.kind).kind==="safe")}><div data-spoiler-content>
 							<div class="entry-main"><span class="archive-category">{entry.category?.trim()||(entry.kind==="online"?"站长新文":"未分类")}</span>
 								<a class="archive-title" href={entry.href} data-no-swup={entry.kind==="online"?"true":undefined}>{entry.title} <span aria-hidden="true">↗</span></a>
 							</div>
 							{#if entry.tags && normalizeArchiveTags(entry.tags).length}
 								<div class="archive-tags" aria-label="文章标签">{#each normalizeArchiveTags(entry.tags) as tag}<button disabled={!ready} type="button" aria-pressed={filters.tags.includes(tag)} on:click={()=>update({tags:filters.tags.includes(tag)?filters.tags.filter(t=>t!==tag):[...filters.tags,tag]})}>#{tag}</button>{/each}</div>
 							{/if}
-						</div>
+						</div><a data-spoiler-placeholder class="archive-title" href={entry.href}>可能包含后续剧情 · 打开确认 ↗</a></div>
 					</li>
 				{/each}
 				</ol>

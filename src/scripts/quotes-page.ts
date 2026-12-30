@@ -1,3 +1,7 @@
+import {getSpoilerMode,getSpoilerProgress,isSpoilerVisible,quoteSpoilerRequirement,quoteRelatedLinks,SPOILER_CHANGE_EVENT} from "./spoiler-mode";
+import {quoteShareMarkup,bindQuoteSharing} from "./quote-share";
+let revealedQuote="";
+function visibleQuote(q:QuoteItem){return isSpoilerVisible(quoteSpoilerRequirement(q),getSpoilerProgress(),getSpoilerMode())||q.id===revealedQuote&&q.id===state.quote;}
 import { url } from "../utils/url-utils";
 import {loadQuoteData} from "./quote-data";
 import {escapeHtml, highlightQuote} from "./quote-highlight";
@@ -153,6 +157,7 @@ function sourceMarkup(it: QuoteItem,open=false) {
  return '<details class="q-source" data-qproof="'+escapeHtml(it.id)+'" '+(open?'open':'')+'><summary>出处说明</summary><strong class="q-source-status">'+label+'</strong><span class="q-source-detail">'+
  (link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+brief+' ↗</a>':brief)+'</span>'+
  (p?.reason?'<span class="q-source-reason">'+escapeHtml(p.reason)+'</span>':'')+
+ quoteRelatedLinks(it).map(l=>'<a class="q-source-detail" href="'+escapeHtml(url(l.path))+'">'+escapeHtml(l.label)+' ↗</a>').join("")+
  '<small class="q-source-id">档案编号 '+escapeHtml(it.id)+' / NO. '+String(it.i).padStart(3,"0")+'</small></details>';
 }
 function cardMarkup(it:QuoteItem,kw:string,open=false){
@@ -162,7 +167,7 @@ function cardMarkup(it:QuoteItem,kw:string,open=false){
  return `<blockquote class="quote-card" data-char="${escapeHtml(it.char)}" data-tier="${status}">
  <div class="q-card-top"><button type="button" class="q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="查看该角色语录${attribution}">${avatarMarkup}<span class="q-char-copy"><strong>${escapeHtml(it.charName)}</strong><small>${escapeHtml([...(it.themes||[]).slice(0,2),...(attribution?["归属待核"]:[])].join(" · "))}</small></span></button></div>
  <p>「${highlightQuote(it.text,kw)}」</p>
- <footer><div class="q-card-line">${sourceMarkup(it,open)}${favoriteMarkup(it)}</div></footer></blockquote>`;
+ <footer><div class="q-card-line">${sourceMarkup(it,open)}<div class="q-card-actions">${quoteShareMarkup(it.id)}${favoriteMarkup(it)}</div></div></footer></blockquote>`;
 }
 function favoriteMarkup(it:QuoteItem){
  const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
@@ -171,7 +176,14 @@ function favoriteMarkup(it:QuoteItem){
 function render() {
 	if (!grid?.isConnected) return;
 	const focusedFavorite=(document.activeElement as HTMLElement|null)?.dataset.qfav;
-	const list = filtered();
+	const candidates=filtered();
+    const enabled=getSpoilerMode(),progress=getSpoilerProgress();
+    const list=candidates.filter(q=>isSpoilerVisible(quoteSpoilerRequirement(q),progress,enabled)||(q.id===revealedQuote&&q.id===state.quote));
+    const hidden=candidates.length-list.length;
+    const info=document.getElementById("q-spoiler-status");
+    if(info)info.textContent=hidden?"无剧透模式已隐藏 "+hidden+" 条 · 随追番或阅读进度解锁":"";
+    const reveal=document.getElementById("q-spoiler-reveal");
+    if(reveal)reveal.hidden=!(state.quote&&hidden===1);
 	const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
 	if (state.page > totalPages && (state.scope!=="favorites"||favoriteState==="ready")) state.page = totalPages;
 
@@ -223,7 +235,7 @@ function render() {
  const favStatus=document.getElementById("q-fav-status");
  if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?(favoriteIds.size>activeFavs?"收藏已同步；历史条目可在个人中心管理。":"收藏已与本账户同步。"):favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
  const emptyText=document.getElementById("q-empty-text");
- if(emptyText) emptyText.textContent=state.quote&&!isCuratedQuoteId(state.quote)?"这条历史语录已移出公开展柜。":state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
+ if(emptyText) emptyText.textContent=hidden?"这部分语录可能包含尚未阅读的剧情。":state.quote&&!isCuratedQuoteId(state.quote)?"这条历史语录已移出公开展柜。":state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
  renderPager(totalPages);
 
 	document.querySelectorAll("#scope-filter .chip").forEach((b) => {
@@ -292,12 +304,18 @@ export async function initQuotes() {
 	if(!targetGrid.isConnected || grid!==targetGrid)return;
 	// 数据就绪后才打标记
 	grid.dataset.qInit = "1";
+ revealedQuote="";
+ bindQuoteSharing(id=>{const item=allItems.find(q=>q.id===canonicalQuoteId(id));if(!item||!isCuratedQuoteId(item.id)||!visibleQuote(item))return;return {id:item.id,text:item.text,charName:item.charName,provenanceLabel:provenanceLabel(item.provenance),attributionPending:!["verified","edition"].includes(provenanceStatus(item.provenance))};},url('/quotes/'));
  grid.setAttribute("aria-busy","false");
 	document.querySelectorAll<HTMLButtonElement|HTMLSelectElement|HTMLInputElement>(".archive-quotes [data-quote-control]").forEach(el=>el.disabled=false);
 
 	// 事件（全局只绑一次；都在 document 上，不受 <main> 替换影响）
 	if (!bound) {
 		bound = true;
+  const modeChanged=()=>{revealedQuote="";if(isQuotePage()){state.page=1;render();}};
+  window.addEventListener(SPOILER_CHANGE_EVENT,modeChanged);
+  window.addEventListener("oregairu:progress-change",modeChanged);
+  document.addEventListener("click",e=>{if((e.target as HTMLElement).closest("#q-spoiler-reveal")&&isQuotePage()&&state.quote){revealedQuote=state.quote;render();}});
   document.addEventListener("change",e=>{
    const field=e.target as HTMLSelectElement;
    if(!isQuotePage())return;

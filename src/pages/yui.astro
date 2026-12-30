@@ -1,4 +1,6 @@
 ---
+import SpoilerGate from "../components/SpoilerGate.astro";
+import {articleSpoilerRequirement,quoteSpoilerRequirement} from "../scripts/spoiler-policy";
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
@@ -46,6 +48,7 @@ const PROFILE = [
 		</div>
 	</div>
 
+	<div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
 	<Live2DConsole character="yui" />
 
 	<!-- ══ 资料 ══ -->
@@ -68,13 +71,13 @@ const PROFILE = [
 			<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
 				<Icon name="fa6-solid:heart" class="text-[var(--c-pink)]" /> 性格分析
 			</h2>
-			<div class="space-y-3 text-sm leading-relaxed text-90">
+			<SpoilerGate rule={articleSpoilerRequirement("character-guide")}><div class="space-y-3 text-sm leading-relaxed text-90">
 				<p><strong class="text-[var(--c-pink-dark)]">读空气的人</strong> —— 很在意对话中的沉默和他人的反应，常主动缓和尴尬，但也会误判。</p>
 				<p><strong class="text-[var(--c-pink-dark)]">习惯性讨好</strong> —— 为了维持关系，她常推迟表达自身愿望。动画后半段，她开始正视这种做法的代价。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">其实很坚强</strong> —— 她能够在不确定的关系中继续主动联系朋友，却不意味着每一次笑容都没有代价。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">料理与点心</strong> —— 第一话的饼干委托便是她进入奉仕部的契机，日常相处也常借助这样的小事展开。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">与雪乃的友谊</strong> —— 结衣与雪乃的友谊是三人故事的一条重要主线，并不只是恋爱竞争的背景。</p>
-			</div>
+			</div></SpoilerGate>
 		</div>
 	</div>
 
@@ -89,11 +92,11 @@ const PROFILE = [
 			<div class="quote-grid">
 				{yuiQuotes.map((q) => (
 					<blockquote class="quote-card" data-char="yui">
-						<p>「{q.data.text}」</p>
+						<SpoilerGate rule={quoteSpoilerRequirement({id:quoteId(q.id),provenance:quoteAudit(q)})}><p>「{q.data.text}」</p>
 						<footer>
 							<span class="q-char">{quoteAudit(q).status === "verified" ? "官方出处已核" : quoteAudit(q).status === "edition" ? "民间译本已核" : "旧录入归属：由比滨结衣 · 待核"}</span>
 						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
-						</footer>
+						</footer></SpoilerGate>
 					</blockquote>
 				))}
 			</div>

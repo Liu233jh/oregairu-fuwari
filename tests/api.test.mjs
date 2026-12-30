@@ -19,7 +19,7 @@ import {rateLimit} from '../functions/api/_rate.js';
 const base='https://oregairu.top';
 function fixture(){
  const db=new DatabaseSync(':memory:');
- for(const file of ['0001_init.sql','0002_auth_rate_limits.sql'])db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
+ for(const file of ['0001_init.sql','0002_auth_rate_limits.sql','0008_admin_security.sql','0010_article_writing.sql'])db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
  const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return {results:db.prepare(sql).all(...vals)}},execute(){if(/^\s*SELECT/i.test(sql))return{results:db.prepare(sql).all(...vals),meta:{changes:0}};const r=db.prepare(sql).run(...vals);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.execute());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
  const env={DB,CODE_PEPPER:'local-test-only',MAIL_FROM:'site@example.invalid',RESEND_API_KEY:'no-network',TURNSTILE_SECRET:'no-network',ADMIN_EMAIL:'owner@example.invalid'};
  return {db,env};
@@ -182,15 +182,15 @@ test('administrators: no hardcoded defaults; configured role revocation takes ef
 test('editor draft/publication, authorization and profile namespace regression',async t=>{
  const {db,env}=fixture();t.after(()=>db.close());networkMock(t);
  const u=await login(env,'user@example.invalid'),a=await login(env,'owner@example.invalid');
- const body={slug:'season-1',title:'Online fixture',content:'test only',status:'draft'};
+ const body={slug:'season-1',title:'Online fixture',content:'test only',status:'draft',expectedUserId:a.user.id};
  await call(adminPosts.onRequestGet,env,'/api/admin/posts','GET',undefined,u.cookie,403);
  await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,u.cookie,403);
- await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,a.cookie);
+ const first=(await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,a.cookie)).d;
  await call(articles.onRequestGet,env,'/api/articles?slug=season-1','GET',undefined,null,404);
  await call(comments.onRequestGet,env,'/api/comments?slug=article:season-1','GET',undefined,null,404);
  await call(react,env,'/api/react','POST',{slug:'article:season-1',type:'like'},u.cookie,404);
  await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',body,a.cookie,409);
- await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',{...body,originalSlug:'season-1',status:'published'},a.cookie);
+ const published=(await call(adminPosts.onRequestPost,env,'/api/admin/posts','POST',{...body,originalSlug:'season-1',expectedArticleId:first.id,expectedRevision:first.revision,status:'published'},a.cookie)).d;
  assert.equal((await call(articles.onRequestGet,env,'/api/articles?slug=season-1','GET')).d.article.title,body.title);
  for(const slug of ['article:season-1','season-1']){
   await call(comments.onRequestPost,env,'/api/comments','POST',{slug,content:'test only'},u.cookie);
@@ -207,7 +207,7 @@ test('editor draft/publication, authorization and profile namespace regression',
  }
  await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},a.cookie,403,{origin:'https://evil.invalid'});
  await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},u.cookie,403);
- await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1'},a.cookie);
+ await call(adminPosts.onRequestDelete,env,'/api/admin/posts','DELETE',{slug:'season-1',expectedUserId:a.user.id,expectedArticleId:published.id,expectedRevision:published.revision},a.cookie);
  const {d}=await call(activity,env,'/api/my-activity','GET',undefined,u.cookie);
  assert.equal(d.likes.find(r=>r.slug==='article:season-1').href,null);
  assert.equal(d.likes.find(r=>r.slug==='article:season-1').available,false);

@@ -181,3 +181,26 @@ test('mail reject does not leave a challenge; ambiguous delivery can be verified
  db.prepare("UPDATE users SET role='user' WHERE id=1").run();env.ADMIN_EMAIL='alice@example.invalid';await confirm('alice',undefined,403);
  assert.equal(n('users','id=1'),1);
 });
+
+// Additive progress table is optional for old releases; exercise real guarded
+// account deletion on a migrated legacy database with foreign keys disabled.
+test('confirmed account deletion transaction removes own cloud progress only',async t=>{
+ const {db,n,requestCode,confirm}=await fixture(t,{legacy:true,foreignKeys:false});
+ db.exec(readFileSync(new URL('../migrations/0009_member_progress.sql',import.meta.url),'utf8'));
+ db.exec("INSERT INTO member_progress(user_id,enabled,checked) VALUES(1,1,'[]'),(2,1,'[]')");
+ await requestCode();await confirm();
+ assert.equal(n('member_progress','user_id=1'),0);assert.equal(n('member_progress','user_id=2'),1);
+ assert.throws(()=>db.exec("INSERT INTO member_progress(user_id,enabled) VALUES(1,1)"),/account no longer exists/);
+});
+
+test('former administrator deletion clears only owner-private recovery drafts on a legacy FK-off database',async t=>{
+ const {db,n,requestCode,confirm}=await fixture(t,{legacy:true,foreignKeys:false});
+ db.exec(readFileSync(new URL('../migrations/0010_article_writing.sql',import.meta.url),'utf8'));
+ db.prepare("INSERT INTO article_workspaces(id,owner_id,slug,title,description,tags,content) VALUES(?,?,'test','draft','','','private')").run('a'.repeat(32),1);
+ db.prepare("INSERT INTO article_workspaces(id,owner_id,slug,title,description,tags,content) VALUES(?,?,'test','draft','','','other private')").run('b'.repeat(32),2);
+ db.exec("INSERT INTO articles(slug,title,content,status) VALUES('public-fixture','Public fixture','Public text','published')");
+ const articles=n('articles'),versions=n('article_versions');
+ await requestCode();await confirm();
+ assert.equal(n('article_workspaces','owner_id=1'),0);assert.equal(n('article_workspaces','owner_id=2'),1);
+ assert.equal(n('articles'),articles);assert.equal(n('article_versions'),versions);
+});

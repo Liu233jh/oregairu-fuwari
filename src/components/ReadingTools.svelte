@@ -2,21 +2,30 @@
  import { onMount, tick } from 'svelte';
  import { articleProgress, activeArticleHeading } from '../scripts/article-reader-state';
  import '../styles/article-reading.css';
+ import {subscribeProgress,recordReading} from '../scripts/progress-sync';
 
  let root, tocButton, entries=[], headings=[], body, shell;
  let ready=false, expanded=false, focusMode=false, progress=0, active=-1;
- let frame=0;
+ let frame=0,slug='',saved=0,historyTimer,readState=null,interacted=false;
+ const articleSlug=()=>{const path=location.pathname.match(/\/posts\/([^/]+)\/?$/);try{return path?decodeURIComponent(path[1]):location.pathname.endsWith('/articles/')?'article:'+(new URLSearchParams(location.search).get('slug')||''):''}catch{return ''}};
+ function scheduleFootprint(){
+  if(!interacted||!slug||!readState||readState.loading||readState.busy||readState.error||progress<5||progress<=saved||(progress!==100&&progress-saved<5)||document.hidden||!body?.getClientRects().length)return;
+  clearTimeout(historyTimer);historyTimer=setTimeout(()=>{if(body?.getClientRects().length&&readState&&!readState.busy&&!readState.loading&&!readState.error)void recordReading(slug,progress)},1600);
+ }
+ function onScroll(){interacted=true;schedule()}
+ function resume(){if(!body||saved<=0)return;const rect=body.getBoundingClientRect(),top=readTop(),target=window.scrollY+rect.top-top+Math.max(0,rect.height-(readBottom()-top))*saved/100;window.scrollTo({top:Math.max(0,target),behavior:reduced()?'instant':'smooth'})}
+
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const readTop=()=>Math.max(16,root?.getBoundingClientRect().bottom+12 || 80);
  const readBottom=()=>window.innerHeight-20;
 
  function update(){
   frame=0;
-  if(!body?.isConnected)return;
+  if(!body?.isConnected||!body.getClientRects().length)return;
   const rect=body.getBoundingClientRect();
   const top=readTop();
   const nextProgress=articleProgress(rect.top,rect.bottom,top,readBottom());
-  if(progress!==nextProgress)progress=nextProgress;
+  if(progress!==nextProgress){progress=nextProgress;scheduleFootprint()}
   const nextActive=activeArticleHeading(headings.map(h=>h.getBoundingClientRect().top),top+10);
   if(active!==nextActive)active=nextActive;
  }
@@ -66,10 +75,11 @@
   shell=root?.closest('[data-reader-shell]');
   body=shell?.querySelector('[data-reader-content]');
   if(!shell||!body)return;
-  resolve();
+  slug=articleSlug();resolve();
+  const unsubscribe=subscribeProgress(s=>{const previous=readState;readState=s;saved=s.reading.find(r=>r.slug===slug)?.percent||0;if(previous&&previous.userId!==s.userId){interacted=false;clearTimeout(historyTimer)} });
   const controller=new AbortController();
   const opts={passive:true,signal:controller.signal};
-  window.addEventListener('scroll',schedule,opts);
+  window.addEventListener('scroll',onScroll,opts);
   window.addEventListener('resize',schedule,opts);
   window.addEventListener('hashchange',schedule,opts);
   document.addEventListener('pointerdown',onOutside,opts);
@@ -82,7 +92,7 @@
   const detach=()=>{if(!root?.isConnected)cleanup()};
   let disposed=false;
   function cleanup(){
-   if(disposed)return;disposed=true;
+   if(disposed)return;disposed=true;unsubscribe();clearTimeout(historyTimer);
    controller.abort();observer?.disconnect();if(frame)cancelAnimationFrame(frame);
    if(shell)delete shell.dataset.readerFocus;
    document.removeEventListener('swup:content:replace',detach);
@@ -102,6 +112,7 @@
    <strong class="reader-percent">{progress}%</strong>
   </div>
   <div class="reader-actions">
+   {#if saved>0&&saved<100}<button type="button" class="reader-button" on:click={resume}>继续阅读 {saved}%</button>{/if}
    {#if entries.length}
     <button type="button" bind:this={tocButton} class="reader-button" aria-expanded={expanded} aria-controls="spring-reader-toc" on:click={()=>expanded=!expanded}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/></svg><span>目录</span>

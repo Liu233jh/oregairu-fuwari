@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 const root='dist/client';
 const read=p=>readFileSync(join(root,p),'utf8');
-const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','gallery/index.html','changelog/index.html','articles/index.html','privacy/index.html','rules/index.html','me/index.html','me/security/index.html','admin/index.html','admin/panel/index.html','guestbook/index.html','commissions/index.html','admin/commissions/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
+const required=['index.html','2/index.html','archive/index.html','works/index.html','club/index.html','quotes/index.html','character/index.html','yui/index.html','iroha/index.html','about/index.html','gallery/index.html','changelog/index.html','articles/index.html','privacy/index.html','rules/index.html','me/index.html','me/security/index.html','me/progress/index.html','admin/index.html','admin/panel/index.html','guestbook/index.html','commissions/index.html','admin/commissions/index.html','quotes-data.json','pagefind/pagefind.js','sitemap-index.xml','robots.txt','rss.xml'];
 for(const path of required)assert.ok(existsSync(join(root,path)),path+' missing');
 const sourcePosts=readdirSync('src/content/posts').filter(p=>p.endsWith('.md'));
 for(const p of sourcePosts)assert.ok(existsSync(join(root,'posts',p.slice(0,-3),'index.html')),p+' missing');
@@ -35,11 +35,11 @@ assert.doesNotMatch(home,/<div id="content-wrapper"[^>]+onload-animation/,'Hero 
 
 // The main route marker must exist before the legacy sidebar is parsed.
 // This is a first-paint invariant, independent of client JS.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html','posts/core-concepts/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','me/progress/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html','posts/core-concepts/index.html']){
  const html=read(path);
  const start=html.match(/<main\b[^>]*id="swup-container"[^>]*>/)?.[0];
  assert.ok(start,path+' missing Swup main');
- const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html'].includes(path);
+ const exhibit=['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','me/progress/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html'].includes(path);
  assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
  assert.ok(start.includes('data-home="'+String(path==='index.html')+'"'),path+' incorrect SSR full-bleed marker');
  assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
@@ -48,7 +48,7 @@ for(const path of ['index.html','works/index.html','club/index.html','articles/i
 }
 // Performance invariants: exhibits omit the hidden historical profile entirely,
  // and a visitor who is only browsing does not eagerly import Pagefind.
-for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html']){
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','about/index.html','gallery/index.html','changelog/index.html','me/index.html','me/security/index.html','me/progress/index.html','admin/index.html','admin/panel/index.html','admin/commissions/index.html','character/index.html','yui/index.html','iroha/index.html']){
  const html=read(path);
  assert.doesNotMatch(html,/Profile Image of the Author|id="club-guide-heading"/,'Hidden sidebar transferred on '+path);
  assert.doesNotMatch(html,/DOMContentLoaded[^<]{0,30}loadPagefind|const pagefind = await import\(scriptUrl\)/,'Eager pagefind init on '+path);
@@ -145,14 +145,14 @@ assert.match(club,/<div[^>]+id="l2d-loading"[^>]*hidden/,'Fast entry must not sh
 assert.doesNotMatch(club,/<link[^>]+rel="preload"[^>]+href="[^"]*live2d\//,'Club must not preload any Live2D resources before activation');
 for(const character of ['yukino','yui','iroha']) assert.ok(club.includes('data-character="'+character+'"'),'Club stage missing '+character+' selector');
 assert.doesNotMatch(home,/href="\/oregairu-fuwari\//);
-for(const p of ['admin/index.html','admin/panel/index.html','me/index.html','me/security/index.html','commissions/index.html','admin/commissions/index.html']){
+for(const p of ['admin/index.html','admin/panel/index.html','me/index.html','me/security/index.html','me/progress/index.html','commissions/index.html','admin/commissions/index.html']){
  assert.match(read(p),/name="robots" content="noindex, nofollow"/);
 }
 for(const p of ['robots.txt','sitemap-index.xml','rss.xml'])assert.ok(read(p).includes('https://oregairu.top/'),p+' wrong origin');
 for(const z of readdirSync(root).filter(p=>/^sitemap-\d+\.xml$/.test(p))){
  const text=read(z);
  assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/qa\//);
- assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/security)?|commissions)\/?<\/loc>/);
+ assert.doesNotMatch(text,/<loc>https:\/\/oregairu\.top\/(?:admin(?:\/(?:panel|commissions))?|me(?:\/[^/]+)*|commissions)\/?<\/loc>/);
 }
 for(const [path,color] of [['character','#62b6ff'],['yui','#f77fa8'],['iroha','#f0c04a']]){
  const markup=read(path+'/index.html');

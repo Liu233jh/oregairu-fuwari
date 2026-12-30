@@ -1,15 +1,15 @@
 <script lang="ts">
- import { onMount } from "svelte";
+ import { onMount,tick } from "svelte";
  import { seasons, volumes, milestones, episodeKeys, volumeKeys } from "../data/works-timeline";
  import { url } from "../utils/url-utils";
+ import {subscribeProgress,setWatchProgress,refreshProgress,useLocalProgress,type ProgressState} from "../scripts/progress-sync";
  import novelCovers from "../data/novel-covers.json";
- const storageKey="oregairu:watch-progress:v1";
- const validKeys=new Set([...episodeKeys,...volumeKeys]);
+ let syncState:ProgressState;
  let checked=new Set<string>();
  let tab:"anime"|"novel"="anime";
- let ready=false, resetPending=false, storageFailed=false;
+ let mounted=false, ready=false, resetPending=false, storageFailed=false;
  let done=0, total=41, percent=0, nextKey:string|undefined, nextName="", nextAnchor="";
- const persisted=(raw:string|null)=>{try{const x=JSON.parse(raw||"[]");return new Set<string>(Array.isArray(x)?x.filter((x):x is string=>typeof x==="string"&&validKeys.has(x)):[])}catch{return new Set<string>()}};
+
  const keys=(t:"anime"|"novel")=>t==="anime"?episodeKeys:volumeKeys;
  const num=(ids:readonly string[], state:Set<string>)=>ids.filter(k=>state.has(k)).length;
  const seasonKeys=(id:string,count:number)=>Array.from({length:count},(_,i)=>id+"-"+(i+1));
@@ -18,10 +18,10 @@
  $: percent=Math.round(done/total*100);
  $: nextKey=keys(tab).find(k=>!checked.has(k));
  $: { if(!nextKey){nextName=tab==="anime"?"全部看完啦！":"全部读完啦！";nextAnchor="";}else if(nextKey.startsWith("v-")){nextName="第 "+nextKey.slice(2)+" 卷";nextAnchor="novel-books";}else{const season=seasons.find(s=>nextKey===s.ova.id||nextKey?.startsWith(s.id+"-"));nextName=season?(nextKey===season.ova.id?season.ova.title:"第 "+season.id.slice(1)+" 季 · 第 "+nextKey.split("-")[1]+" 话"):"";nextAnchor=season?.id||"";} }
- function save(){try{localStorage.setItem(storageKey,JSON.stringify([...checked]));storageFailed=false;}catch{storageFailed=true;}}
- function toggle(k:string){const n=new Set(checked);n.has(k)?n.delete(k):n.add(k);checked=n;save();}
- function setAll(ids:readonly string[]){const n=new Set(checked), all=ids.every(k=>n.has(k));ids.forEach(k=>all?n.delete(k):n.add(k));checked=n;save();}
- function reset(){if(!resetPending){resetPending=true;return}const n=new Set(checked);keys(tab).forEach(k=>n.delete(k));checked=n;resetPending=false;save();}
+ async function change(ids:readonly string[],active:boolean){storageFailed=!(await setWatchProgress([...ids],active));}
+ function toggle(k:string){void change([k],!checked.has(k));}
+ function setAll(ids:readonly string[]){void change(ids,!ids.every(k=>checked.has(k)));}
+ function reset(){if(!resetPending){resetPending=true;return}void change(keys(tab),false);resetPending=false;}
  function go(){if(!nextAnchor)return;document.getElementById(nextAnchor)?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
  // Warm just the first phone row after idle or clear intent. The remote
  // Local and versioned; warm only likely next assets, not third-party URLs.
@@ -41,10 +41,11 @@
  function cancelWarmSchedule(){if(warmTimer!==undefined){clearTimeout(warmTimer);warmTimer=undefined}if(idleId!==undefined&&"cancelIdleCallback" in window){window.cancelIdleCallback(idleId);idleId=undefined}}
  function choose(t:"anime"|"novel"){if(t==="novel")cancelWarmSchedule();tab=t;resetPending=false}
  onMount(()=>{
-  try{checked=persisted(localStorage.getItem(storageKey));}catch{storageFailed=true;}ready=true;
-  const change=(e:StorageEvent)=>{if(e.key===storageKey)checked=persisted(e.newValue);};window.addEventListener("storage",change);
+  mounted=true;
+  if(new URLSearchParams(location.search).get("view")==="novel"){choose("novel");void tick().then(()=>{const hash=location.hash.slice(1);if(hash==="novel-books"||hash.startsWith("volume-"))document.getElementById(hash)?.scrollIntoView({block:"start"})});}
+  const unsubscribe=subscribeProgress(s=>{syncState=s;checked=new Set(s.checked);ready=!s.loading&&!s.busy&&!s.error;});
   warmTimer=setTimeout(()=>{if("requestIdleCallback" in window){idleId=window.requestIdleCallback(warmFirstRow,{timeout:1200})}else warmFirstRow()},450);
-  return()=>{window.removeEventListener("storage",change);cancelWarmSchedule();warmImages=[];};
+  return()=>{unsubscribe();cancelWarmSchedule();warmImages=[];};
  });
 </script>
 
@@ -64,14 +65,15 @@
    </div>
   </header>
   <div class="viewer-desk">
-   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button disabled={!ready} class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button disabled={!ready} class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")} on:pointerenter={warmFirstRow} on:focus={warmFirstRow}><strong>原著书架</strong><span>18 卷</span></button></div></div>
+   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button disabled={!mounted} class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button disabled={!mounted} class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")} on:pointerenter={warmFirstRow} on:focus={warmFirstRow}><strong>原著书架</strong><span>18 卷</span></button></div></div>
    <div class="progress-panel" aria-busy={!ready}>
-    <div class="progress-main"><div class="progress-heading"><h3>{tab==="anime"?"我的追番进度":"我的原著进度"}</h3><strong>{done}<span> / {total} {tab==="anime"?"话":"卷"}</span></strong><span class="progress-percent">{ready?percent:0}%</span></div><div class="track" role="progressbar" aria-valuenow={done} aria-valuemin="0" aria-valuemax={total} aria-label="完成进度"><span style="width:{percent}%"></span></div><p class="next">下一站：<strong>{nextName}</strong> <span>· 仅保存在当前浏览器</span></p></div>
-    <div class="progress-actions">{#if nextAnchor}<button disabled={!ready} class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button disabled={!ready} class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button disabled={!ready} class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
+    <div class="progress-main"><div class="progress-heading"><h3>{tab==="anime"?"我的追番进度":"我的原著进度"}</h3><strong>{done}<span> / {total} {tab==="anime"?"话":"卷"}</span></strong><span class="progress-percent">{ready?percent:0}%</span></div><div class="track" role="progressbar" aria-valuenow={done} aria-valuemin="0" aria-valuemax={total} aria-label="完成进度"><span style="width:{percent}%"></span></div><p class="next">下一站：<strong>{nextName}</strong> <span>· {syncState?.enabled?"已开启账号同步":"仅保存在当前浏览器"} <a href={url("/me/progress/")}>同步设置 ↗</a></span></p></div>
+    <div class="progress-actions">{#if nextAnchor}<button disabled={!mounted} class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button disabled={!ready} class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button disabled={!ready} class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
    </div>
   </div>
  </div>
- {#if storageFailed}<p class="warning">此浏览器无法保存进度，当前会话仍可使用。</p>{/if}
+ {#if syncState?.loading}<p class="warning" role="status">正在确认同步状态… <button on:click={useLocalProgress}>先用本机记录</button></p>{/if}
+ {#if storageFailed||syncState?.error}<p class="warning">{syncState?.error||"未能保存进度。"} <button on:click={()=>{storageFailed=false;void refreshProgress()}}>重试</button> <button on:click={()=>{storageFailed=false;useLocalProgress()}}>仅使用本机</button></p>{/if}
  {#if tab==="anime"}
   <div class="timeline-caption"><span>RELEASE ORDER / 2013 — 2023</span><span>三季 · 三部 OVA · 41 话</span></div>
   <div class="rail">
@@ -99,7 +101,7 @@
    <div class="shelf-head"><div><p class="kicker">MAIN SERIES / GAGAGA BUNKO</p><h3>原著卷册收藏架</h3><p>日本原版 18 卷 · 点击封面标记已读，正卷与番外独立记录。</p></div><button disabled={!ready} on:click={()=>setAll(volumeKeys)}>{done===total?"取消全选":"标记全部"}</button></div>
    <div class="books">
     {#each volumes as v,i}
-     <div class="book-slot">
+     <div class="book-slot" id={"volume-"+v}>
       <button disabled={!ready} class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
        <span class="cover-frame">
         <span class="cover-placeholder" aria-hidden="true"><small>{v.includes(".5")?"EXTRA":"NOVEL"}</small><strong>{v}</strong><small>GAGAGA BUNKO</small></span>
@@ -119,6 +121,7 @@
 </section>
 <style>
  button:disabled{cursor:wait;opacity:.78}
+ .book-slot{scroll-margin-top:6rem}
  .timeline{--ink:#367cb5;--edge:color-mix(in oklab,var(--primary) 18%,var(--line-divider));margin:.65rem 0 1.8rem;min-width:0}
  :global(.dark) .timeline{--ink:#a2cffa}
  .archive-opening{border:1px solid var(--edge);border-radius:1.15rem;overflow:hidden;background:var(--card-bg)}

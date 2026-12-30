@@ -1,4 +1,6 @@
 ---
+import SpoilerGate from "../components/SpoilerGate.astro";
+import {articleSpoilerRequirement,quoteSpoilerRequirement} from "../scripts/spoiler-policy";
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
@@ -46,6 +48,7 @@ const PROFILE = [
 		</div>
 	</div>
 
+	<div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
 	<Live2DConsole character="yukino" />
 
 	<!-- ══ 资料 ══ -->
@@ -68,13 +71,13 @@ const PROFILE = [
 			<h2 class="text-xl font-bold mb-4 flex items-center gap-2">
 				<Icon name="fa6-solid:heart" class="text-[var(--c-pink)]" /> 性格分析
 			</h2>
-			<div class="space-y-3 text-sm leading-relaxed text-90">
+			<SpoilerGate rule={articleSpoilerRequirement("character-guide")}><div class="space-y-3 text-sm leading-relaxed text-90">
 				<p><strong class="text-[var(--c-blue-deep)]">冷静理性</strong> —— 习惯先厘清问题和责任，但严谨并不等于没有情感。她有时也会因关系而犹豫。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">毒舌但正直</strong> —— 她不轻易迎合别人，犀利的判断也可能让对方觉得难以接近。</p>
 				<p><strong class="text-[var(--c-pink-dark)]">隐性温柔</strong> —— 在协助结衣和参与奉仕部活动时，她常以行动而非直白表态表达关心。</p>
 				<p><strong class="text-[var(--c-pink-dark)]">傲娇</strong> —— 面对亲近与感谢时，她往往维持克制的说话方式，这使一些温柔不易被察觉。</p>
 				<p><strong class="text-[var(--c-blue-deep)]">对自己严苛</strong> —— 对能力和责任要求很高，后期舞会故事也让这种自我要求受到挑战。</p>
-			</div>
+			</div></SpoilerGate>
 		</div>
 	</div>
 
@@ -88,11 +91,11 @@ const PROFILE = [
 		<div class="quote-grid">
 			{yukinoQuotes.map((q) => (
 				<blockquote class="quote-card" data-char="yukino">
-					<p>「{q.data.text}」</p>
+					<SpoilerGate rule={quoteSpoilerRequirement({id:quoteId(q.id),provenance:quoteAudit(q)})}><p>「{q.data.text}」</p>
 					<footer>
 						<span class="q-char">{quoteAudit(q).status === "verified" ? "官方出处已核" : quoteAudit(q).status === "edition" ? "民间译本已核" : "旧录入归属：雪之下雪乃 · 待核"}</span>
 						<a class="text-xs text-50 link-underline" href={url("/quotes/?quote="+encodeURIComponent(quoteId(q.id)))}>出处详情 ↗</a>
-					</footer>
+					</footer></SpoilerGate>
 				</blockquote>
 			))}
 		</div>

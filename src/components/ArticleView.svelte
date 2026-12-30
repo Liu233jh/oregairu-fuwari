@@ -1,11 +1,12 @@
 <script>
+ import {articleSpoilerRequirement} from '../scripts/spoiler-policy';
  import { onMount } from 'svelte';
  import { url } from '../utils/url-utils';
  import {articleDate,articleSortTime} from '../scripts/article-date';
  import Comments from './Comments.svelte';
  import ArticleActions from './LikeButton.svelte';
  import ReadingTools from './ReadingTools.svelte';
- import {parseOnlineArticle} from '../scripts/article-reader-state';
+ let OnlineArticleBody=null;
  export let staticPosts=[];
  export let journalImage="",featureImage="";
  let articles=[],article=null,loading=true,error='',slug='',keyword='',filter='all';
@@ -21,22 +22,26 @@
  try{
   const r=await fetch(url('/api/articles'+(slug?'?slug='+encodeURIComponent(slug):'')));
   if(!r.ok)throw new Error('not available');
-  const d=await r.json();if(slug)article=d.article;else articles=d.articles||[];
+  const d=await r.json();if(slug){OnlineArticleBody=(await import('./OnlineArticleBody.svelte')).default;article=d.article;}else articles=d.articles||[];
  }catch{error=slug?'该文章不存在或暂时不可访问。':'在线文章暂时无法加载，已收录的专栏仍可阅读。'}finally{loading=false}});
 </script>
 {#if slug}
  {#if loading}<section class="card-base p-8 text-center">正在加载文章…</section>
  {:else if article}
+ <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
+ <div data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(article.slug,"online"))} data-spoiler-main="true">
+ <div data-spoiler-content>
  <article class="card-base p-6 md:p-10" data-reader-shell style="border-radius:var(--radius-large)">
   <a class="exhibit-link" href={url('/articles/')} data-no-swup>← 返回春学专栏</a>
   <h1 class="text-3xl md:text-4xl font-bold mt-3 mb-3 leading-snug">{article.title}</h1>
   {#if article.description}<p class="opacity-70 mb-2">{article.description}</p>{/if}
   <div class="flex flex-wrap gap-2 mb-6">{#each tagList(article.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div>
   <ReadingTools />
-  <div class="body" data-reader-content>{#each parseOnlineArticle(article.content) as block}{#if block.kind==='heading'}<svelte:element this={'h'+block.depth} id={block.id}>{block.text}</svelte:element>{:else}<p>{block.text}</p>{/if}{/each}</div>
+  <div class="body" data-reader-content><svelte:component this={OnlineArticleBody} content={article.content}/></div>
  </article>
  <ArticleActions slug={'article:'+article.slug} />
  <Comments slug={'article:'+article.slug} />
+ </div><div data-spoiler-placeholder class="spoiler-note">在线新文没有明确的剧透范围，暂时隐藏。 <button type="button" data-spoiler-reveal>仅查看此文</button> <a href="/articles/">返回专栏</a></div></div>
  {:else}<section class="card-base p-8"><h1 class="text-xl font-bold">{error}</h1><a class="exhibit-link" href={url('/articles/')} data-no-swup>← 返回专栏</a></section>{/if}
 {:else}
  <div class="journal-page">
@@ -50,6 +55,7 @@
    <span class="masthead-mark" aria-hidden="true">OREGAIRU<br/>FAN ARCHIVE / JOURNAL</span>
   </header>
 
+  <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><a href="/works/">调整进度 ↗</a></div>
   <div class="journal-toolbar">
    <div class="journal-controls">
     <div class="filters" aria-label="文章来源">{#each [{k:'all',name:'全部'},{k:'static',name:'馆藏文章'},{k:'online',name:'站长新文'}] as tab}<button type="button" aria-pressed={filter===tab.k} on:click={()=>filter=tab.k}>{tab.name}</button>{/each}</div>
@@ -65,24 +71,24 @@
      {#if featureImage}<img src={featureImage} alt="" loading="lazy"/>{/if}
      <div class="feature-mark"><span>EDITOR’S PICK</span><strong>本期推荐</strong><small>READING SELECTION</small></div>
     </div>
-    <a class="feature-story" href={featured.href} data-no-swup={featured.kind==='online'?'true':undefined}>
+    <a class="feature-story" href={featured.href} data-no-swup={featured.kind==='online'?'true':undefined} data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(featured.slug,featured.kind))} data-spoiler-safe={String(articleSpoilerRequirement(featured.slug,featured.kind).kind==="safe")}><div data-spoiler-content>
      <div class="entry-meta"><span class="entry-category" data-topic={topic(featured)}>{featured.category||'站长新文'}</span><span>{articleDate(featured.created_at)}</span></div>
      <h2>{featured.title}</h2>
      {#if featured.description}<p>{featured.description}</p>{/if}
      <div class="feature-bottom"><div class="entry-tags">{#each tagList(featured.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div><span class="read-link">阅读全文 ↗</span></div>
-    </a>
+    </div><div data-spoiler-placeholder>含未读剧情 · 打开后可确认阅读 ↗</div></a>
    </section>
   {/if}
   {#if readingList.length}
    <div class="list-heading"><div><span>{featured?'ON THE SHELF':'SEARCH & FILTER'}</span><h2>{featured?'更多文章':keyword.trim()?'搜索结果':filter==='static'?'馆藏文章':filter==='online'?'站长新文':'全部文章'}</h2></div><small>{readingList.length} / ARTICLES</small></div>
    <div class="journal-list">
     {#each readingList as a (a.kind+':'+a.slug)}
-     <a class="entry" href={a.href} data-no-swup={a.kind==='online'?'true':undefined}>
+     <a class="entry" href={a.href} data-no-swup={a.kind==='online'?'true':undefined} data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(a.slug,a.kind))} data-spoiler-safe={String(articleSpoilerRequirement(a.slug,a.kind).kind==="safe")}><div data-spoiler-content>
       <div class="entry-meta"><span class="entry-category" data-topic={topic(a)}>{a.category||(a.kind==='online'?'站长新文':'馆藏文章')}</span><span class="entry-date">{articleDate(a.created_at)}</span></div>
       <h3>{a.title}</h3>
       {#if a.description}<p>{a.description}</p>{/if}
       <div class="entry-bottom"><div class="entry-tags">{#each tagList(a.tags) as t}<span class="tag">{t.trim()}</span>{/each}</div><span class="entry-arrow" aria-hidden="true">↗</span></div>
-     </a>
+     </div><div data-spoiler-placeholder>含未读剧情 · 打开后可确认阅读 ↗</div></a>
     {/each}
    </div>
   {/if}
@@ -160,6 +166,4 @@
   .entry{padding:.8rem .9rem}.entry h3{font-size:1.02rem}
  }
  @media(prefers-reduced-motion:reduce){.entry{transition:none}}
- .body p{line-height:2;margin-bottom:1.1rem;white-space:pre-wrap}
- .body h2{font-size:1.5rem;font-weight:800;margin:1.8rem 0 .8rem}.body :is(h3,h4){font-size:1.22rem;font-weight:750;margin:1.5rem 0 .65rem}
 </style>

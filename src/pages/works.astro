@@ -1,4 +1,5 @@
 ---
+import {articleSpoilerRequirement} from "../scripts/spoiler-policy";
 import WorksTimeline from "../components/WorksTimeline.svelte";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { url } from "../utils/url-utils";
@@ -13,8 +14,8 @@ const groups = [
 <MainGridLayout exhibit={true} title="作品档案" description="春物作品导读、三季编年、人物与核心概念">
  <div class="exhibit-page exhibit-content">
   <a class="exhibit-link" href={url("/")}>首页 / 作品档案</a>
-  <WorksTimeline client:load />
-  {groups.map(g=><section class="exhibit-section"><h2>{g.title}</h2><div class="exhibit-reading">{g.ids.map(id=>{const p=posts.find(p=>p.slug===id);return p&&<a href={url("/posts/"+p.slug+"/")}><small>{p.data.category}</small><strong>{p.data.title}</strong><p>{p.data.description}</p></a>})}</div></section>)}
+  <div class="spoiler-tools"><button type="button" data-spoiler-toggle aria-pressed="false">无剧透模式：关闭</button><span>开启后，根据阅读或追番进度隐藏后续剧情；来源不明的内容需单独确认。</span></div><WorksTimeline client:load />
+  {groups.map(g=><section class="exhibit-section"><h2>{g.title}</h2><div class="exhibit-reading">{g.ids.map(id=>{const p=posts.find(p=>p.slug===id);return p&&<a href={url("/posts/"+p.slug+"/")} data-spoiler-rule={JSON.stringify(articleSpoilerRequirement(p.slug))} data-spoiler-safe={String(articleSpoilerRequirement(p.slug).kind==="safe")}><span data-spoiler-content><small>{p.data.category}</small><strong>{p.data.title}</strong><p>{p.data.description}</p></span><span data-spoiler-placeholder>含后续剧情 · 打开后可确认阅读 ↗</span></a>})}</div></section>)}
   <a class="exhibit-link" href={url("/articles/")}>全部春学专栏 →</a>
  </div>
 </MainGridLayout>

@@ -44,6 +44,7 @@ https://preview.oregairu.top/hero-wallpapers/v1/*
 
 /me/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
 /admin/*
   X-Robots-Tag: noindex, nofollow
 /commissions/*
