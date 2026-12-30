@@ -9,6 +9,7 @@
  const signature=v=>JSON.stringify([v.slug,v.title,v.description,v.tags,v.content]);
  const normalize=v=>({slug:String(v?.slug||''),title:String(v?.title||''),description:String(v?.description||''),tags:String(v?.tags||''),content:String(v?.content||'')});
  let alive=false,loadEpoch=0,generation=0,historyEpoch=0,identity=null,autosaveSerial=0;
+ let listFilter='all',deepLinkDone=false,entryStatus='',entrySlug='';
  let loading=true,loadError='',draftListError='',user=null,articles=[],drafts=[],maxDrafts=30;
  let title='',slug='',description='',tags='',content='',originalSlug='',articleId=null,baseRevision=null,articleStatus='';
  let workspaceId='',workspaceRevision=0,savedSignature=signature(empty()),savedAt=0,manualBaseline=signature(empty()),syncState='idle',syncError='',syncing=false,syncPromise=null;
@@ -19,6 +20,7 @@
  $: contentSignature=signature(form);
  $: dirty=contentSignature!==savedSignature;
  $: articleDirty=contentSignature!==manualBaseline;
+ $: visibleArticles=articles.filter(a=>listFilter==='all'||a.status===listFilter);
  $: currentArticle=articleId?articles.find(a=>a.id===articleId):null;
  $: baseOutdated=!!(articlesReady&&articleId&&(!currentArticle||currentArticle.revision!==baseRevision));
  $: if(alive&&user?.role==='admin'&&dirty&&!busy) schedule(contentSignature);
@@ -63,7 +65,13 @@
    const uid=next.id,serial=autosaveSerial;
    const [posts,recovery]=await Promise.all([api('/api/admin/posts'),api('/api/admin/writing-drafts')]);
    if(!alive||token!==loadEpoch||uid!==user?.id)return;
-   if(posts.r.ok){articles=Array.isArray(posts.d.articles)?posts.d.articles:[];articlesReady=true;}
+   if(posts.r.ok){articles=Array.isArray(posts.d.articles)?posts.d.articles:[];articlesReady=true;
+    if(!deepLinkDone){
+     deepLinkDone=true;
+     if(entrySlug){const a=articles.find(row=>row.slug===entrySlug);if(a){setEditor(a,{articleId:a.id,baseRevision:a.revision,baseSlug:a.slug,status:a.status,covered:true});await focusEditor();}else errorMsg='所选文章已不存在。';}
+     else if(entryStatus){listFilter=entryStatus;await tick();document.getElementById('saved-articles')?.scrollIntoView({block:'start',behavior:'auto'});}
+    }
+   }
    else{articlesReady=false;loadError=posts.d.error||'暂时无法读取文章';}
    if(recovery.r.ok){
     const rows=Array.isArray(recovery.d.drafts)?recovery.d.drafts:[];
@@ -282,7 +290,7 @@
   return beforeSwitch(async()=>{setEditor({...v,slug:link},{articleId:id,baseRevision:revision,baseSlug:link,status,covered:false,manualBaseline:baseline});msg='已在编辑器恢复版本 '+v.revision+' 的文字。请检查后手动保存或发布。';await focusEditor();});
  }
  onMount(()=>{
-  alive=true;void load();
+  alive=true;const params=new URLSearchParams(location.search);const wanted=params.get('status');entryStatus=['all','published','draft'].includes(wanted)?wanted:'';entrySlug=params.get('edit')||'';void load();
   const auth=e=>{
    const next=e.detail?.user??null;
    if(!next||next.role!=='admin'||next.id!==identity){resetPrivate();user=next;identity=next?.id??null;}
@@ -389,15 +397,16 @@
   {/each}
   {#if !drafts.length&&!draftListError}<p class="muted">还没有自动保存的恢复稿。开始写作后会出现在这里。</p>{/if}
  </section>
- <section aria-label="已保存文章">
-  <h2 class="font-bold text-lg mt-8 mb-3">已发布 / 草稿 <span class="text-sm font-normal opacity-60">{articles.length} 篇</span></h2>
-  {#each articles as a (a.id)}
+ <section aria-label="已保存文章" id="saved-articles" style="scroll-margin-top:6rem">
+  <div class="section-head mt-8 mb-3"><h2 class="font-bold text-lg">已发布 / 草稿 <span class="text-sm font-normal opacity-60">{visibleArticles.length} 篇</span></h2><a class="ghost small" href="/admin/panel/">← 站长后台</a></div>
+  <div class="flex flex-wrap gap-2 mb-3" aria-label="筛选文章状态">{#each [['all','全部'],['published','已发布'],['draft','草稿']] as [key,label]}<button type="button" class={listFilter===key?'primary':'ghost'} aria-pressed={listFilter===key} on:click={()=>listFilter=key}>{label}</button>{/each}</div>
+  {#each visibleArticles as a (a.id)}
    <div class="row">
     <span class="min-w-0"><b class="truncate block">{a.title}</b><small>{a.slug} · v{a.revision}</small></span>
     <span class="row-actions"><span class="badge" class:draft={a.status!=='published'}>{a.status==='published'?'已发布':'草稿'}</span><button class="ghost small" disabled={busy} on:click={()=>edit(a)}>编辑</button><button class="ghost small danger" disabled={busy} on:click={()=>del(a)}>删除</button></span>
    </div>
   {/each}
-  {#if loadError}<p class="error-msg" role="alert">{loadError} <button class="ghost small" on:click={load}>重试</button></p>{:else if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
+  {#if loadError}<p class="error-msg" role="alert">{loadError} <button class="ghost small" on:click={load}>重试</button></p>{:else if !visibleArticles.length}<p class="opacity-50 py-4 text-center">{listFilter==='draft'?'还没有草稿':listFilter==='published'?'还没有已发布文章':'还没有在线文章，写第一篇吧'}</p>{/if}
  </section>
 </section>
 {/if}

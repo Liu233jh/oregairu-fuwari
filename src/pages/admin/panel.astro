@@ -1,5 +1,8 @@
 ---
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import AdminPanel from "../../components/AdminPanel.svelte";
+import {getSortedPostsList} from "../../utils/content-utils";
+import {getPostUrlBySlug} from "../../utils/url-utils";
+const staticPosts=Object.fromEntries((await getSortedPostsList()).map(p=>[p.slug,{title:p.data.title,href:getPostUrlBySlug(p.slug)}]));
 ---
-<MainGridLayout exhibit={true} title="站长后台"><div class="mx-auto w-full max-w-[70rem] px-3 md:px-0"><AdminPanel client:only="svelte" /></div></MainGridLayout>
+<MainGridLayout exhibit={true} title="站长后台"><div class="mx-auto w-full max-w-[70rem] px-3 md:px-0"><AdminPanel client:only="svelte" staticPosts={staticPosts} /></div></MainGridLayout>

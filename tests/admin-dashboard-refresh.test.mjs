@@ -26,7 +26,7 @@ function panel(){
  };
  // Exercise the actual component's lifecycle logic with deterministic deferred
  // responses, independent of browser timing and without a real administrator.
- const script=panelSource().split('<script>')[1].split(' $: cards=')[0].replace(/^\s*import[^\n]*$/gm,'');
+ const script=panelSource().split('<script>')[1].split(' $: cards=')[0].replace(/^\s*import[^\n]*$/gm,'').replace(/^\s*export let /gm,' let ');
  runInNewContext(script+'\n globalThis.panel={load,delComment,adoptUser,get data(){return data},get pending(){return pendingComments},get mutationMsg(){return mutationMsg},get user(){return user}};',ctx);
  return {...ctx.panel, state:ctx.panel,reads,deletes,get changed(){return changed},setIdentity(v){identity=v}};
 }
@@ -97,6 +97,8 @@ test('admin overview uses one query batch and one profile lookup; handles legacy
  assert.deepEqual(first.body.stats,{users:2,articles:0,drafts:0,comments:1,likes:1,favorites:0});
  assert.equal(first.body.recentComments.length,1);assert.equal(first.body.recentComments[0].avatarKey,'yui');
  assert.deepEqual(calls,['first','first','batch','all']);
+ db.exec("INSERT INTO favorites(user_id,target_type,target_id) VALUES(2,'post','season-1'),(2,'quote','q0001'),(1,'post','season-1')");
+ const rank=await request(1);assert.deepEqual(rank.body.topFavorites,[{target_type:'post',slug:'season-1',n:2},{target_type:'quote',slug:'q0001',n:1}]);
  calls.length=0;assert.equal((await request(2)).status,403);assert.deepEqual(calls,['first']);
  db.exec('DROP TABLE member_profiles');calls.length=0;
  const legacy=await request(1);assert.equal(legacy.status,200);assert.equal(legacy.body.recentComments[0].avatarKey,'club');

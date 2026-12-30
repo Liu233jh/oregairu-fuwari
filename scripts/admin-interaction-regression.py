@@ -15,6 +15,7 @@ origin=f'http://127.0.0.1:{server.server_port}'
 admin={'id':1,'role':'admin','nickname':'站长测试','email':'admin@example.invalid','avatarUrl':'/avatars/club.webp'}
 row={'id':88,'user_id':2,'nickname':'样例用户','slug':'season-1','content':'需要删除的测试评论','created_at':'2026-12-30 00:00:00','avatarUrl':'/avatars/yui.webp'}
 member={'id':2,'nickname':'样例用户','email':'fixture@example.invalid','role':'user','protected':False,'verified':True,'createdAt':'2026-12-30','avatarUrl':'/avatars/yui.webp'}
+posts=[{'id':1,'slug':'fixture-published','title':'已发布样例','description':'公开','tags':'测试','content':'正文','status':'published','revision':1,'created_at':'2026-12-30 00:00:00'},{'id':2,'slug':'fixture-draft','title':'草稿样例','description':'私有','tags':'测试','content':'草稿','status':'draft','revision':1,'created_at':'2026-12-30 00:00:00'}]
 state={'comments':[row],'users':[member],'deletedComment':0,'deletedUser':0,'identity':admin,'liked':False}
 def fixture(route):
  p=urlsplit(route.request.url)
@@ -29,7 +30,9 @@ def fixture(route):
  elif p.path=='/api/react':
   b=route.request.post_data_json;assert b['userId']==2;state['liked']=b['active'];d={'active':state['liked'],'likes':int(state['liked']),'favorites':0}
  elif p.path=='/api/admin/overview':
-  d={'viewerId':1,'stats':{'users':1+len(state['users']),'articles':0,'drafts':0,'comments':len(state['comments']),'likes':0,'favorites':0},'recentComments':state['comments'],'recentUsers':state['users'],'topLiked':[],'articles':[]}
+  d={'viewerId':1,'stats':{'users':1+len(state['users']),'articles':1,'drafts':1,'comments':len(state['comments']),'likes':1,'favorites':2},'recentComments':state['comments'],'recentUsers':state['users'],'topLiked':[{'slug':'season-1','n':1}],'articles':posts,'topFavorites':[{'target_type':'post','slug':'article:fixture-published','n':1},{'target_type':'quote','slug':'q0001','n':1}]}
+ elif p.path=='/api/admin/posts':d={'articles':posts}
+ elif p.path=='/api/admin/writing-drafts':d={'drafts':[],'max':30}
  elif p.path=='/api/comments' and route.request.method=='DELETE':
   assert route.request.post_data_json=={'id':88,'userId':1}
   state['comments']=[];state['deletedComment']+=1;d={'ok':True}
@@ -52,10 +55,28 @@ with sync_playwright() as p:
   ctx=browser.new_context(viewport={'width':width,'height':height},is_mobile=width<500,has_touch=width<500)
   ctx.route('**/*',fixture);page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
   page.goto(origin+'/admin/panel/');expect(page.get_by_text('需要删除的测试评论')).to_be_visible(timeout=12000)
+  # Each statistic is an actual control, not a decorative card. Clicking
+  # filters or jumps to the exact destination without a reload.
+  def shortcut(label,destination):
+   page.get_by_role('button',name=label,exact=False).first.click()
+   expect(page.locator('#'+destination)).to_be_focused()
+  shortcut('已发布文章 1','admin-articles')
+  expect(page.locator('#admin-articles').get_by_text('已发布样例')).to_be_visible()
+  expect(page.locator('#admin-articles').get_by_text('草稿样例')).to_have_count(0)
+  shortcut('草稿 1','admin-articles')
+  expect(page.locator('#admin-articles').get_by_text('草稿样例')).to_be_visible()
+  expect(page.locator('#admin-articles').get_by_text('已发布样例')).to_have_count(0)
+  shortcut('点赞 1','admin-likes')
+  expect(page.locator('#admin-likes a')).to_have_attribute('href','/posts/season-1/')
+  shortcut('收藏 2','admin-favorites')
+  expect(page.locator('#admin-favorites').get_by_role('link',name='已发布样例 ↗')).to_have_attribute('href','/articles/?slug=fixture-published')
+  expect(page.locator('#admin-favorites').get_by_role('link',name='语录 q0001 ↗')).to_have_attribute('href','/quotes/?quote=q0001')
+  shortcut('评论 1','admin-comments')
+
   page.get_by_role('button',name='删除',exact=True).click();expect(page.get_by_text('需要删除的测试评论')).to_have_count(0)
   assert state['deletedComment']==1
   expect(page.get_by_text('还没有评论')).to_be_visible()
-  page.get_by_role('button',name='打开用户管理').click();expect(page.get_by_text('fixture@example.invalid')).to_be_visible()
+  shortcut('注册用户 2','admin-users');expect(page.get_by_text('fixture@example.invalid')).to_be_visible()
   page.get_by_role('button',name='删除账号',exact=True).click()
   expect(page.get_by_role('button',name='永久删除此账号')).to_be_disabled()
   page.get_by_label('删除原因（仅记录管理分类）').select_option('duplicate')
@@ -65,10 +86,20 @@ with sync_playwright() as p:
   expect(page.get_by_text('账号已删除，原会话和关联资料已清理。该邮箱仍可重新注册。')).to_be_visible()
   expect(page.get_by_text('fixture@example.invalid')).to_have_count(0)
   assert state['deletedUser']==1
+  shortcut('草稿 1','admin-articles')
+  page.locator('#admin-articles').get_by_role('link',name='管理全部 ↗').click()
+  page.wait_for_url('**/admin/?status=draft#saved-articles')
+  expect(page.locator('#saved-articles').get_by_text('草稿样例',exact=True)).to_be_visible(timeout=12000)
+  expect(page.locator('#saved-articles').get_by_text('已发布样例',exact=True)).to_have_count(0)
+  page.goto(origin+'/admin/panel/')
+  shortcut('已发布文章 1','admin-articles')
+  page.locator('#admin-articles').get_by_role('link',name='编辑 ↗').click()
+  page.wait_for_url('**/admin/?edit=fixture-published')
+  expect(page.get_by_label('文章标题')).to_have_value('已发布样例',timeout=12000)
   assert not errors,errors
   page.goto(origin+'/about/#site-statistics');expect(page.get_by_text('321',exact=True)).to_be_visible(timeout=12000)
   assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth+2')
-  print(f'PASS {width}x{height} administrator deletion, typed OTP, stats and no horizontal overflow')
+  print(f'PASS {width}x{height} all six admin shortcuts, article deep links, administrator deletion, typed OTP, stats and no horizontal overflow')
   ctx.close()
  # Two same-origin tabs share authentication and activity, not fabricated cross-device push.
  state.update(identity=member,liked=False,comments=[])

@@ -20,10 +20,13 @@
   }catch(e){if(active&&token===epoch)error=e.message||'无法读取用户列表，请重试。';return false;}
   finally{if(active&&token===epoch)loading=false;}
  }
+ export function open(){
+  if(opened||busy)return;opened=true;void load();
+ }
  async function toggle(){
   if(busy)return;
   if(opened){reset();return;}
-  opened=true;await load();
+  open();
  }
  async function search(){if(loading||busy)return;clear();if(await load(null,query.trim()))history=[];}
  async function pageForward(){
@@ -56,7 +59,7 @@
   return()=>{active=false;++epoch;window.removeEventListener('oregairu:auth',auth);clear();};
  });
 </script>
-<section class="user-manager">
+<section class="user-manager" id="admin-users" tabindex="-1" aria-label="用户管理">
  <div class="heading">
   <div><h2>用户管理</h2><p>查找账号；删除后不封禁邮箱，用户可重新注册。</p></div>
   <button type="button" class="ghost" disabled={busy} on:click={toggle} aria-expanded={opened}>{opened?'收起':'打开用户管理'}</button>
