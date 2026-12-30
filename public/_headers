@@ -23,3 +23,6 @@ https://preview.oregairu.top/*
 https://preview.oregairu.top/_astro/*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
+
+/hero-wallpapers/v1/*
+  Cache-Control: public, max-age=31536000, immutable

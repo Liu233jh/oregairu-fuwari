@@ -29,8 +29,10 @@ import { Icon } from "astro-icon/components";
 import heroFull from "../assets/images/hero-full.webp";
 import { getImage } from "astro:assets";
 import wideArt from "../assets/images/wide-art.webp";
+import wallpaperData from "../data/hero-wallpapers.json";
 
 const heroImgs = await Promise.all([640,960,1280,1920].map(width=>getImage({src:heroFull,width,format:"webp",quality:56})));
+const wallpapers = wallpaperData.map((item, i) => i === 0 ? {...item, desktop:heroImgs[2].src, large:heroImgs[3].src} : item);
 const wideImgs = await Promise.all([960,1600].map(width=>getImage({src:wideArt,width,format:"webp",quality:60})));
 const TITLE = "我的青春恋爱物语果然有问题";
 const SUBTITLE = "青春是一场谎言、一种罪恶。";
@@ -72,7 +74,11 @@ const PETALS = Array.from({ length: 26 }, () => {
 ---
 
 <!-- ══════════ 开屏：完全大图 ══════════ -->
-<section class="hero-full">
+<section class="hero-full" data-wallpaper-gallery data-wallpapers={JSON.stringify(wallpapers)}>
+	<div class="hero-wallpaper-stack">
+	<div class="hero-wallpaper-frame is-current" data-wallpaper-frame>
+	<picture>
+	<source media="(max-width:768px) and (orientation:portrait)" srcset={wallpapers[0].mobile} />
 	<img
 		class="hero-full-img"
 		src={heroImgs[2].src}
@@ -84,6 +90,10 @@ const PETALS = Array.from({ length: 26 }, () => {
 		fetchpriority="high"
 		decoding="async"
 	/>
+	</picture>
+	</div>
+	<div class="hero-wallpaper-frame" data-wallpaper-frame aria-hidden="true"></div>
+	</div>
 	<div class="hero-full-dim" aria-hidden="true"></div>
 	<div class="hero-full-sakura" aria-hidden="true">
 		{
@@ -123,6 +133,26 @@ const PETALS = Array.from({ length: 26 }, () => {
 		<Icon name="fa6-solid:chevron-down" />
 	</button>
 	<div class="hero-full-fade" aria-hidden="true"></div>
+	<div class="hero-wallpaper-controls" data-wallpaper-controls hidden>
+		<div class="hero-wallpaper-panel" id="hero-wallpaper-panel" data-wallpaper-panel hidden>
+			<div class="hero-wallpaper-heading"><div><small>OREGAIRU / FILM COLLECTION</small><strong>青春的六个瞬间</strong></div><button type="button" data-wallpaper-close aria-label="关闭壁纸展柜">×</button></div>
+			<div class="hero-wallpaper-grid">
+			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}</span></button>)}
+			</div>
+			<div class="hero-wallpaper-options">
+				<button type="button" data-wallpaper-auto aria-pressed="false"><Icon name="fa6-solid:play" /> 自动轮播</button>
+				<button type="button" data-wallpaper-focus aria-pressed="false"><Icon name="fa6-solid:expand" /> 壁纸纯享</button>
+			</div>
+			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
+		</div>
+		<div class="hero-wallpaper-rail">
+			<button type="button" data-wallpaper-prev aria-label="上一张壁纸"><Icon name="fa6-solid:chevron-left" /></button>
+			<button type="button" class="hero-wallpaper-open" data-wallpaper-open aria-expanded="false" aria-controls="hero-wallpaper-panel"><span class="hero-wallpaper-kicker">壁纸展柜 <span data-wallpaper-count>01 / 06</span></span><span data-wallpaper-title>{wallpapers[0].title}</span></button>
+			<button type="button" data-wallpaper-next aria-label="下一张壁纸"><Icon name="fa6-solid:chevron-right" /></button>
+			<button type="button" data-wallpaper-exit hidden aria-label="退出壁纸纯享">退出</button>
+		</div>
+		<span class="sr-only" data-wallpaper-status role="status"></span>
+	</div>
 </section>
 
 <!-- ══════════ 全员群像（通栏，整幅不裁） ══════════ -->

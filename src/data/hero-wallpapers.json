@@ -1,0 +1,62 @@
+[
+  {
+    "id": "sakura",
+    "title": "樱花 · 久别重逢",
+    "workshop": "3637984291",
+    "mobile": "/hero-wallpapers/v1/sakura-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/sakura-thumb.webp",
+    "desktop": "",
+    "large": "",
+    "mobileTreatment": "crop"
+  },
+  {
+    "id": "club",
+    "title": "奉仕部 · 三人的日常",
+    "workshop": "2608655869",
+    "mobile": "/hero-wallpapers/v1/club-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/club-thumb.webp",
+    "desktop": "/hero-wallpapers/v1/club-1280.webp",
+    "large": "/hero-wallpapers/v1/club-1920.webp",
+    "mobileTreatment": "fit"
+  },
+  {
+    "id": "rain",
+    "title": "霖雨 · 雪之下雪乃",
+    "workshop": "3410168422",
+    "mobile": "/hero-wallpapers/v1/rain-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/rain-thumb.webp",
+    "desktop": "/hero-wallpapers/v1/rain-1280.webp",
+    "large": "/hero-wallpapers/v1/rain-1920.webp",
+    "mobileTreatment": "crop"
+  },
+  {
+    "id": "bridge",
+    "title": "天桥 · 结衣与八幡",
+    "workshop": "3361555560",
+    "mobile": "/hero-wallpapers/v1/bridge-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/bridge-thumb.webp",
+    "desktop": "/hero-wallpapers/v1/bridge-1280.webp",
+    "large": "/hero-wallpapers/v1/bridge-1920.webp",
+    "mobileTreatment": "fit"
+  },
+  {
+    "id": "sea",
+    "title": "夜海 · 海与你",
+    "workshop": "3341139160",
+    "mobile": "/hero-wallpapers/v1/sea-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/sea-thumb.webp",
+    "desktop": "/hero-wallpapers/v1/sea-1280.webp",
+    "large": "/hero-wallpapers/v1/sea-1920.webp",
+    "mobileTreatment": "crop"
+  },
+  {
+    "id": "ensemble",
+    "title": "群像 · 青春全员合影",
+    "workshop": "2836940741",
+    "mobile": "/hero-wallpapers/v1/ensemble-mobile.webp",
+    "thumb": "/hero-wallpapers/v1/ensemble-thumb.webp",
+    "desktop": "/hero-wallpapers/v1/ensemble-1280.webp",
+    "large": "/hero-wallpapers/v1/ensemble-1920.webp",
+    "mobileTreatment": "fit"
+  }
+]

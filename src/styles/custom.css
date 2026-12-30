@@ -1464,3 +1464,44 @@ html { scrollbar-width:thin; scrollbar-color:var(--scrollbar-bg) transparent; ov
 :root.dark .l2d-console .l2d-outfit-notice:is([data-state="loading"],[data-state="complete"]){color:var(--c-char)}
 @keyframes l2d-outfit-pulse{from{opacity:.35}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.l2d-console .l2d-outfit-notice[data-state="loading"]::before{animation:none}}
+
+/* 首页壁纸展柜：两层图片交叉淡化，所有其他图片按需请求。 */
+.hero-wallpaper-frame{position:absolute;inset:0;z-index:0;opacity:0;pointer-events:none;transition:opacity .65s ease}
+.hero-wallpaper-frame.is-current{opacity:1}
+.hero-wallpaper-frame picture{display:contents}
+.hero-wallpaper-controls{position:absolute;z-index:6;right:clamp(.8rem,3vw,2.4rem);bottom:2.2rem;color:#fff;font-size:.78rem}
+.hero-wallpaper-controls[hidden],.hero-wallpaper-controls [hidden]{display:none!important}
+.hero-wallpaper-rail,.hero-wallpaper-panel{background:rgba(13,29,43,.88);border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 28px #081a2c44;border-radius:1rem}
+.hero-wallpaper-rail{display:flex;align-items:stretch;overflow:hidden}
+.hero-wallpaper-rail button{color:inherit;background:none;border:0;min-height:44px;padding:.35rem .65rem;display:grid;place-items:center;cursor:pointer}
+.hero-wallpaper-rail button:hover,.hero-wallpaper-options button:hover{background:#ffffff19}
+.hero-wallpaper-rail button:focus-visible,.hero-wallpaper-panel button:focus-visible,.hero-wallpaper-panel a:focus-visible{outline:2px solid #9fd6ff;outline-offset:-3px}
+.hero-wallpaper-rail .hero-wallpaper-open{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:9.8rem;border-inline:1px solid #ffffff20;gap:.12rem}
+.hero-wallpaper-kicker{font-size:.64rem;letter-spacing:.07em;color:#c0ddef;display:flex;gap:.6rem;align-items:center}
+[data-wallpaper-title]{font-weight:650;white-space:nowrap}
+.hero-wallpaper-panel{position:absolute;right:0;bottom:calc(100% + .6rem);width:min(22rem,calc(100vw - 1.6rem));padding:.9rem;max-height:60svh;overflow:auto}
+.hero-wallpaper-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:.7rem}
+.hero-wallpaper-heading small{display:block;color:#a5cfee;font-size:.62rem;letter-spacing:.1em}
+.hero-wallpaper-heading strong{font-size:1.05rem}
+.hero-wallpaper-heading button{min-width:36px;min-height:36px;color:inherit;font-size:1.5rem;border-radius:.6rem}
+.hero-wallpaper-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.hero-wallpaper-grid button{border:1px solid #ffffff25;border-radius:.65rem;overflow:hidden;text-align:left;background:#ffffff08;color:#eee;cursor:pointer;padding:3px}
+.hero-wallpaper-grid button[aria-pressed=true]{border-color:#a5d8ff;background:#91c8f42b}
+.hero-wallpaper-grid img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:.4rem}
+.hero-wallpaper-grid span{display:block;padding:.25rem .18rem;font-size:.68rem}
+.hero-wallpaper-options{display:flex;gap:.5rem;margin-top:.65rem}
+.hero-wallpaper-options button{flex:1;display:flex;justify-content:center;align-items:center;gap:.4rem;min-height:38px;border:1px solid #ffffff30;border-radius:.6rem;color:#fff}
+.hero-wallpaper-options button[aria-pressed=true]{background:#9ed8ff30;border-color:#9ed8ff}
+.hero-wallpaper-panel a{display:block;color:#b2d6ef;text-align:right;margin-top:.5rem;font-size:.66rem}
+.hero-full[data-wallpaper-focus=true] :is(.hero-full-copy,.hero-full-dim,.hero-full-sakura,.hero-full-fade,.hero-full-scroll){visibility:hidden}
+.hero-full[data-wallpaper-focus=true] .sakura-petal{animation-play-state:paused}
+html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibility:hidden}
+@media(max-width:768px) and (orientation:portrait){
+  .hero-wallpaper-frame .hero-full-img{object-position:50% 50%}
+  .hero-wallpaper-controls{top:5.6rem;bottom:auto;right:.65rem}
+  .hero-wallpaper-panel{top:calc(100% + .5rem);bottom:auto;max-height:63svh}
+  .hero-wallpaper-rail .hero-wallpaper-open{min-width:8.25rem;padding:.35rem .5rem}
+  .hero-wallpaper-rail button{min-width:44px}
+}
+@media(prefers-reduced-motion:reduce){.hero-wallpaper-frame{transition:none}}
+.hero-wallpaper-stack{position:absolute;inset:0;z-index:0;isolation:isolate;pointer-events:none}

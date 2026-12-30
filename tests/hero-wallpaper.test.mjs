@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {wrapWallpaper,wallpaperAutoAllowed} from '../src/scripts/hero-wallpaper.ts';
+const data=JSON.parse(readFileSync('src/data/hero-wallpapers.json','utf8'));
+test('wallpaper sources are local, unique and budgeted',()=>{
+ assert.equal(data.length,6); assert.equal(data[0].id,'sakura');
+ assert.equal(new Set(data.map(x=>x.id)).size,6);
+ for(const item of data){for(const key of ['mobile','thumb','desktop','large']){
+  const src=item[key];if(!src){assert.equal(item.id,'sakura');continue;}
+  assert.match(src,/^\/hero-wallpapers\/v1\/[\w-]+\.webp$/);
+  const max={thumb:28000,mobile:165000,desktop:165000,large:235000}[key];
+  assert.ok(statSync('public'+src).size<=max,src);
+ }}
+});
+test('wraps correctly and stops automatic requests when not visible or reduced',()=>{
+ assert.equal(wrapWallpaper(-1,6),5);assert.equal(wrapWallpaper(6,6),0);
+ const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true};
+ assert.equal(wallpaperAutoAllowed(base),true);
+ for(const [key,value] of Object.entries(base))assert.equal(wallpaperAutoAllowed({...base,[key]:!value}),false,key);
+});
+test('SSR uses one loading image and deferred thumbnail URLs',()=>{
+ const component=readFileSync('src/components/HomeHero.astro','utf8');
+ assert.equal((component.match(/data-wallpaper-frame/g)||[]).length,2);
+ assert.match(component,/data-src=\{scene.thumb\}/);
+ assert.match(component,/fetchpriority="high"/);
+ assert.match(component,/data-hero-scroll/);
+ assert.match(component,/id="home-next"/);
+});

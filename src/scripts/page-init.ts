@@ -13,6 +13,7 @@
 
 let live2dMod:any=null;
 let quoteModule: Promise<typeof import("./quotes-page")> | null = null;
+import { initHeroWallpaper } from "./hero-wallpaper";
 import { initHeroTyping, destroyHeroTyping } from "./hero-typing";
 import { initHeroScroll, destroyHeroScroll } from "./hero-scroll";
 import { initPageBleed, destroyPageBleed } from "./page-bleed";
@@ -33,6 +34,7 @@ async function dispatch() {
 			if (document.querySelector('.l2d-console:not([data-layout-preview="true"])') === root) m.initLive2D();
 		}).catch(err=>console.error("[page-init] live2d",err));
 	}
+	initHeroWallpaper();
 	destroyHeroTyping();
 	destroyHeroScroll();
 	destroyPageBleed();
