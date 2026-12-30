@@ -1,21 +1,41 @@
-import{json,currentUser,sameOrigin}from'./_lib.js';
-import {currentMember,avatarFields,displayNickname} from './_profiles.js';
+import{json,currentUser,sameOrigin,cookie,sha256}from'./_lib.js';
+import {currentMember,memberFromRow,MEMBER_SESSION_SQL,avatarFields,displayNickname} from './_profiles.js';
 import{publicTarget}from'./_targets.js';
+const commentColumns="c.id,c.user_id,c.body AS content,c.created_at,u.name AS nickname";
+const commentWhere=" WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC,c.id ASC LIMIT 200";
+const commentJoin=" FROM comments c JOIN users u ON u.id=c.user_id";
+const withAvatars="SELECT "+commentColumns+",p.avatar_key,p.avatar_version"+commentJoin+" LEFT JOIN member_profiles p ON p.user_id=c.user_id"+commentWhere;
+const noAvatars="SELECT "+commentColumns+commentJoin+commentWhere;
+function articleResponse(user,rows,likes,favs){
+ const comments=(rows||[]).map(c=>{const {avatar_key,avatar_version,...record}=c;return {...record,nickname:displayNickname(c.nickname),...avatarFields(c.user_id,{avatar_key,avatar_version})}});
+ return json({user,comments,likes:likes?.n||0,favorites:favs?.n||0,liked:!!likes?.active,favorited:!!favs?.active});
+}
 export async function onRequestGet({request,env}){
  const slug=new URL(request.url).searchParams.get('slug')||'';
- const [valid,user]=await Promise.all([publicTarget(env,slug),currentMember(env,request)]);
- if(!valid)return json({error:'文章不存在或未发布'},404);
- const viewer=user?.id??0;
- const query=env.DB.prepare(`SELECT c.id,c.user_id,c.body AS content,c.created_at,u.name AS nickname FROM comments c JOIN users u ON u.id=c.user_id WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC,c.id ASC LIMIT 200`).bind(slug);
- const commentsTask=env.DB.prepare(`SELECT c.id,c.user_id,c.body AS content,c.created_at,u.name AS nickname,p.avatar_key,p.avatar_version FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN member_profiles p ON p.user_id=c.user_id WHERE c.target_type='post' AND c.target_id=? AND c.status='visible' ORDER BY c.created_at ASC,c.id ASC LIMIT 200`).bind(slug).all().catch(()=>query.all());
- const [rows,likes,favs]=await Promise.all([
-  commentsTask,
-  env.DB.prepare('SELECT COUNT(*) n,COALESCE(MAX(user_id=?),0) active FROM likes WHERE post_slug=?').bind(viewer,slug).first(),
-  env.DB.prepare("SELECT COUNT(*) n,COALESCE(MAX(user_id=?),0) active FROM favorites WHERE target_type='post' AND target_id=?").bind(viewer,slug).first(),
- ]);
- const comments=(rows.results||[]).map(c=>{const {avatar_key,avatar_version,...record}=c;return {...record,nickname:displayNickname(c.nickname),...avatarFields(c.user_id,{avatar_key,avatar_version})}});
- // Same account snapshot for the two article islands; no redundant /api/me.
- return json({user,comments,likes:likes?.n||0,favorites:favs?.n||0,liked:!!likes?.active,favorited:!!favs?.active});
+ if(!await publicTarget(env,slug))return json({error:'文章不存在或未发布'},404);
+ const db=env.DB,token=cookie(request,'session');
+ const hash=token&&/^[a-f0-9]{64}$/.test(token)?await sha256(token):null;
+ try{
+  const viewer=hash?"(SELECT user_id FROM sessions WHERE id=? AND expires_at>datetime('now'))":"-1";
+  const params=hash?[hash,slug]:[slug];
+  const results=await db.batch([
+   ...(hash?[db.prepare(MEMBER_SESSION_SQL).bind(hash)]:[]),
+   db.prepare(withAvatars).bind(slug),
+   db.prepare('SELECT COUNT(*) n,COALESCE(MAX(user_id='+viewer+'),0) active FROM likes WHERE post_slug=?').bind(...params),
+   db.prepare("SELECT COUNT(*) n,COALESCE(MAX(user_id="+viewer+"),0) active FROM favorites WHERE target_type='post' AND target_id=?").bind(...params),
+  ]);
+  const user=hash?memberFromRow(env,results.shift().results?.[0]):null;
+  return articleResponse(user,results[0].results,results[1].results?.[0],results[2].results?.[0]);
+ }catch{
+  // Preserve old deployments without the additive profile table.
+  const user=await currentMember(env,request),viewer=user?.id??0;
+  const [rows,likes,favs]=await Promise.all([
+   db.prepare(withAvatars).bind(slug).all().catch(()=>db.prepare(noAvatars).bind(slug).all()),
+   db.prepare('SELECT COUNT(*) n,COALESCE(MAX(user_id=?),0) active FROM likes WHERE post_slug=?').bind(viewer,slug).first(),
+   db.prepare("SELECT COUNT(*) n,COALESCE(MAX(user_id=?),0) active FROM favorites WHERE target_type='post' AND target_id=?").bind(viewer,slug).first(),
+  ]);
+  return articleResponse(user,rows.results,likes,favs);
+ }
 }
 export async function onRequestPost({request,env}){
  if(!sameOrigin(request))return json({error:'bad origin'},403);

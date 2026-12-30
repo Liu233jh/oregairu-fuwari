@@ -56,6 +56,7 @@ async function favoriteQuote(id: string) {
   if(response.status===401||response.status===409||(data.userId!==user && response.ok)){void refreshFavorites();return;}
   if(!response.ok||data.id!==id||data.active!==active)throw Error("save failed");
   if(active)favoriteIds.add(id);else favoriteIds.delete(id);
+  window.dispatchEvent(new CustomEvent("oregairu:activity-changed"));
   favoriteNotice=active?"已收藏 · 已同步至账户":"已取消收藏";
  }catch{if(epoch===favoriteEpoch)favoriteNotice="收藏操作未能确认，请稍后刷新重试。";}
  finally{if(epoch===favoriteEpoch){busyIds.delete(id);if(isQuotePage())render();}}

@@ -27,7 +27,7 @@
    const d=await r.json();if(id!==loadEpoch||user?.id!==viewer||slug!==target)return;
    if(!r.ok||!d.id)throw Error(d.error||'发表失败，稍后再试');
    comments=comments.map(c=>c.id===pending.id?{...c,id:d.id,created_at:d.created_at||c.created_at,pending:false}:c);
-   msg='已发表';
+   msg='已发表';window.dispatchEvent(new CustomEvent('oregairu:activity-changed'));
   }catch(e){
    if(id===loadEpoch&&user?.id===viewer&&slug===target){
     comments=comments.filter(c=>c.id!==pending.id);text=content;msg=e instanceof Error&&e.message!=='Failed to fetch'?e.message:'本次发送未确认，已保留草稿，请检查评论后再发送。';busy=false;void load(true);
@@ -39,7 +39,7 @@
   const before=comments,id=++loadEpoch,viewer=user.id;busy=true;msg='';comments=comments.filter(row=>row.id!==c.id);
   try{
    const r=await fetch('/api/comments',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:c.id,userId:viewer})});
-   const d=await r.json();if(id!==loadEpoch||user?.id!==viewer)return;if(!r.ok||!d.ok)throw Error(d.error||'删除失败');msg='已删除';
+   const d=await r.json();if(id!==loadEpoch||user?.id!==viewer)return;if(!r.ok||!d.ok)throw Error(d.error||'删除失败');msg='已删除';window.dispatchEvent(new CustomEvent('oregairu:activity-changed'));
   }catch(e){if(id===loadEpoch){comments=before;msg=e instanceof Error?e.message:'删除失败';busy=false;void load(true)}}
   finally{if(id===loadEpoch)busy=false}
  }

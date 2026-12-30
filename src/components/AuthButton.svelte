@@ -35,6 +35,8 @@
  function closeBackdrop(e){if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeAuth()}}
  function togglePanel(){if(busy)return;if(user){menuOpen=!menuOpen;msg=''}else openAuth()}
  function openReset(){openAuth('password-reset')}
+ function prefetchProfile(){if(user)void sharedRead('/api/my-activity').catch(()=>{});}
+
  function backToEmail(){if(busy)return;clearStep();focusEntry()}
  function startResend(){if(busy||waitSeconds>0)return;resending=true;tsToken='';msg='';notice='';if(!isRegistration)sendCode();}
  function cancelResend(){resending=false;tsToken='';msg='';notice='';focusEntry();}
@@ -106,7 +108,7 @@
  <div class="account-menu card-base absolute right-0 top-12 z-50">
   <div class="identity"><MemberAvatar avatarUrl={user.avatarUrl} nickname={user.nickname} size="2.75rem" eager={true}/><div class="min-w-0"><strong class="block truncate">{user.nickname}</strong><span class="account-email">{user.email}</span>{#if user.role==='admin'}<span class="role">站长</span>{/if}</div></div>
   {#if user.role==='admin'}<a class="menu" on:click={()=>menuOpen=false} href="/admin/panel/">❄　站长后台</a><a class="menu" on:click={()=>menuOpen=false} href="/admin/">✎　在线编辑器</a>{/if}
-  <a class="menu" on:click={()=>menuOpen=false} href="/me/">个人中心 ↗</a>
+  <a class="menu" on:pointerdown={prefetchProfile} on:click={()=>{prefetchProfile();menuOpen=false}} href="/me/">个人中心 ↗</a>
   <button type="button" class="menu" on:click={openReset}>设置 / 修改密码</button>
   <button type="button" class="menu logout" disabled={busy} on:click={logout}>退出当前设备</button>
   {#if msg}<p class="feedback" role="alert">{msg}</p>{/if}

@@ -29,6 +29,7 @@
    const d=await r.json();
    if(id!==epoch||user?.id!==viewer||slug!==target)return;
    if(!r.ok||d.error)throw Error(d.error||'操作失败，请重试。');
+   window.dispatchEvent(new CustomEvent('oregairu:activity-changed'));
    if(like){liked=!!d.active;likes=typeof d.likes==='number'?d.likes:likes;msg=liked?'已点赞':'已取消点赞';}
    else{favorited=!!d.active;favorites=typeof d.favorites==='number'?d.favorites:favorites;msg=favorited?'已收藏到个人中心':'已取消收藏';}
   }catch(e){

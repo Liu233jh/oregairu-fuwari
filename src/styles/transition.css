@@ -1,6 +1,6 @@
 /* Page transition animations with Swup */
 html.is-changing .transition-swup-fade {
-    transition: opacity 110ms ease, transform 110ms ease;
+    transition: opacity 65ms ease, transform 65ms ease;
 }
 html.is-animating .transition-swup-fade {
     transform:translateY(3px); opacity:.82;
@@ -21,7 +21,7 @@ html.is-animating .transition-swup-fade {
 /* Main components */
 .onload-animation {
     opacity: 1;
-    animation: 140ms fade-in-up;
+    animation: 95ms fade-in-up;
     animation-fill-mode: forwards;
 }
 #navbar {

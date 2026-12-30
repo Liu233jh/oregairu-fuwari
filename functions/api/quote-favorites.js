@@ -2,9 +2,10 @@ import {json,currentUser,sameOrigin,readJson} from './_lib.js';
 import {validQuoteId} from './_quote-ids.js';
 import {canonicalQuoteId,isCuratedQuoteId,QUOTE_ALIASES} from './_quote-curation.js';
 
+export function canonicalFavoriteRows(results){return [...new Set((results||[]).filter(row=>validQuoteId(row.id)).map(row=>canonicalQuoteId(row.id)))];}
 export async function quoteFavorites(env,userId){
  const {results}=await env.DB.prepare("SELECT target_id AS id FROM favorites WHERE user_id=? AND target_type='quote' ORDER BY created_at DESC,target_id").bind(userId).all();
- return [...new Set((results||[]).filter(row=>validQuoteId(row.id)).map(row=>canonicalQuoteId(row.id)))];
+ return canonicalFavoriteRows(results);
 }
 export async function onRequestGet({request,env}){
  const user=await currentUser(env,request);

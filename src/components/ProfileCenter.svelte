@@ -5,7 +5,8 @@
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
  import {sharedRead} from "../scripts/shared-read";
- import {isCuratedQuoteId} from "../scripts/quote-curation";
+ let activeQuoteIds=new Set();
+ const isCuratedQuoteId=id=>activeQuoteIds.has(id);
  let removing='',removeError='';
  let mailSummary=null;
  let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quoteIds=[],quotesError=false,quoteLoading=false,quoteLoaded=false,loading=true,activityLoading=true,activityError=false,tab='comments',loadEpoch=0,loadError=false,profileGeneration=0;
@@ -24,9 +25,9 @@
    loading=false;
   }).catch(()=>{});
   try{
-   const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();
+   const d=await sharedRead('/api/my-activity',preserve===true);
    if(epoch!==loadEpoch)return;
-   if(r.ok&&d.user){
+   if(d.user&&!d.error){
     const next=d.user;
     if(!user||user.id!==next.id){clearActivities();user=next;}
     else if(profileVersion===profileGeneration)user=next;
@@ -37,9 +38,9 @@
     if(JSON.stringify(ids)!==JSON.stringify(quoteIds)){quoteLoaded=false;quoteLoading=false;quoteFavorites=[];}
     quoteIds=ids;
     activityLoading=false;
-    void loadMail(epoch);
+    if(d.mailSummary&&Number.isInteger(d.mailSummary.total)&&Number.isInteger(d.mailSummary.unread))mailSummary=d.mailSummary;else void loadMail(epoch);
     if(tab==='quotes')void loadQuotes(epoch);
-   }else if(r.status===401){user=null;clearActivities();loading=false;activityLoading=false;}
+   }else if(d.guest===true){user=null;clearActivities();loading=false;activityLoading=false;}
    else{await meTask;if(epoch!==loadEpoch)return;activityError=true;loadError=!user;loading=false;activityLoading=false;}
   }catch{await meTask;if(epoch===loadEpoch){activityError=true;loadError=!user;loading=false;activityLoading=false;}}
  }
@@ -47,9 +48,10 @@
   if(quoteLoaded||quoteLoading||quotesError||!quoteIds.length)return;
   quoteLoading=true;
   try{
-   const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
+   const [qr,curation]=await Promise.all([fetch(url('/quotes-data.json')),import('../scripts/quote-curation')]);if(!qr.ok)throw Error('quotes unavailable');
    const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
    if(epoch!==loadEpoch)return;
+   activeQuoteIds=new Set(curation.curatedQuoteIds);
    const items=new Map(qd.items.filter(q=>isCuratedQuoteId(q.id)).map(q=>[q.id,q]));
    quoteFavorites=quoteIds.map(id=>({id,item:items.get(id)||null}));quoteLoaded=true;
   }catch{if(epoch===loadEpoch)quotesError=true;}

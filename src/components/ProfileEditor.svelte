@@ -21,6 +21,10 @@
   if(!user||loading||busy)return;
   const id=user.id, token=++epoch;
   opened=true;editorId=id;success='';error='';field='';loading=true;profile=null;customImage='';nickname='';avatarKey='club';
+  if(user.profileEditable===true){
+   profile={...user};nickname=profile.nickname||'';avatarKey=keys.has(profile.avatarKey)||profile.avatarKey==='custom'?profile.avatarKey:'club';
+   loading=false;await tick();nameInput?.focus();return;
+  }
   try {
    const r=await fetch('/api/profile',{cache:'no-store'}),d=await json(r);
    if(!alive||token!==epoch||user?.id!==id)return;
