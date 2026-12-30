@@ -33,11 +33,11 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
  const active=data.filter(x=>x.motion);
  assert.deepEqual(active.map(x=>x.id),['rain','bridge']);
  for(const x of active){
-  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion\.mp4$/);
-  assert.ok(statSync('public'+x.motion).size<2_000_000,x.id);
+  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion-full\.mp4$/);
+  assert.ok(statSync('public'+x.motion).size<(x.id==='rain'?10_000_000:3_000_000),x.id);
  }
  const portrait=active.find(x=>x.id==='bridge').motionMobile;
- assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-v2\.mp4$/);
+ assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-full\.mp4$/);
  assert.ok(statSync('public'+portrait).size<2_000_000);
  const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
  assert.equal(wallpaperMotionAllowed(base),true);
@@ -59,4 +59,22 @@ test('wide wallpapers fill mobile with the original art and retain complete-imag
  assert.match(styles,/data-wallpaper-focus=true[^\n]+[\s\S]{0,180}object-fit:contain/);
  const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
  assert.match(js,/mobile\.matches && !focused && scene\.motionMobile/);
+});
+
+test('all six motion exhibits use native video or an independent scene effect',async()=>{
+ const {wallpaperTextureView,SCENE_PARTICLE_PRESETS}=await import('../src/scripts/hero-scene-effects.ts');
+ const {spectrumBins}=await import('../src/scripts/wallpaper-spectrum.ts');
+ assert.ok(data.every(s=>Boolean(s.motion||s.effect)));
+ assert.deepEqual(data.filter(s=>s.effect).map(s=>s.effect),['sakura','snow','sea','ensemble']);
+ assert.equal(SCENE_PARTICLE_PRESETS.snow.rate,25);assert.equal(SCENE_PARTICLE_PRESETS.sakura.rate,20*.74);assert.equal(SCENE_PARTICLE_PRESETS.ensemble.rate,100);
+ const cover=wallpaperTextureView(390,844,1280,720,'cover');
+ assert.ok(cover.sx<1&&cover.sy===1&&cover.x>0);
+ const contain=wallpaperTextureView(390,844,1280,720,'contain');
+ assert.equal(contain.sx,1);assert.ok(contain.y<0&&contain.sy>1);
+ assert.deepEqual(spectrumBins(new Uint8Array(128)),Array(64).fill(0));
+ assert.deepEqual(spectrumBins(new Uint8Array(128).fill(255)),Array(64).fill(1));
+ for(const asset of ['sea-effect-masks.png','sea-sway-masks.png','sea-water-normal.png'])assert.ok(statSync('public/hero-wallpapers/v1/'+asset).size<250000);
+ const script=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
+ assert.match(script,/createHeroSceneEffect/);assert.match(script,/disposeEffect\(\)/);
+ const player=readFileSync('src/components/MusicPlayer.svelte','utf8');assert.match(player,/prepareWallpaperSpectrum\(audio,isWallpaperSpectrumRequested\(\)\)/);
 });

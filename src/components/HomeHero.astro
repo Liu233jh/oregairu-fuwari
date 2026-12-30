@@ -56,21 +56,7 @@ const TITLE_CHARS = [...TITLE].map((ch, i) => ({
 	delay: (i * 0.008).toFixed(3),
 }));
 
-// 樱花：位置/大小/时长/漂移构建期随机。负 delay ⇒ 首屏一进来就是「飘到一半」，
-// 不会所有花瓣齐刷刷从顶上一起掉下来。
-const PETALS = Array.from({ length: 26 }, () => {
-	const size = 7 + Math.random() * 12; // 7~19px
-	const dur = 7 + Math.random() * 8; // 7~15s
-	return {
-		left: (Math.random() * 100).toFixed(2),
-		size: size.toFixed(1),
-		dur: dur.toFixed(1),
-		delay: (-Math.random() * dur).toFixed(1),
-		dx: (Math.random() * 14 - 7).toFixed(1), // 横向漂移 vw
-		rot: (360 + Math.random() * 540).toFixed(0),
-		op: (0.3 + Math.random() * 0.45).toFixed(2),
-	};
-});
+
 ---
 
 <!-- ══════════ 开屏：完全大图 ══════════ -->
@@ -95,16 +81,6 @@ const PETALS = Array.from({ length: 26 }, () => {
 	<div class="hero-wallpaper-frame" data-wallpaper-frame aria-hidden="true"></div>
 	</div>
 	<div class="hero-full-dim" aria-hidden="true"></div>
-	<div class="hero-full-sakura" aria-hidden="true">
-		{
-			PETALS.map((p) => (
-				<i
-					class="sakura-petal"
-					style={`left:${p.left}%;width:${p.size}px;height:${p.size}px;--dx:${p.dx}vw;--rot:${p.rot}deg;--op:${p.op};animation-duration:${p.dur}s;animation-delay:${p.delay}s`}
-				/>
-			))
-		}
-	</div>
 
 	<div class="hero-full-copy">
 		<p class="hf-typing" data-hero-typing={JSON.stringify(TYPING_LINES)}>
@@ -137,7 +113,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 		<div class="hero-wallpaper-panel" id="hero-wallpaper-panel" data-wallpaper-panel hidden>
 			<div class="hero-wallpaper-heading"><div><small>OREGAIRU / FILM COLLECTION</small><strong>青春的六个瞬间</strong></div><button type="button" data-wallpaper-close aria-label="关闭壁纸展柜">×</button></div>
 			<div class="hero-wallpaper-grid">
-			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}{scene.motion && <em class="hero-wallpaper-motion-badge">动态</em>}</span></button>)}
+			{wallpapers.map((scene,i)=><button type="button" data-wallpaper-select={i} aria-pressed={i===0?"true":"false"}><img data-src={scene.thumb} width="288" height="162" alt="" decoding="async" /><span>{scene.title}{(scene.motion || scene.effect) && <em class="hero-wallpaper-motion-badge">动态</em>}</span></button>)}
 			</div>
 			<div class="hero-wallpaper-current">
 				<button type="button" data-wallpaper-prev aria-label="上一张壁纸"><Icon name="fa6-solid:chevron-left" /></button>
@@ -150,7 +126,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 			</div>
 			<p data-wallpaper-framing-hint class="hero-wallpaper-motion-hint" hidden>手机全屏聚焦人物，进入「壁纸纯享」可查看完整横图。</p>
 			<button type="button" class="hero-wallpaper-motion-toggle" data-wallpaper-motion aria-pressed="false"><span><Icon name="fa6-solid:film" /> 动态壁纸 <small>体验功能 · 无声</small></span><i aria-hidden="true"></i></button>
-			<p data-wallpaper-motion-hint class="hero-wallpaper-motion-hint">默认静态；开启后播放带「动态」标记的壁纸。</p>
+			<p data-wallpaper-motion-hint class="hero-wallpaper-motion-hint">默认静态；开启后播放全部六套壁纸的动效。</p>
 			<a data-wallpaper-credit href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${wallpapers[0].workshop}`} target="_blank" rel="noopener noreferrer">当前壁纸来源 ↗</a>
 		</div>
 		<div class="hero-wallpaper-rail">

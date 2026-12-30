@@ -9,7 +9,8 @@
     "large": "",
     "mobileTreatment": "crop",
     "motion": "",
-    "motionMobile": ""
+    "motionMobile": "",
+    "effect": "sakura"
   },
   {
     "id": "club",
@@ -22,7 +23,8 @@
     "mobileTreatment": "cover",
     "motion": "",
     "motionMobile": "",
-    "mobilePosition": 50
+    "mobilePosition": 50,
+    "effect": "snow"
   },
   {
     "id": "rain",
@@ -33,8 +35,10 @@
     "desktop": "/hero-wallpapers/v1/rain-1280.webp",
     "large": "/hero-wallpapers/v1/rain-1920.webp",
     "mobileTreatment": "crop",
-    "motion": "/hero-wallpapers/v1/rain-motion.mp4",
-    "motionMobile": ""
+    "motion": "/hero-wallpapers/v1/rain-motion-full.mp4",
+    "motionMobile": "",
+    "effect": "",
+    "motionSeconds": 96
   },
   {
     "id": "bridge",
@@ -45,9 +49,11 @@
     "desktop": "/hero-wallpapers/v1/bridge-1280.webp",
     "large": "/hero-wallpapers/v1/bridge-1920.webp",
     "mobileTreatment": "cover",
-    "motion": "/hero-wallpapers/v1/bridge-motion.mp4",
-    "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile-v2.mp4",
-    "mobilePosition": 52
+    "motion": "/hero-wallpapers/v1/bridge-motion-full.mp4",
+    "motionMobile": "/hero-wallpapers/v1/bridge-motion-mobile-full.mp4",
+    "mobilePosition": 52,
+    "effect": "",
+    "motionSeconds": 24
   },
   {
     "id": "sea",
@@ -59,7 +65,8 @@
     "large": "/hero-wallpapers/v1/sea-1920.webp",
     "mobileTreatment": "crop",
     "motion": "",
-    "motionMobile": ""
+    "motionMobile": "",
+    "effect": "sea"
   },
   {
     "id": "ensemble",
@@ -72,6 +79,7 @@
     "mobileTreatment": "cover",
     "motion": "",
     "motionMobile": "",
-    "mobilePosition": 53
+    "mobilePosition": 53,
+    "effect": "ensemble"
   }
 ]

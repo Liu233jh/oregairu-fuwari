@@ -1,4 +1,6 @@
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; mobileTreatment?:string; mobilePosition?:number };
+import { createHeroSceneEffect, type SceneEffect, type EffectHandle } from "./hero-scene-effects.ts";
+import { prepareWallpaperSpectrum } from "./wallpaper-spectrum.ts";
+type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
 const KEY = "spring-hero-wallpaper-v1";
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
@@ -13,10 +15,11 @@ export function wallpaperMotionAllowed({ visible, hidden, panel, reduced, saveDa
 let activeRoot: HTMLElement | null = null;
 let teardown: (() => void) | undefined;
 export function initHeroWallpaper() {
-	const root = document.querySelector<HTMLElement>("[data-wallpaper-gallery]");
-	if (root === activeRoot) return;
-	teardown?.(); activeRoot = root;
-	if (!root) return;
+	const nextRoot = document.querySelector<HTMLElement>("[data-wallpaper-gallery]");
+	if (nextRoot === activeRoot) return;
+	teardown?.(); activeRoot = nextRoot;
+	if (!nextRoot) return;
+	const root:HTMLElement=nextRoot;
 	const scenes: Scene[] = JSON.parse(root.dataset.wallpapers || "[]");
 	const frames = [...root.querySelectorAll<HTMLElement>("[data-wallpaper-frame]")];
 	if (scenes.length < 2 || frames.length !== 2) return;
@@ -41,24 +44,52 @@ export function initHeroWallpaper() {
 	const canAuto = () => !disposed && !busy && wallpaperAutoAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:restrained(),online:navigator.onLine,enabled});
 	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);};
  let video: HTMLVideoElement | undefined, videoScene="", failedScene="";
+ let effects:EffectHandle|undefined,effectScene="";
+ let videoResume:{scene:string;src:string;time:number}|undefined;
  let motionTimer: ReturnType<typeof setTimeout> | undefined;
- const canMotion=()=>!disposed && failedScene!==scenes[idx].id && wallpaperMotionAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:motionRestrained(),online:navigator.onLine,enabled:motionEnabled,busy,hasMotion:!!scenes[idx].motion});
+ const canMotion=()=>!disposed && failedScene!==scenes[idx].id && wallpaperMotionAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:motionRestrained(),online:navigator.onLine,enabled:motionEnabled,busy,hasMotion:!!(scenes[idx].motion || scenes[idx].effect)});
  function renderMotion(){
+  root.dataset.wallpaperMotionEnabled=String(motionEnabled);
   motionToggle.setAttribute("aria-pressed",String(motionEnabled));
-  motionHint.textContent=!motionEnabled?"默认静态；开启后播放带「动态」标记的壁纸。":reduced.matches||motionRestrained()?"当前为减少动态效果或省流量模式，保留静态画面。":!scenes[idx].motion?"已启用。请选择带「动态」标记的壁纸。":failedScene===scenes[idx].id?"动态加载失败，已保留静态原图；关闭再开启可重试。":"关闭展柜后自动无声播放；离开首屏即暂停。";
+  motionHint.textContent=!motionEnabled?"默认静态；开启后播放全部六套壁纸的动效。":reduced.matches||motionRestrained()?"当前为减少动态效果或省流量模式，保留静态画面。":failedScene===scenes[idx].id?"动态加载失败，已保留静态原图；关闭再开启可重试。":scenes[idx].effect==="ensemble"?"樱花跟随指针；纯享模式可查看时钟和播放中的音乐频谱。":scenes[idx].effect==="sea"?"海面与发丝微动，触摸或移动鼠标可与眼神互动。":"关闭展柜后播放动态；离开首屏即暂停。";
  }
- function suspendMotion(release=false){
-  clearTimeout(motionTimer);
-  if(!video)return;
+ function prepareSpectrum(){
+  if(!motionEnabled||scenes[idx].effect!=="ensemble")return;
+  const audio=document.querySelector<HTMLAudioElement>(".spring-music audio");
+  if(audio&&!audio.paused)prepareWallpaperSpectrum(audio,true);
+ }
+ function disposeEffect(){if(effects){effects.dispose();effects=undefined;effectScene="";}}
+ function suspendMotion(release=false,preserve=false){
+  clearTimeout(motionTimer);disposeEffect();
+  if(!video){if(release&&!preserve)videoResume=undefined;return;}
   video.classList.remove("is-playing");
   video.pause();
-  if(release){video.removeAttribute("src");video.load();video.remove();video=undefined;videoScene="";}
+  if(release){
+   if(preserve&&video.currentTime>0)videoResume={scene:videoScene,src:video.getAttribute("src")||"",time:video.currentTime};else if(!preserve)videoResume=undefined;
+   video.removeAttribute("src");video.load();video.remove();video=undefined;videoScene="";
+  }
  }
  function startMotion(){
   clearTimeout(motionTimer);
   renderMotion();
-  if(!canMotion()){suspendMotion(videoScene!==scenes[idx].id || !motionEnabled || reduced.matches || motionRestrained());return;}
+  if(!canMotion()){
+   const inactive=!visible||document.hidden||!navigator.onLine;
+   const invalid=Boolean(video && videoScene!==scenes[idx].id)||!motionEnabled||reduced.matches||motionRestrained();
+   suspendMotion(inactive||invalid,inactive&&!invalid);return;
+  }
   const scene=scenes[idx];
+  if(scene.effect){
+   if(video)suspendMotion(true);
+   if(effects && effectScene===scene.id){effects.refresh();return;}
+   disposeEffect();
+   motionTimer=setTimeout(()=>{
+    if(!canMotion() || scenes[idx].id!==scene.id)return;
+    try{effects=createHeroSceneEffect(root,scene.effect!,{focused:()=>focused,image:()=>frames[front].querySelector("img")});effectScene=scene.id;}
+    catch{failedScene=scene.id;delete root.dataset.wallpaperEffectActive;renderMotion();}
+   },450);
+   return;
+  }
+  disposeEffect();
   if(video && videoScene!==scene.id)suspendMotion(true);
   if(video && videoScene===scene.id){
    const current=video;
@@ -79,7 +110,10 @@ export function initHeroWallpaper() {
    on(current,"playing",()=>{if(video!==current || !canMotion())return;current.classList.add("is-playing");});
    on(current,"error",fail);
    stack.append(current);
-   current.src=mobile.matches && !focused && scene.motionMobile ? scene.motionMobile : scene.motion!;
+   const selectedSource=mobile.matches && !focused && scene.motionMobile ? scene.motionMobile : scene.motion!;
+   const resume=videoResume?.scene===scene.id?videoResume.time:0;videoResume=undefined;
+   if(resume>0)on(current,"loadedmetadata",()=>{if(video===current&&Number.isFinite(current.duration))current.currentTime=Math.min(resume,Math.max(0,current.duration-.15));});
+   current.src=selectedSource;
    void current.play().catch((error)=>{if(error?.name!=="AbortError" && video===current && canMotion())fail();});
   },900);
  }
@@ -101,7 +135,7 @@ export function initHeroWallpaper() {
 		stop(); renderAuto(); startMotion();
 		if(!canAuto())return;
 		warmTimer=setTimeout(()=>{if(canAuto())preload(source(scenes[wrapWallpaper(idx+1,scenes.length)])).catch(()=>{});},2500);
-		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},motionEnabled && scenes[idx].motion && !reduced.matches && !motionRestrained()? Math.max(INTERVAL,26000):INTERVAL);
+		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},motionEnabled && scenes[idx].motion && !reduced.matches && !motionRestrained()? Math.max(INTERVAL,((scenes[idx].motionSeconds??24)+2)*1000):INTERVAL);
 	}
 	function renderSelection(){
 		root.dataset.wallpaperScene=scenes[idx].id;
@@ -115,7 +149,12 @@ export function initHeroWallpaper() {
 	}
 	async function switchTo(next:number,manual:boolean,force=false){
 		stop(); next=wrapWallpaper(next,scenes.length); desired=next;
-		if(manual){enabled=false;renderAuto();}
+		if(manual){enabled=false;renderAuto();
+   if(motionEnabled && scenes[next].effect==="ensemble"){
+    const audio=document.querySelector<HTMLAudioElement>(".spring-music audio");
+    if(audio&&!audio.paused)prepareWallpaperSpectrum(audio,true);
+   }
+  }
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
 		busy=true; suspendMotion(true); failedScene="";
@@ -151,7 +190,8 @@ export function initHeroWallpaper() {
 		if(Math.abs(window.scrollY-top)>2)window.scrollTo({top,behavior:"instant"});
 	}
 	function setFocus(value:boolean){
-		if(focused!==value && mobile.matches && scenes[idx].motionMobile)suspendMotion(true);
+  if(value)prepareSpectrum();
+		if(focused!==value && mobile.matches && scenes[idx].motionMobile)suspendMotion(true,true);
   focused=value;
   root.dataset.wallpaperFocus=String(value);
 		if(value)document.documentElement.dataset.heroWallpaperFocus="true";
@@ -162,7 +202,7 @@ export function initHeroWallpaper() {
 	}
 	on(open,"click",()=>{
 		if(!panel.hidden){closePanel();return;}
-		stop();suspendMotion();alignHero();panel.hidden=false;open.setAttribute("aria-expanded","true");
+		stop();suspendMotion(true,true);alignHero();panel.hidden=false;open.setAttribute("aria-expanded","true");
 		panel.querySelectorAll<HTMLImageElement>("img[data-src]").forEach(img=>{img.src=img.dataset.src!;delete img.dataset.src;});
 	});
 	on($("[data-wallpaper-close]"),"click",()=>{closePanel();open.focus()});
@@ -171,7 +211,7 @@ export function initHeroWallpaper() {
 	root.querySelectorAll<HTMLButtonElement>("[data-wallpaper-select]").forEach((btn,i)=>on(btn,"click",()=>{void switchTo(i,true);closePanel();open.focus();}));
 	on(auto,"click",()=>{if(reduced.matches||restrained()){status.textContent="当前系统启用了减少动态效果或省流量模式，可手动切换。";return;} enabled=!enabled;save();schedule();status.textContent=enabled?"自动轮播已开启":"自动轮播已暂停";});
 	on(motionToggle,"click",()=>{
-  motionEnabled=!motionEnabled;failedScene="";save();renderMotion();
+  motionEnabled=!motionEnabled;failedScene="";save();renderMotion();if(motionEnabled)prepareSpectrum();
   if(!motionEnabled)suspendMotion(true);
   status.textContent=motionEnabled?"动态壁纸已开启":"动态壁纸已关闭";
  });

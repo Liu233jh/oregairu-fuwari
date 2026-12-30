@@ -1567,3 +1567,14 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .hero-full[data-wallpaper-focus=true][data-wallpaper-mobile-treatment=cover] .hero-wallpaper-motion{object-fit:contain;object-position:center}
  .hero-full[data-wallpaper-mobile-treatment=cover] .hero-full-copy{background:linear-gradient(to top,rgba(4,22,34,.88) 0%,rgba(4,22,34,.67) 20%,rgba(4,22,34,.23) 44%,transparent 66%)}
 }
+
+/* All six motion exhibits obey one opt-in and the same lifecycle.
+   The original SSR petals stay in the DOM but do not animate in static mode. */
+.hero-full:not([data-wallpaper-effect-active=sakura]) .hero-full-sakura{display:none;visibility:hidden}
+.hero-full:not([data-wallpaper-effect-active=sakura]) .sakura-petal{animation-play-state:paused}
+.hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .hero-full-sakura{visibility:visible}
+.hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .sakura-petal{animation-play-state:running}
+.hero-scene-effect{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hero-scene-effect,.hero-full-sakura{display:none!important}}
+/* The Sakura scene now uses the original particle preset in Canvas too. */
+.hero-full .hero-full-sakura{display:none!important}
