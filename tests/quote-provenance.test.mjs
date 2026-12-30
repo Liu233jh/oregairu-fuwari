@@ -24,6 +24,12 @@ test("verified records require direct evidence, clear location and HTTPS citatio
     if(p.sourceUrl) assert.equal(new URL(p.sourceUrl).protocol,"https:",id);
   }
   assert.equal(records.f0000.status,"verified");
+  for (const id of ["f0001","f0002","f0003"]) {
+    assert.equal(records[id].status,"verified",id);
+    assert.match(records[id].sourceUrl,/^https:\/\/sc-portal\.tameshiyo\.me\/9784094512625/);
+  }
+  assert.equal(records.f0007.status,"pending");
+  assert.equal(records.q0418.status,"paraphrase");
   assert.match(records.f0000.sourceUrl,/^https:\/\/www\.tbs\.co\.jp\//);
 });
 test("duplicates retain stable IDs and target an existing nonduplicate canonical entry",()=>{
