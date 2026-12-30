@@ -43,3 +43,4 @@ jobs:
             python -m playwright install --with-deps chromium --only-shell
           fi
       - run: python scripts/browser-regression.py
+      - run: python scripts/navigation-performance.py

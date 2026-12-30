@@ -1,9 +1,4 @@
-/* Never hide entire pages or remove image geometry on weak networks. */
-[data-image-cohort] img { transition: opacity 150ms ease-out; }
-[data-image-cohort][data-image-wait] img { opacity: 0 !important; }
+/* Preserve fixed placeholder geometry without hiding any downloaded image. */
 [data-image-cohort] :is(.film-frame,.cast-picture,.person-image,.member-avatar) {
  background-color: color-mix(in oklab,var(--btn-regular-bg) 75%,var(--card-bg));
-}
-@media(prefers-reduced-motion:reduce){
- [data-image-cohort] img{transition:none}
 }
