@@ -1,6 +1,6 @@
 <script>
  import {onMount} from "svelte";
- import {sharedRead} from "../scripts/shared-read";
+ import {sharedRead,publishActivityChange} from "../scripts/shared-read";
  export let slug='';
  let epoch=0, user=null, likes=0, favorites=0, liked=false, favorited=false, busy='', msg='', loading=true, failed=false;
  const path=()=>'/api/comments?slug='+encodeURIComponent(slug);
@@ -29,7 +29,7 @@
    const d=await r.json();
    if(id!==epoch||user?.id!==viewer||slug!==target)return;
    if(!r.ok||d.error)throw Error(d.error||'操作失败，请重试。');
-   window.dispatchEvent(new CustomEvent('oregairu:activity-changed'));
+   publishActivityChange();
    if(like){liked=!!d.active;likes=typeof d.likes==='number'?d.likes:likes;msg=liked?'已点赞':'已取消点赞';}
    else{favorited=!!d.active;favorites=typeof d.favorites==='number'?d.favorites:favorites;msg=favorited?'已收藏到个人中心':'已取消收藏';}
   }catch(e){
@@ -44,8 +44,10 @@
  onMount(()=>{
   const onAuth=e=>{++epoch;busy='';user=e.detail?.user??null;msg='';liked=false;favorited=false;loading=true;void load()};
   const visible=()=>{if(!document.hidden&&!busy)void load()};
+  const activity=e=>{if(!busy)void load(true)};
+  window.addEventListener('oregairu:activity-changed',activity);
   window.addEventListener('oregairu:auth',onAuth);document.addEventListener('visibilitychange',visible);void load();
-  return()=>{++epoch;window.removeEventListener('oregairu:auth',onAuth);document.removeEventListener('visibilitychange',visible)}
+  return()=>{++epoch;window.removeEventListener('oregairu:activity-changed',activity);window.removeEventListener('oregairu:auth',onAuth);document.removeEventListener('visibilitychange',visible)}
  });
 </script>
 <section class="article-actions" aria-label="文章互动">

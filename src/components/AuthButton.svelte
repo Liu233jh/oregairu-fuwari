@@ -16,7 +16,7 @@
  const cooldownText=()=>waitSeconds>60?Math.ceil(waitSeconds/60)+' 分钟后重发':waitSeconds+' 秒后重发';
  $: title=reauthFor?'验证当前账号邮箱':isRegistration?'创建你的账号':isReset?'设置 / 重置密码':sent?'查收邮箱验证码':'欢迎回来';
  $: description=reauthFor?(sent?'填写最新邮件中的 6 位验证码。成功后将返回安全页。':'为开启或更新管理员二次验证，请验证当前账号邮箱。取消不会退出现有登录。'):isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
- const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
+ const notify=(remote=false)=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user,remote}}));
  function profileFields(next){return {nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}
  async function load(fresh=false){const identityVersion=identityGeneration,profileVersion=profileGeneration;try{const d=await sharedRead('/api/me',fresh);if(!('user' in d))return false;const next=d.user??null;if(identityVersion!==identityGeneration)return false;user=next&&user?.id===next.id&&profileVersion!==profileGeneration?{...next,...profileFields(user)}:next;return true}catch{return false}}
  function clearStep(){accountHint='';sent=false;resending=false;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
@@ -122,9 +122,12 @@
   const onReset=()=>openReset();
   const identityStamp=u=>[u?.id,u?.role,u?.adminMfaEnrolled,u?.adminMfaRequired,u?.adminSecurityUnavailable].join(':');
   const onVisible=async()=>{if(document.hidden)return;const old=user,before=identityStamp(old);if(!await load(true))return;if(before!==identityStamp(user))notify();else if(user&&(old?.nickname!==user.nickname||old?.avatarUrl!==user.avatarUrl))window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user}}));};
+  const onRemoteAuth=async()=>{if(busy)return;menuOpen=false;user=null;notify(true);if(await load(true))notify(true);};
+  const onRemoteProfile=async()=>{if(busy)return;const before=user?.id;if(await load(true)){if(before!==user?.id)notify(true);else if(user)window.dispatchEvent(new CustomEvent('oregairu:profile',{detail:{user,remote:true}}));}};
+  window.addEventListener('oregairu:remote-auth',onRemoteAuth);window.addEventListener('oregairu:remote-profile',onRemoteProfile);
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);document.addEventListener('visibilitychange',onVisible);
   window.addEventListener('oregairu:auth',onAuth);window.addEventListener('oregairu:profile',onProfile);window.addEventListener('oregairu:open-login',onOpen);window.addEventListener('oregairu:password-reset',onReset);window.addEventListener('oregairu:security-reauth',openSecurityReauth);load();
-  return()=>{clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);window.removeEventListener('oregairu:security-reauth',openSecurityReauth)};
+  return()=>{window.removeEventListener('oregairu:remote-auth',onRemoteAuth);window.removeEventListener('oregairu:remote-profile',onRemoteProfile);clearInterval(timer);clearTimeout(feedbackTimer);dialog?.close();document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('oregairu:auth',onAuth);window.removeEventListener('oregairu:profile',onProfile);window.removeEventListener('oregairu:open-login',onOpen);window.removeEventListener('oregairu:password-reset',onReset);window.removeEventListener('oregairu:security-reauth',openSecurityReauth)};
  });
 </script>
 

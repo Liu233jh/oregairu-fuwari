@@ -1,5 +1,7 @@
 <script>
  import {onMount,tick} from "svelte";
+ import {publishWritingChange,listenWritingChange} from '../scripts/article-change';
+ import {publishActivityChange} from '../scripts/shared-read';
  import OnlineArticleBody from './OnlineArticleBody.svelte';
  const empty=()=>({slug:'',title:'',description:'',tags:'',content:''});
  const idForDraft=()=>crypto.randomUUID().replaceAll('-','');
@@ -7,6 +9,7 @@
  const signature=v=>JSON.stringify([v.slug,v.title,v.description,v.tags,v.content]);
  const normalize=v=>({slug:String(v?.slug||''),title:String(v?.title||''),description:String(v?.description||''),tags:String(v?.tags||''),content:String(v?.content||'')});
  let alive=false,loadEpoch=0,generation=0,historyEpoch=0,identity=null,autosaveSerial=0;
+ let listFilter='all',deepLinkDone=false,entryStatus='',entrySlug='';
  let loading=true,loadError='',draftListError='',user=null,articles=[],drafts=[],maxDrafts=30;
  let title='',slug='',description='',tags='',content='',originalSlug='',articleId=null,baseRevision=null,articleStatus='';
  let workspaceId='',workspaceRevision=0,savedSignature=signature(empty()),savedAt=0,manualBaseline=signature(empty()),syncState='idle',syncError='',syncing=false,syncPromise=null;
@@ -17,6 +20,7 @@
  $: contentSignature=signature(form);
  $: dirty=contentSignature!==savedSignature;
  $: articleDirty=contentSignature!==manualBaseline;
+ $: visibleArticles=articles.filter(a=>listFilter==='all'||a.status===listFilter);
  $: currentArticle=articleId?articles.find(a=>a.id===articleId):null;
  $: baseOutdated=!!(articlesReady&&articleId&&(!currentArticle||currentArticle.revision!==baseRevision));
  $: if(alive&&user?.role==='admin'&&dirty&&!busy) schedule(contentSignature);
@@ -61,7 +65,13 @@
    const uid=next.id,serial=autosaveSerial;
    const [posts,recovery]=await Promise.all([api('/api/admin/posts'),api('/api/admin/writing-drafts')]);
    if(!alive||token!==loadEpoch||uid!==user?.id)return;
-   if(posts.r.ok){articles=Array.isArray(posts.d.articles)?posts.d.articles:[];articlesReady=true;}
+   if(posts.r.ok){articles=Array.isArray(posts.d.articles)?posts.d.articles:[];articlesReady=true;
+    if(!deepLinkDone){
+     deepLinkDone=true;
+     if(entrySlug){const a=articles.find(row=>row.slug===entrySlug);if(a){setEditor(a,{articleId:a.id,baseRevision:a.revision,baseSlug:a.slug,status:a.status,covered:true});await focusEditor();}else errorMsg='所选文章已不存在。';}
+     else if(entryStatus){listFilter=entryStatus;await tick();document.getElementById('saved-articles')?.scrollIntoView({block:'start',behavior:'auto'});}
+    }
+   }
    else{articlesReady=false;loadError=posts.d.error||'暂时无法读取文章';}
    if(recovery.r.ok){
     const rows=Array.isArray(recovery.d.drafts)?recovery.d.drafts:[];
@@ -113,7 +123,7 @@
      syncState=d.reason==='workspace_conflict'?'conflict':(d.reason==='workspace_limit'||r.status===403||d.reason==='account_changed')?'blocked':'error';
      return false;
     }
-    workspaceRevision=d.revision;savedSignature=sig;savedAt=d.updated_at;syncState='saved';upsertDraft(s,d);return true;
+    workspaceRevision=d.revision;savedSignature=sig;savedAt=d.updated_at;syncState='saved';upsertDraft(s,d);publishWritingChange('draft');return true;
    }catch{
     if(alive&&token===generation&&uid===user?.id){syncError='恢复稿未同步，当前文字仍在本页。请检查网络后重试。';syncState='error';}
     return false;
@@ -181,7 +191,7 @@
    if(!r.ok){errorMsg=d.error||'恢复稿版本已变化，未删除。';await load();return;}
    drafts=drafts.filter(x=>x.id!==row.id);
    if(row.id===workspaceId){workspaceId='';workspaceRevision=0;savedAt=0;savedSignature=signature(snapshot())===manualBaseline?manualBaseline:null;syncState='blocked';syncError='这份恢复稿已删除。本页文字仍在，可重新创建恢复副本。';}
-   msg='恢复稿已删除。';
+   msg='恢复稿已删除。';publishWritingChange('draft');
   }catch{if(alive&&token===generation)errorMsg='未确认删除成功，请刷新恢复稿列表。';}
   finally{if(alive)busy=false;}
  }
@@ -200,6 +210,7 @@
  async function save(status){
   if(!title.trim()||!content.trim()){errorMsg='标题和正文都要填。';return;}
   if(busy||user?.role!=='admin')return;
+  if(status==='draft'&&articleStatus==='published'&&!confirm('转为草稿会暂时下架这篇公开文章，确定继续吗？'))return;
   if(baseOutdated){errorMsg='文章服务器版本已变化。先保留当前恢复稿，再打开最新版本或另存为新文章。';return;}
   busy=true;errorMsg='';msg='';const uid=user.id,token=generation;
   try{
@@ -212,16 +223,24 @@
    const {r,d}=await api('/api/admin/posts','POST',{...s,expectedUserId:uid,status,originalSlug,...(articleId?{expectedArticleId:articleId,expectedRevision:baseRevision}:{})});
    if(!alive||token!==generation||uid!==user?.id)return;
    if(!r.ok||!d.ok){errorMsg=d.error||'未确认保存成功，恢复稿已保留。';if(r.status===409)await load();return;}
+   // Confirmed server result is painted immediately, before cleanup/revalidation.
+   // Never display a public success before the server commits the exact revision.
+   ++loadEpoch;
+   const previous=articles.find(a=>a.id===d.id);
+   const entry={...previous,...s,id:d.id,slug:d.slug,title:s.title.trim(),status:d.status,revision:d.revision,created_at:previous?.created_at||new Date().toISOString()};
+   articles=[entry,...articles.filter(a=>a.id!==entry.id)];
+   setEditor(entry,{articleId:d.id,baseRevision:d.revision,baseSlug:d.slug,status:d.status,covered:true});
+   const savedGeneration=generation;
+   msg=(status==='draft'?'草稿已保存':'已发布：'+d.url)+' · 版本 '+d.revision;
+   publishWritingChange('article');publishActivityChange();
    let retained=false;
-   // Only remove the exact recovery version we published, never a newer
-   // version concurrently saved by another device.
    if(oldId&&oldVersion){
     try{const cleaned=await api('/api/admin/writing-drafts','DELETE',{expectedUserId:uid,id:oldId,expectedDraftRevision:oldVersion});retained=!cleaned.r.ok;}
     catch{retained=true;}
+    if(!alive||savedGeneration!==generation||uid!==user?.id)return;
+    if(!retained){drafts=drafts.filter(row=>row.id!==oldId||row.revision!==oldVersion);publishWritingChange('draft');}
+    else msg+='；旧恢复稿仍保留，请核对。';
    }
-   if(!alive||token!==generation||uid!==user?.id)return;
-   setEditor({...s,slug:d.slug,title:s.title.trim()},{articleId:d.id,baseRevision:d.revision,baseSlug:d.slug,status:d.status,covered:true});
-   msg=(status==='draft'?'草稿已保存':'已发布：'+d.url)+' · 版本 '+d.revision+(retained?'；旧恢复稿仍保留，请刷新后核对。':'');
    await load();
   }catch{if(alive&&uid===user?.id)errorMsg='未确认文章保存结果。恢复稿仍保留，请刷新文章列表核对。';}
   finally{if(alive)busy=false;}
@@ -235,8 +254,8 @@
    const {r,d}=await api('/api/admin/posts','DELETE',{expectedUserId:uid,slug:a.slug,expectedArticleId:a.id,expectedRevision:a.revision});
    if(!alive||token!==generation||uid!==user?.id)return;
    if(!r.ok){errorMsg=d.error||'删除失败，当前文字仍保留。';await load();return;}
-   if(articleId===a.id)newBlank();
-   msg='文章已删除，独立恢复稿仍保留。';await load();
+   ++loadEpoch;articles=articles.filter(row=>row.id!==a.id);if(articleId===a.id)newBlank();
+   msg='文章已删除，独立恢复稿仍保留。';publishWritingChange('article');publishActivityChange();await load();
   }catch{if(alive&&uid===user?.id)errorMsg='未确认删除结果，请刷新核对。';}
   finally{if(alive)busy=false;}
  }
@@ -271,7 +290,7 @@
   return beforeSwitch(async()=>{setEditor({...v,slug:link},{articleId:id,baseRevision:revision,baseSlug:link,status,covered:false,manualBaseline:baseline});msg='已在编辑器恢复版本 '+v.revision+' 的文字。请检查后手动保存或发布。';await focusEditor();});
  }
  onMount(()=>{
-  alive=true;void load();
+  alive=true;const params=new URLSearchParams(location.search);const wanted=params.get('status');entryStatus=['all','published','draft'].includes(wanted)?wanted:'';entrySlug=params.get('edit')||'';void load();
   const auth=e=>{
    const next=e.detail?.user??null;
    if(!next||next.role!=='admin'||next.id!==identity){resetPrivate();user=next;identity=next?.id??null;}
@@ -291,8 +310,11 @@
    if(!confirm('当前文字尚未同步，离开后可能丢失最近的改动。确认离开？')){e.preventDefault();e.stopImmediatePropagation();return;}
    void flush({keepalive:true});
   };
+  let refreshTimer;
+  const external=remote=>{if(!remote||document.hidden||user?.role!=='admin')return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!busy)void load()},150);};
+  const unArticle=listenWritingChange('article',external),unDraft=listenWritingChange('draft',external);
   window.addEventListener('oregairu:auth',auth);document.addEventListener('visibilitychange',visible);window.addEventListener('beforeunload',unload);window.addEventListener('pagehide',hide);document.addEventListener('click',leaving,true);
-  return()=>{if(alive)void flush({keepalive:true});alive=false;++loadEpoch;++generation;++historyEpoch;stopTimers();window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible);window.removeEventListener('beforeunload',unload);window.removeEventListener('pagehide',hide);document.removeEventListener('click',leaving,true);};
+  return()=>{clearTimeout(refreshTimer);unArticle();unDraft();if(alive)void flush({keepalive:true});alive=false;++loadEpoch;++generation;++historyEpoch;stopTimers();window.removeEventListener('oregairu:auth',auth);document.removeEventListener('visibilitychange',visible);window.removeEventListener('beforeunload',unload);window.removeEventListener('pagehide',hide);document.removeEventListener('click',leaving,true);};
  });
 </script>
 
@@ -336,10 +358,11 @@
   <textarea class="field mono" bind:value={content} maxlength="100000" aria-label="Markdown 正文" disabled={busy} placeholder={"正文…\n\n## 小标题\n段落之间空一行"}></textarea>
   <p class="format-help">支持 Markdown 标题、加粗、列表、引用、表格、代码和安全链接。图片仅嵌入本站静态图片；原始 HTML 不执行。预览与读者正文使用同一渲染器。</p>
   <div class="flex flex-wrap gap-2 items-center">
-   <button class="primary" disabled={busy||baseOutdated} on:click={()=>save('published')}>{busy?'处理中…':'发布文章'}</button>
-   <button class="ghost" disabled={busy||baseOutdated} on:click={()=>save('draft')}>存草稿</button>
+   <button class="primary" disabled={busy||baseOutdated} on:click={()=>save('published')}>{busy?'处理中…':articleStatus==='published'?'更新已发布文章':'发布文章'}</button>
+   <button class="ghost" disabled={busy||baseOutdated} on:click={()=>save('draft')}>{articleStatus==='published'?'转为草稿（下架）':'存草稿'}</button>
    <button class="ghost" aria-pressed={preview} on:click={()=>preview=!preview}>{preview?'收起预览':'预览'}</button>
    <button class="ghost" disabled={busy} on:click={beginNew}>新建一篇</button>
+   {#if articleStatus==='published'&&originalSlug}<a class="ghost" href={'/articles/?slug='+encodeURIComponent(originalSlug)} target="_blank" rel="noopener">查看已发布文章 ↗</a>{/if}
    {#if articleId}<button class="ghost" aria-expanded={historyOpen} disabled={busy} on:click={showHistory}>{historyOpen?'收起版本历史':'版本历史'}</button>{/if}
    <span class="text-xs opacity-60 ml-auto">{content.length} 字{articleDirty?' · 未手动保存':''}</span>
   </div>
@@ -374,15 +397,16 @@
   {/each}
   {#if !drafts.length&&!draftListError}<p class="muted">还没有自动保存的恢复稿。开始写作后会出现在这里。</p>{/if}
  </section>
- <section aria-label="已保存文章">
-  <h2 class="font-bold text-lg mt-8 mb-3">已发布 / 草稿 <span class="text-sm font-normal opacity-60">{articles.length} 篇</span></h2>
-  {#each articles as a (a.id)}
+ <section aria-label="已保存文章" id="saved-articles" style="scroll-margin-top:6rem">
+  <div class="section-head mt-8 mb-3"><h2 class="font-bold text-lg">已发布 / 草稿 <span class="text-sm font-normal opacity-60">{visibleArticles.length} 篇</span></h2><a class="ghost small" href="/admin/panel/">← 站长后台</a></div>
+  <div class="flex flex-wrap gap-2 mb-3" aria-label="筛选文章状态">{#each [['all','全部'],['published','已发布'],['draft','草稿']] as [key,label]}<button type="button" class={listFilter===key?'primary':'ghost'} aria-pressed={listFilter===key} on:click={()=>listFilter=key}>{label}</button>{/each}</div>
+  {#each visibleArticles as a (a.id)}
    <div class="row">
     <span class="min-w-0"><b class="truncate block">{a.title}</b><small>{a.slug} · v{a.revision}</small></span>
     <span class="row-actions"><span class="badge" class:draft={a.status!=='published'}>{a.status==='published'?'已发布':'草稿'}</span><button class="ghost small" disabled={busy} on:click={()=>edit(a)}>编辑</button><button class="ghost small danger" disabled={busy} on:click={()=>del(a)}>删除</button></span>
    </div>
   {/each}
-  {#if loadError}<p class="error-msg" role="alert">{loadError} <button class="ghost small" on:click={load}>重试</button></p>{:else if !articles.length}<p class="opacity-50 py-4 text-center">还没有在线文章，写第一篇吧</p>{/if}
+  {#if loadError}<p class="error-msg" role="alert">{loadError} <button class="ghost small" on:click={load}>重试</button></p>{:else if !visibleArticles.length}<p class="opacity-50 py-4 text-center">{listFilter==='draft'?'还没有草稿':listFilter==='published'?'还没有已发布文章':'还没有在线文章，写第一篇吧'}</p>{/if}
  </section>
 </section>
 {/if}

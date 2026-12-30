@@ -24,7 +24,7 @@ async function fixture(t){
   const search=new URLSearchParams(params), request=new Request(base+'/api/commissions?'+search,{
    method:body===undefined?'GET':'POST',
    headers:{'content-type':'application/json',origin:base,...(cookies[kind]?{cookie:cookies[kind]}:{}),...headers},
-   ...(body===undefined?{}:{body:JSON.stringify(body)})
+   ...(body===undefined?{}:{body:JSON.stringify({userId:{alice:1,bob:2,admin:3,unverified:4,expired:5}[kind],...body})})
   });
   const r=await (body===undefined?onRequestGet:onRequestPost)({request,env}),d=await r.json();
   assert.equal(r.status,expect,JSON.stringify(d));assert.match(r.headers.get('cache-control'),/no-store, private/);
@@ -159,3 +159,5 @@ test('two-step creation rolls back on message insert failure',async t=>{
  assert.equal(db.prepare('SELECT count(*) n FROM commissions').get().n,0);
  assert.equal(db.prepare('SELECT count(*) n FROM commission_messages').get().n,0);
 });
+
+test('stale commission identity cannot create or acknowledge private correspondence under another session',async t=>{const {invoke,create,db}=await fixture(t);const id=await create();for(const data of [{action:'create',category:'help',title:'stale',body:'wrong account'},{action:'read',id,admin:true,through:99},{action:'reply',id,admin:true,body:'wrong actor'}]){const d=await invoke('admin',{},{...data,userId:1},409);assert.equal(d.reason,'identity_changed');}assert.equal(db.prepare('SELECT count(*) n FROM commissions').get().n,1);assert.equal(db.prepare('SELECT count(*) n FROM commission_messages').get().n,1);});

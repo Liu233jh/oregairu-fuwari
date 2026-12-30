@@ -17,7 +17,7 @@
  const events={
   'session.password-login':'密码登录','session.email-login':'邮箱验证码登录','session.password-reset':'重置密码','session.logout':'退出会话','session.revoke-one':'结束其他会话','session.revoke-others':'结束全部其他会话',
   'mfa.enrollment-started':'开始绑定验证器','mfa.enrollment-denied':'绑定验证未通过','mfa.enrolled':'完成绑定/更新验证器','mfa.verified':'二次验证成功','mfa.verification-denied':'二次验证未通过','mfa.recovery-used':'使用一次性恢复码',
-  'article.created':'创建在线文章','article.updated':'更新在线文章','article.deleted':'删除在线文章','comment.deleted':'管理员删除评论',
+  'article.created':'创建在线文章','article.updated':'更新在线文章','article.deleted':'删除在线文章','comment.deleted':'管理员删除评论','user.deleted':'管理员删除账号',
   'guestbook.moderated':'管理留言','commission.moderated':'管理委托'
  };
  async function load(publish=false){

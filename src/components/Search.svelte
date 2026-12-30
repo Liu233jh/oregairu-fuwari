@@ -3,6 +3,7 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "./LocalIcon.svelte";
 import { url } from "@utils/url-utils.ts";
+import {listenWritingChange} from "../scripts/article-change";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
 import {articleSpoilerRequirement,quoteSpoilerRequirement,type SpoilerRequirement} from "../scripts/spoiler-policy";
@@ -155,7 +156,22 @@ function closeResults(event: MouseEvent) {
  keywordDesktop="";keywordMobile="";
  document.getElementById("search-panel")?.classList.add("float-panel-closed");
 }
-onMount(()=>()=>{++requestId;onlineController?.abort();if(searchTimer!==undefined)clearTimeout(searchTimer)});
+onMount(()=>{
+ const open=()=>!!lastQuery&&!document.hidden&&!document.getElementById("search-panel")?.classList.contains("float-panel-closed");
+ let refreshing:AbortController|undefined;
+ const refresh=async()=>{
+  if(!open()||isSearching||refreshing)return;
+  const id=requestId,query=lastQuery,controller=new AbortController();refreshing=controller;
+  try{
+   const settled=await settleSearchTask(searchOnlineArticles(query,controller.signal,url));
+   if(id===requestId&&query===lastQuery&&!settled.failed&&open())result=[...result.filter(item=>item.source!=="online"),...settled.items];
+  }finally{if(refreshing===controller)refreshing=undefined;controller.abort();}
+ };
+ const stop=listenWritingChange("article",()=>void refresh()),timer=setInterval(()=>void refresh(),15000);
+ const visible=()=>{if(!document.hidden)void refresh()};
+ document.addEventListener("visibilitychange",visible);
+ return()=>{stop();clearInterval(timer);refreshing?.abort();document.removeEventListener("visibilitychange",visible);++requestId;onlineController?.abort();if(searchTimer!==undefined)clearTimeout(searchTimer)};
+});
 </script>
 
 <!-- search bar for desktop view -->

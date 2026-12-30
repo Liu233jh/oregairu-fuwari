@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {articleSpoilerRequirement} from "../scripts/spoiler-policy";
+	import {listenWritingChange} from "../scripts/article-change";
 	import { onMount } from "svelte";
 	import { url } from "../utils/url-utils";
 	import { articleDate } from "../scripts/article-date";
@@ -38,25 +39,34 @@
 		return date==="日期待核"?"待核":date.slice(5).replace("-"," / ");
 	}
 	onMount(()=>{
-		const controller=new AbortController();
-		let alive=true;
+		let controller:AbortController|undefined;
+		let alive=true,epoch=0,etag="",revision="",inFlight=false;
 		const read=()=>{filters=parseArchiveFilters(location.search);};
 		read();ready=true;
 		window.addEventListener("popstate",read);
-		(async()=>{
+		const refresh=async()=>{
+			const id=++epoch;if(controller)controller.abort();controller=new AbortController();inFlight=true;
 			try{
-				const r=await fetch(url("/api/articles"),{signal:controller.signal});
+				const r=await fetch(url("/api/articles"+(revision?"?revision="+encodeURIComponent(revision):"")),{cache:"no-store",signal:controller.signal,headers:etag?{"If-None-Match":etag}:{}});
+				if(!alive||id!==epoch)return;
+				if(r.status===304){onlineError=false;return;}
 				if(!r.ok)throw Error("online archive unavailable");
 				const data=await r.json();
+				if(!alive||id!==epoch)return;
+				if(data.unchanged){onlineError=false;return;}
 				if(!Array.isArray(data.articles))throw Error("invalid online archive");
-				if(alive)onlineRows=data.articles.filter((a:any)=>a&&typeof a.slug==="string"&&typeof a.title==="string").map((a:any)=>({
+				if(alive&&id===epoch){etag=r.headers.get("etag")||"";revision=typeof data.revision==="string"?data.revision:"";onlineError=false;onlineRows=data.articles.filter((a:any)=>a&&typeof a.slug==="string"&&typeof a.title==="string").map((a:any)=>({
 					slug:a.slug,title:a.title,description:typeof a.description==="string"?a.description:"",
 					category:"",tags:normalizeArchiveTags(a.tags),created_at:a.created_at,kind:"online",href:url("/articles/?slug="+encodeURIComponent(a.slug))
-				}));
-			}catch{if(alive)onlineError=true;}
-			finally{if(alive)onlineLoading=false;}
-		})();
-		return()=>{alive=false;controller.abort();window.removeEventListener("popstate",read);};
+				}));}
+			}catch{if(alive&&id===epoch)onlineError=true;}
+			finally{if(alive&&id===epoch){onlineLoading=false;inFlight=false;}}
+		};
+		const stop=listenWritingChange("article",()=>void refresh());
+		const visible=()=>{if(!document.hidden)void refresh()};
+		const timer=setInterval(()=>{if(!document.hidden&&!inFlight)void refresh()},15000);
+		document.addEventListener("visibilitychange",visible);void refresh();
+		return()=>{alive=false;++epoch;clearInterval(timer);if(controller)controller.abort();stop();document.removeEventListener("visibilitychange",visible);window.removeEventListener("popstate",read);};
 	});
 </script>
 

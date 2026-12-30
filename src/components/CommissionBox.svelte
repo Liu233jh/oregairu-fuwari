@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import {publishActivityChange} from '../scripts/shared-read';
  import MemberAvatar from './MemberAvatar.svelte';
  import {url} from '../utils/url-utils';
  export let admin=false;
@@ -75,9 +76,11 @@
   const incoming=messages.filter(m=>m.sender_role===(admin?'owner':'admin'));
   if(!incoming.length)return;
   try{
-   const r=await fetch('/api/commissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'read',id,through:Math.max(...incoming.map(m=>m.id)),admin})});
-   if(!mounted||epoch!==detailEpoch||uid!==user?.id||!r.ok)return;
-   if(selected)selected={...selected,unread:false};await loadList();
+   const r=await fetch('/api/commissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'read',id,through:Math.max(...incoming.map(m=>m.id)),admin,userId:uid})});
+   if(!mounted||epoch!==detailEpoch||uid!==user?.id)return;
+   if(r.status===401||r.status===409){void syncAccount();return;}
+   if(!r.ok)return;
+   if(selected)selected={...selected,unread:false};tickets=tickets.map(t=>t.id===id?{...t,unread:false}:t);if(summary)summary={...summary,unread:Math.max(0,summary.unread-1)};publishActivityChange();
   }catch{/* a later reopen will retry the marker */}
  }
  async function older(){
@@ -102,10 +105,11 @@
   const uid=user.id, epoch=accountEpoch, selection=selectedId;
   busy=true;formError='';fieldError='';feedback='';confirmAction='';
   try{
-   const r=await fetch('/api/commissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,admin,...extra})}),d=await responseJson(r);
+   const r=await fetch('/api/commissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,admin,...extra,userId:uid})}),d=await responseJson(r);
    if(!mounted||uid!==user?.id||epoch!==accountEpoch)return;
-   if(r.status===401){void syncAccount(true);return}
+   if(r.status===401||r.status===409&&d.reason==='identity_changed'){void syncAccount(true);return}
    if(!r.ok){formError=d.error||'操作失败，请重试。';fieldError=d.field||'';return;}
+   feedback=message;publishActivityChange();
    if(action==='create'){title='';body='';category='suggestion';filter='all';page=1;await loadDetail(d.id,true);}
    else{if(action==='reply')reply='';if(selection)await loadDetail(selection,false);}
    await loadList();if(uid===user?.id&&epoch===accountEpoch)feedback=message;
@@ -129,8 +133,10 @@
   const auth=()=>void syncAccount(true);
   const profile=(event:Event)=>{const next=(event as CustomEvent).detail?.user;if(user&&next?.id===user.id)user={...user,nickname:next.nickname,avatarUrl:next.avatarUrl};};
   const visible=()=>{if(!document.hidden&&!busy)void syncAccount()};
+  const activity=(event:Event)=>{if((event as CustomEvent).detail?.remote)visible()};
+  window.addEventListener('oregairu:activity-changed',activity);
   window.addEventListener('oregairu:auth',auth);window.addEventListener('oregairu:profile',profile);document.addEventListener('visibilitychange',visible);
-  return()=>{mounted=false;++accountEpoch;++listEpoch;++detailEpoch;window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)};
+  return()=>{mounted=false;++accountEpoch;++listEpoch;++detailEpoch;window.removeEventListener('oregairu:activity-changed',activity);window.removeEventListener('oregairu:auth',auth);window.removeEventListener('oregairu:profile',profile);document.removeEventListener('visibilitychange',visible)};
  });
 </script>
 

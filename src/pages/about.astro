@@ -1,11 +1,15 @@
 ---
-import { getEntry, render } from "astro:content";
+import { getEntry, getCollection, render } from "astro:content";
 import Markdown from "@components/misc/Markdown.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { url } from "../utils/url-utils";
+import SiteStatistics from "../components/SiteStatistics.svelte";
+import {curatedCollection} from "../scripts/quote-curation";
 import club from "../assets/images/exhibition/club.webp";
 import wallpaperCatalog from "../data/hero-wallpapers.json";
 
+const articleCount=(await getCollection("posts",({data})=>!data.draft)).length;
+const quoteCount=curatedCollection(await getCollection("quotes")).length;
 const aboutPost = await getEntry("spec", "about");
 if (!aboutPost) throw new Error("About page content not found");
 const { Content, headings } = await render(aboutPost);
@@ -55,6 +59,7 @@ const routes=[
 			<div class="about-route-grid">{routes.map((route,i)=><a href={url(route.path)}><span class="route-number">{String(i+1).padStart(2,"0")}</span><div><strong>{route.title}</strong><small>{route.desc}</small></div><span class="route-arrow" aria-hidden="true">↗</span></a>)}</div>
 		</section>
 		</div>
+		<SiteStatistics client:visible articleCount={articleCount} quoteCount={quoteCount}/>
 		<section class="about-record" aria-label="完整站点说明">
 			<div class="about-section-title about-record-heading"><h2>来源与维护手册</h2><a href={url("/changelog/")}>查看建设历程 ↗</a></div>
 			<details class="about-mobile-toc">

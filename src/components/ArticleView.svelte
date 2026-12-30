@@ -1,5 +1,6 @@
 <script>
  import {articleSpoilerRequirement} from '../scripts/spoiler-policy';
+ import {listenWritingChange} from '../scripts/article-change';
  import { onMount } from 'svelte';
  import { url } from '../utils/url-utils';
  import {articleDate,articleSortTime} from '../scripts/article-date';
@@ -18,12 +19,34 @@
  $: readingList=featured?filtered.filter(a=>a.kind!==featured.kind||a.slug!==featured.slug):filtered;
  const categories={导读:'guide',角色:'character',剧情:'story',深度解析:'analysis',评价:'review',技术:'technical'};
  const topic=a=>categories[a.category]||'other';
- onMount(async()=>{slug=new URLSearchParams(location.search).get('slug')||'';
- try{
-  const r=await fetch(url('/api/articles'+(slug?'?slug='+encodeURIComponent(slug):'')));
-  if(!r.ok)throw new Error('not available');
-  const d=await r.json();if(slug){OnlineArticleBody=(await import('./OnlineArticleBody.svelte')).default;article=d.article;}else articles=d.articles||[];
- }catch{error=slug?'该文章不存在或暂时不可访问。':'在线文章暂时无法加载，已收录的专栏仍可阅读。'}finally{loading=false}});
+ onMount(()=>{
+  slug=new URLSearchParams(location.search).get('slug')||'';
+  let alive=true,epoch=0,controller,etag='',revision='',inFlight=false;
+  const refresh=async()=>{
+   const id=++epoch;controller?.abort();controller=new AbortController();inFlight=true;
+   try{
+    const r=await fetch(url('/api/articles?'+new URLSearchParams({...slug?{slug}:{},...revision?{revision}:{}})),{cache:'no-store',signal:controller.signal,headers:etag?{'If-None-Match':etag}:{}});
+    if(!alive||id!==epoch)return;
+    if(r.status===304){error='';return;}
+    if(slug&&r.status===404){etag='';revision='';article=null;error='该文章不存在或已下架。';return;}
+    if(!r.ok)throw Error('not available');
+    const d=await r.json();if(!alive||id!==epoch)return;
+    if(d.unchanged){error='';return;}
+    if(slug){
+     if(!d.article)throw Error('invalid article');
+     const Body=OnlineArticleBody||(await import('./OnlineArticleBody.svelte')).default;
+     if(!alive||id!==epoch)return;OnlineArticleBody=Body;article=d.article;
+    }else{if(!Array.isArray(d.articles))throw Error('invalid article list');articles=d.articles;}
+    etag=r.headers.get('etag')||'';revision=typeof d.revision==='string'?d.revision:'';error='';
+   }catch{if(alive&&id===epoch)error=slug?'在线文章暂时无法更新，请稍后重试。':'在线文章暂时无法更新，已收录的专栏仍可阅读。';}
+   finally{if(alive&&id===epoch){loading=false;inFlight=false;}}
+  };
+  const stop=listenWritingChange('article',()=>void refresh());
+  const visible=()=>{if(!document.hidden)void refresh()};
+  const timer=setInterval(()=>{if(!document.hidden&&!inFlight)void refresh()},15000);
+  document.addEventListener('visibilitychange',visible);void refresh();
+  return()=>{alive=false;++epoch;clearInterval(timer);controller?.abort();stop();document.removeEventListener('visibilitychange',visible)};
+ });
 </script>
 {#if slug}
  {#if loading}<section class="card-base p-8 text-center">正在加载文章…</section>
