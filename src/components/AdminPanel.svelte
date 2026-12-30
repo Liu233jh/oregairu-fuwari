@@ -132,7 +132,7 @@
   <div class="stat-grid" id="admin-shortcuts" tabindex="-1" aria-label="站点数据与管理快捷入口">
    {#each cards as [label,n,icon,id,filter,hint]}
     <button type="button" class="stat" class:chosen={activeSection===id&&(id!=='admin-articles'||articleFilter===filter)} aria-label={label+' '+n+'，'+hint} aria-controls={id} on:click={()=>jump(id,filter)}>
-     <span class="stat-top"><span class="icon" aria-hidden="true">{icon}</span><span class="stat-arrow" aria-hidden="true">↗</span></span>
+     <span class="stat-top"><span class="icon" aria-hidden="true">{icon}</span><svg class="stat-arrow" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
      <span class="stat-main"><b>{n}</b><small>{label}</small></span>
      <span class="stat-hint">{hint}</span>
     </button>
@@ -141,8 +141,8 @@
 
   <h2 class="h">部室通信管理</h2>
   <div class="management-links">
-   <a href="/guestbook/?view=reports"><div><strong>公开留言簿</strong><small>举报、置顶、精选与内容管理</small></div><span>{guestbook?guestbook.reports+' 条待处理举报':'打开管理'} ↗</span></a>
-   <a href="/admin/commissions/"><div><strong>私密委托箱</strong><small>查收来信、回复、处理与结案</small></div><span>{commissions?commissions.pending+' 封待处理':'打开信箱'} ↗</span></a>
+   <a href="/guestbook/?view=reports"><div><strong>公开留言簿</strong><small>举报、置顶、精选与内容管理</small></div><span>{typeof guestbook?.reports==='number'?guestbook.reports+' 条待处理举报':'打开管理'} ↗</span></a>
+   <a href="/admin/commissions/"><div><strong>私密委托箱</strong><small>查收来信、回复、处理与结案</small></div><span>{typeof commissions?.pending==='number'?commissions.pending+' 封待处理':'打开信箱'} ↗</span></a>
   </div>
   <section class="admin-destination" id="admin-likes" tabindex="-1" aria-label="点赞排行">
    <div class="section-heading"><h2 class="h">点赞排行</h2><button class="back-shortcut" on:click={()=>jump('admin-shortcuts')}>↑ 快捷入口</button></div>
