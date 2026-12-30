@@ -1,10 +1,24 @@
 import type { SceneEffect, EffectHandle } from "./hero-scene-effects.ts";
 import { wallpaperMediaUrl } from "./wallpaper-media.ts";
-type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; motionCompat?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
+type Scene = { id:string; title:string; desktop:string; large:string; ultra?:string; desktopWidth?:number; largeWidth?:number; ultraWidth?:number; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; motionCompat?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
 // MP4 and WebM are native browser alternatives; no player library or GPU requirement.
 export function chooseWallpaperVideo(scene:Pick<Scene,"motion"|"motionMobile"|"motionCompat">,portrait:boolean,mp4:boolean,webm:boolean){
  const primary=portrait&&scene.motionMobile?scene.motionMobile:scene.motion;
  return mp4&&primary?primary:webm&&scene.motionCompat?scene.motionCompat:undefined;
+}
+// Select the real source resolution for the cover rather than enlarging a landscape thumbnail.
+export function chooseWallpaperImage(scene:Pick<Scene,"desktop"|"large"|"ultra"|"mobile"|"mobileTreatment"|"desktopWidth"|"largeWidth">,portrait:boolean,fullView:boolean,width:number,height:number,dpr:number){
+ if(portrait&&!(fullView&&scene.mobileTreatment==="cover"))return scene.mobile;
+ const required=(fullView?Math.min(width,height*16/9):Math.max(width,height*16/9))*Math.min(Math.max(dpr,1),2);
+ return required>(scene.largeWidth??2560)&&scene.ultra?scene.ultra:required>(scene.desktopWidth??1920)?scene.large:scene.desktop;
+}
+// Never cover a sharp poster with an enlarged, low-resolution decoded frame.
+export function wallpaperFrameAdequate(w:number,h:number,boxW:number,boxH:number,fit:"cover"|"contain") {
+ if(!w||!h||!boxW||!boxH)return false;
+ const portrait=h>w;
+ if(portrait?(w<720||h<1280):(w<1280||h<720))return false;
+ const scale=fit==="contain"?Math.min(boxW/w,boxH/h):Math.max(boxW/w,boxH/h);
+ return scale<=1.20;
 }
 const KEY = "spring-hero-wallpaper-v2"; // New default: original Sakura on every home entry.
 const INTERVAL = 12000;
@@ -47,7 +61,7 @@ export function initHeroWallpaper() {
 	let timer: ReturnType<typeof setTimeout> | undefined, warmTimer: ReturnType<typeof setTimeout> | undefined;
 	const controller = new AbortController();
 	const on = (target:EventTarget,event:string,fn:EventListener) => target.addEventListener(event,fn,{signal:controller.signal});
-	const source = (s:Scene) => mobile.matches ? s.mobile : (window.innerWidth*devicePixelRatio > 1500 ? s.large : s.desktop);
+	const source = (s:Scene) => chooseWallpaperImage(s,mobile.matches,focused,Math.max(root.clientWidth,1),Math.max(root.clientHeight,1),devicePixelRatio);
 	const canAuto = () => !disposed && !busy && wallpaperAutoAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:restrained(),online:navigator.onLine,enabled});
 	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);};
  let video: HTMLVideoElement | undefined, videoScene="", failedScene="";
@@ -142,7 +156,7 @@ export function initHeroWallpaper() {
   const events=new AbortController();videoEvents=events;
   const listen=(type:string,fn:EventListener)=>current.addEventListener(type,fn,{signal:events.signal});
   const fail=(kind:"tap"|"error",detail:string)=>{if(video!==current)return;failedScene=scene.id;suspendMotion(true);state(kind,detail);};
-  const show=()=>{if(video!==current||!canMotion()||current.paused||current.readyState<2)return;clearTimeout(videoDeadline);current.classList.add("is-playing");state("playing");};
+  const show=()=>{if(video!==current||!canMotion()||current.paused||current.readyState<2)return;const fit=getComputedStyle(current).objectFit==="contain"?"contain":"cover";if(!wallpaperFrameAdequate(current.videoWidth,current.videoHeight,root.clientWidth,root.clientHeight,fit)){fail("error","当前视频清晰度不足，已保留高清原图。");return;}clearTimeout(videoDeadline);current.classList.add("is-playing");state("playing");};
   let compatUsed=false,qualityAt=0,lastFrames=0,lastDropped=0,badSamples=0;
   const checkFrames=()=>{show();if(!current.getVideoPlaybackQuality||performance.now()-qualityAt<2400)return;
    qualityAt=performance.now();const q=current.getVideoPlaybackQuality(),frames=q.totalVideoFrames-lastFrames,dropped=q.droppedVideoFrames-lastDropped;lastFrames=q.totalVideoFrames;lastDropped=q.droppedVideoFrames;
@@ -160,7 +174,7 @@ export function initHeroWallpaper() {
   listen("error",()=>{if(current.error?.code===4&&useCompat())return;fail("error","视频暂未加载成功，点重试即可。");});
   listen("waiting",()=>{if(video===current){state("loading","视频缓冲中；不影响静态首屏。");clearTimeout(videoDeadline);videoDeadline=setTimeout(()=>fail("error","网络加载超过 8 秒，已停止以避免拖慢网站。"),8000);}});
   stack.append(current);
-  const selectedSource=chooseWallpaperVideo(scene,mobile.matches&&!focused,Boolean(current.canPlayType("video/mp4")),Boolean(current.canPlayType('video/webm; codecs="vp8"')));
+  const selectedSource=chooseWallpaperVideo(scene,mobile.matches&&(!focused||scene.mobileTreatment!=="cover"),Boolean(current.canPlayType("video/mp4")),Boolean(current.canPlayType('video/webm; codecs="vp8"')));
   if(!selectedSource){fail("error","当前浏览器不支持这套视频，已保留原图。");return;}
   compatUsed=selectedSource===scene.motionCompat;
   const resume=videoResume?.scene===scene.id?videoResume.time:0;videoResume=undefined;
@@ -204,7 +218,7 @@ export function initHeroWallpaper() {
 		if(manual){enabled=false;renderAuto();}
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
-		busy=true; suspendMotion(true); failedScene="";if(scenes[next].effect!=="sea")highQuality=false;
+		busy=true; suspendMotion(true,force && next===idx); failedScene="";if(scenes[next].effect!=="sea")highQuality=false;
 		try {
 			const image=await preload(source(scenes[next]),manual?"high":"low");
 			if(disposed || token!==generation)return;
@@ -212,7 +226,7 @@ export function initHeroWallpaper() {
 			const previous=frames[front], incoming=frames[1-front];
 			image.className="hero-full-img"; image.alt=scenes[next].title;
    image.dataset.wallpaperFraming=scenes[next].mobileTreatment || "crop";
-   image.style.setProperty("--wallpaper-position-x",(scenes[next].mobilePosition??50)+"%");
+   image.style.setProperty("--wallpaper-position-x","50%");
 			incoming.classList.remove("is-current");
 			incoming.replaceChildren(image);
 			void incoming.offsetWidth;
@@ -237,14 +251,16 @@ export function initHeroWallpaper() {
 		if(Math.abs(window.scrollY-top)>2)window.scrollTo({top,behavior:"instant"});
 	}
 	function setFocus(value:boolean){
-		if(focused!==value && mobile.matches && scenes[idx].motionMobile)suspendMotion(true,true);
+		const reframe=focused!==value && mobile.matches && scenes[idx].mobileTreatment==="cover";
+  if(focused!==value && mobile.matches && (scenes[idx].motionMobile||reframe))suspendMotion(true,true);
   focused=value;
   root.dataset.wallpaperFocus=String(value);
 		if(value)document.documentElement.dataset.heroWallpaperFocus="true";
 		else delete document.documentElement.dataset.heroWallpaperFocus;
 		focus.setAttribute("aria-pressed",String(value));exit.hidden=!value;
 		focus.lastChild && (focus.title=value?"退出纯享":"进入纯享");
-		if(value){closePanel();alignHero();exit.focus({preventScroll:true});}else if(!disposed)schedule();
+		if(reframe){panel.hidden=true;open.setAttribute("aria-expanded","false");if(value){alignHero();exit.focus({preventScroll:true});}if(!disposed)void switchTo(idx,false,true);}
+  else if(value){closePanel();alignHero();exit.focus({preventScroll:true});}else if(!disposed)schedule();
 	}
 	on(open,"click",()=>{
 		if(!panel.hidden){closePanel();return;}

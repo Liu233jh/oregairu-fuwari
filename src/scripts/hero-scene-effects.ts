@@ -13,7 +13,7 @@ export function wallpaperTextureView(width:number,height:number,imageWidth:numbe
 }
 function makeCanvas(root:HTMLElement,kind:SceneEffect){
  const el=document.createElement("canvas");el.className="hero-scene-effect";el.dataset.effect=kind;el.setAttribute("aria-hidden","true");
- root.querySelector(".hero-wallpaper-stack")?.append(el);return el;
+ root.append(el);return el;
 }
 function dimensions(root:HTMLElement,canvas:HTMLCanvasElement,budget=1050000){
  const w=Math.max(1,root.clientWidth),h=Math.max(1,root.clientHeight);

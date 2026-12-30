@@ -1565,7 +1565,7 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  8%,85% {opacity:var(--op,.6)}
  100% {transform:translate3d(var(--dx,0),124vh,0) rotate(var(--rot,540deg));opacity:0}
 }
-.hero-scene-effect{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.hero-scene-effect{position:absolute;inset:0;width:100%;height:100%;z-index:0;isolation:isolate;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.hero-full:not([data-wallpaper-motion-enabled=true]) :is(.hero-scene-effect,.hero-full-sakura){display:none!important}}
 
 /* A compact real playback state; no additional floating panel. */

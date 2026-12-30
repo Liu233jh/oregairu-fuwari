@@ -6,10 +6,10 @@ const data=JSON.parse(readFileSync('src/data/hero-wallpapers.json','utf8'));
 test('wallpaper sources are local, unique and budgeted',()=>{
  assert.equal(data.length,6); assert.equal(data[0].id,'sakura');
  assert.equal(new Set(data.map(x=>x.id)).size,6);
- for(const item of data){for(const key of ['mobile','thumb','desktop','large']){
+ for(const item of data){for(const key of ['mobile','thumb','desktop','large','ultra']){
   const src=item[key];if(!src){assert.equal(item.id,'sakura');continue;}
   assert.match(src,/^\/hero-wallpapers\/v1\/[\w-]+\.webp$/);
-  const max={thumb:28000,mobile:165000,desktop:165000,large:235000}[key];
+  const max={thumb:28000,mobile:320000,desktop:450000,large:650000,ultra:1100000}[key];
   assert.ok(statSync('public'+src).size<=max,src);
  }}
 });
@@ -33,12 +33,12 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
  const active=data.filter(x=>x.motion);
  assert.deepEqual(active.map(x=>x.id),['rain','bridge']);
  for(const x of active){
-  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion-(?:full|lite)\.mp4$/);
-  assert.ok(statSync('public'+x.motion).size<(x.id==='rain'?10_000_000:3_000_000),x.id);
+  assert.match(x.motion,/^\/hero-wallpapers\/v1\/[\w-]+-motion-hd\.mp4$/);
+  assert.ok(statSync('public'+x.motion).size<(x.id==='rain'?25_000_000:6_000_000),x.id);
  }
  const portrait=active.find(x=>x.id==='bridge').motionMobile;
- assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-lite\.mp4$/);
- assert.ok(statSync('public'+portrait).size<2_000_000);
+ assert.match(portrait,/^\/hero-wallpapers\/v1\/bridge-motion-mobile-hd\.mp4$/);
+ assert.ok(statSync('public'+portrait).size<4_000_000);
  const base={visible:true,hidden:false,panel:false,reduced:false,saveData:false,online:true,enabled:true,busy:false,hasMotion:true};
  assert.equal(wallpaperMotionAllowed(base),true);
  for(const [key,value] of Object.entries(base))assert.equal(wallpaperMotionAllowed({...base,[key]:!value}),false,key);
@@ -53,12 +53,12 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
 test('wide wallpapers fill mobile with the original art and retain complete-image pure view',()=>{
  const wide=data.filter(x=>x.mobileTreatment==='cover');
  assert.deepEqual(wide.map(x=>x.id),['club','bridge','ensemble']);
- for(const scene of wide){assert.equal(scene.mobile,scene.desktop);assert.ok(scene.mobilePosition>=0&&scene.mobilePosition<=100)}
+ for(const scene of wide){assert.notEqual(scene.mobile,scene.desktop);assert.ok(scene.mobilePosition>=0&&scene.mobilePosition<=100)}
  const styles=readFileSync('src/styles/custom.css','utf8');
  assert.match(styles,/data-wallpaper-framing=cover\]\{object-fit:cover/);
  assert.match(styles,/data-wallpaper-focus=true[^\n]+[\s\S]{0,180}object-fit:contain/);
  const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
- assert.match(js,/chooseWallpaperVideo\(scene,mobile\.matches&&!focused/);
+ assert.match(js,/chooseWallpaperVideo\(scene,mobile\.matches&&\(!focused/);
 });
 
 test('all six motion exhibits use native video or an independent scene effect',async()=>{
@@ -95,8 +95,8 @@ test('manual motion starts immediately, exposes real playback state and never si
  assert.match(js,/on\(retry,"click"/);
  assert.match(fx,/if\(!opts.allowGpu\)/);
  assert.match(js,/import\("\.\/hero-scene-effects\.ts"\)/);
- assert.ok(statSync('public'+data.find(s=>s.id==='rain').motionMobile).size<2_500_000);
- assert.ok(statSync('public'+data.find(s=>s.id==='bridge').motionMobile).size<800_000);
+ assert.ok(statSync('public'+data.find(s=>s.id==='rain').motionMobile).size<15_000_000);
+ assert.ok(statSync('public'+data.find(s=>s.id==='bridge').motionMobile).size<4_000_000);
 });
 
 test('video source selection progressively falls back by device and codec',async()=>{
@@ -152,4 +152,19 @@ test('every new home entry starts on Sakura, light motion defaults on and auto-r
  assert.match(js,/let enabled = pref.auto === true/);
  assert.match(js,/let motionEnabled = pref.motion !== false && \(!reduced.matches\|\|reducedOverride\)/);
  assert.doesNotMatch(js,/pref.fixed|fixed:enabled/);
+});
+
+test('native wallpaper sources remain sharp when effects start, including mobile portrait and pure view',async()=>{
+ const {chooseWallpaperImage,wallpaperFrameAdequate}=await import('../src/scripts/hero-wallpaper.ts');
+ for(const s of data){
+  assert.equal(chooseWallpaperImage(s,true,false,390,844,3),s.mobile);
+  assert.equal(chooseWallpaperImage(s,false,false,2560,1440,1),s.large);
+  if(s.mobileTreatment==='cover')assert.equal(chooseWallpaperImage(s,true,true,390,844,3),s.desktop);
+ }
+ assert.equal(wallpaperFrameAdequate(360,640,390,844,'cover'),false);
+ assert.equal(wallpaperFrameAdequate(900,1600,390,844,'cover'),true);
+ assert.equal(wallpaperFrameAdequate(1920,1080,1920,1080,'cover'),true);
+ assert.equal(wallpaperFrameAdequate(640,360,1920,1080,'cover'),false);
+ assert.equal(wallpaperFrameAdequate(1920,1080,390,844,'contain'),true);
+ assert.match(readFileSync('src/scripts/hero-scene-effects.ts','utf8'),/root.append\(el\)/);
 });

@@ -26,13 +26,11 @@
  */
 import { Icon } from "astro-icon/components";
 
-import heroFull from "../assets/images/hero-full.webp";
 import { getImage } from "astro:assets";
 import wideArt from "../assets/images/wide-art.webp";
 import wallpaperData from "../data/hero-wallpapers.json";
 
-const heroImgs = await Promise.all([640,960,1280,1920].map(width=>getImage({src:heroFull,width,format:"webp",quality:56})));
-const wallpapers = wallpaperData.map((item, i) => i === 0 ? {...item, desktop:heroImgs[2].src, large:heroImgs[3].src} : item);
+const wallpapers = wallpaperData;
 const wideImgs = await Promise.all([960,1600].map(width=>getImage({src:wideArt,width,format:"webp",quality:60})));
 const TITLE = "我的青春恋爱物语果然有问题";
 const SUBTITLE = "青春是一场谎言、一种罪恶。";
@@ -83,11 +81,11 @@ const PETALS = Array.from({ length: 26 }, () => {
 	<source media="(max-width:768px) and (orientation:portrait)" srcset={wallpapers[0].mobile} />
 	<img
 		class="hero-full-img"
-		src={heroImgs[2].src}
-		srcset={heroImgs.map((im,i)=>`${im.src} ${[640,960,1280,1920][i]}w`).join(", ")}
-		sizes="100vw"
-		width={heroFull.width}
-		height={heroFull.height}
+		src={wallpapers[0].desktop}
+		srcset={`${wallpapers[0].desktop} 1920w, ${wallpapers[0].large} 2560w, ${wallpapers[0].ultra} 3840w`}
+		sizes="(min-aspect-ratio: 16/9) 100vw, 177.78vh"
+		width="3840"
+		height="2160"
 		alt="比企谷八幡与雪之下雪乃背靠背，青色天空与樱花枝条"
 		fetchpriority="high"
 		decoding="async"
