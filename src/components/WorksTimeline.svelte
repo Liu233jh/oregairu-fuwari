@@ -23,8 +23,29 @@
  function setAll(ids:readonly string[]){const n=new Set(checked), all=ids.every(k=>n.has(k));ids.forEach(k=>all?n.delete(k):n.add(k));checked=n;save();}
  function reset(){if(!resetPending){resetPending=true;return}const n=new Set(checked);keys(tab).forEach(k=>n.delete(k));checked=n;resetPending=false;save();}
  function go(){if(!nextAnchor)return;document.getElementById(nextAnchor)?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
- function choose(t:"anime"|"novel"){tab=t;resetPending=false}
- onMount(()=>{try{checked=persisted(localStorage.getItem(storageKey));}catch{storageFailed=true;}ready=true;const change=(e:StorageEvent)=>{if(e.key===storageKey)checked=persisted(e.newValue);};window.addEventListener("storage",change);return()=>window.removeEventListener("storage",change);});
+ // Warm just the first phone row after idle or clear intent. The remote
+ // provider still owns caching; use identical cover URLs and no proxy.
+ let warmStarted=false;
+ let warmImages:HTMLImageElement[]=[];
+ let warmTimer:ReturnType<typeof setTimeout>|undefined;
+ let idleId:number|undefined;
+ function allowWarm(){
+  const c=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+  return !document.hidden && !c?.saveData && !/(^|-)2g$/.test(c?.effectiveType||"");
+ }
+ function warmFirstRow(){
+  if(warmStarted||tab==="novel"||!allowWarm())return;
+  warmStarted=true;
+  for(const v of volumes.slice(0,3)){const img=new Image();img.referrerPolicy="no-referrer";img.decoding="async";img.fetchPriority="low";img.src=novelCovers[v].cover;warmImages.push(img)}
+ }
+ function cancelWarmSchedule(){if(warmTimer!==undefined){clearTimeout(warmTimer);warmTimer=undefined}if(idleId!==undefined&&"cancelIdleCallback" in window){window.cancelIdleCallback(idleId);idleId=undefined}}
+ function choose(t:"anime"|"novel"){if(t==="novel")cancelWarmSchedule();tab=t;resetPending=false}
+ onMount(()=>{
+  try{checked=persisted(localStorage.getItem(storageKey));}catch{storageFailed=true;}ready=true;
+  const change=(e:StorageEvent)=>{if(e.key===storageKey)checked=persisted(e.newValue);};window.addEventListener("storage",change);
+  warmTimer=setTimeout(()=>{if("requestIdleCallback" in window){idleId=window.requestIdleCallback(warmFirstRow,{timeout:1200})}else warmFirstRow()},450);
+  return()=>{window.removeEventListener("storage",change);cancelWarmSchedule();warmImages=[];};
+ });
 </script>
 
 <section class="timeline" aria-labelledby="timeline-title">
@@ -43,7 +64,7 @@
    </div>
   </header>
   <div class="viewer-desk">
-   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")}><strong>原著书架</strong><span>18 卷</span></button></div></div>
+   <div class="view-controls"><p class="kicker">浏览方式 <span> / VIEW</span></p><div class="mode" role="group" aria-label="作品视图"><button class:active={tab==="anime"} aria-pressed={tab==="anime"} on:click={()=>choose("anime")}><strong>动画编年</strong><span>41 话</span></button><button class:active={tab==="novel"} aria-pressed={tab==="novel"} on:click={()=>choose("novel")} on:pointerenter={warmFirstRow} on:focus={warmFirstRow}><strong>原著书架</strong><span>18 卷</span></button></div></div>
    <div class="progress-panel">
     <div class="progress-main"><div class="progress-heading"><h3>{tab==="anime"?"我的追番进度":"我的原著进度"}</h3><strong>{done}<span> / {total} {tab==="anime"?"话":"卷"}</span></strong><span class="progress-percent">{ready?percent:0}%</span></div><div class="track" role="progressbar" aria-valuenow={done} aria-valuemin="0" aria-valuemax={total} aria-label="完成进度"><span style="width:{percent}%"></span></div><p class="next">下一站：<strong>{nextName}</strong> <span>· 仅保存在当前浏览器</span></p></div>
     <div class="progress-actions">{#if nextAnchor}<button class="continue" on:click={go}>继续{tab==="anime"?"追番":"阅读"} ↓</button>{/if}<button class="reset" on:click={reset}>{resetPending?"确认清空":"重置进度"}</button>{#if resetPending}<button class="reset" on:click={()=>resetPending=false}>取消</button>{/if}</div>
@@ -82,7 +103,7 @@
       <button class:read={checked.has("v-"+v)} class:extra={v.includes(".5")} style="--book-offset:{i%4}" aria-pressed={checked.has("v-"+v)} aria-label={"第 "+v+" 卷 · "+(checked.has("v-"+v)?"已读":"未读")} on:click={()=>toggle("v-"+v)}>
        <span class="cover-frame">
         <span class="cover-placeholder" aria-hidden="true"><small>{v.includes(".5")?"EXTRA":"NOVEL"}</small><strong>{v}</strong><small>GAGAGA BUNKO</small></span>
-        <img src={novelCovers[v].cover} alt={"《春物》第 "+v+" 卷日文版封面"} loading="lazy" decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{if(e.currentTarget.naturalWidth<10)e.currentTarget.classList.add("cover-unavailable")}} />
+        <img src={novelCovers[v].cover} alt={"《春物》第 "+v+" 卷日文版封面"} loading={i<6?"eager":"lazy"} fetchpriority={i<3?"high":i<6?"auto":"low"} decoding="async" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.classList.add("cover-unavailable")} on:load={e=>{const img=e.currentTarget;if(img.naturalWidth>=10)img.classList.add("cover-ready");else img.classList.add("cover-unavailable")}} />
         {#if checked.has("v-"+v)}<span class="book-check" aria-hidden="true">✓</span>{/if}
        </span>
        <span class="book-meta"><strong>第 {v} 卷</strong><span class="book-state">{checked.has("v-"+v)?"✓ 已读":v.includes(".5")?"番外 · 未读":"未读"}</span></span>
@@ -175,8 +196,10 @@
  .cover-placeholder small{font-size:clamp(.38rem,.7vw,.58rem);font-weight:800;letter-spacing:.07em}
  .cover-placeholder strong{font-size:clamp(1.2rem,3vw,2rem);font-weight:850}
  .extra .cover-placeholder{border-left-color:#ce9a4c}
- .cover-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:var(--card-bg)}
+ .cover-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:var(--card-bg);opacity:0;transition:opacity .18s ease}
+ .cover-frame img.cover-ready{opacity:1}
  .cover-frame img.cover-unavailable{display:none}
+ @media(prefers-reduced-motion:reduce){.cover-frame img{transition:none}}
  .book-check{position:absolute;right:.25rem;top:.25rem;display:grid;place-items:center;color:#fff;background:#286da4;border:1px solid #fff;border-radius:50%;width:1.5rem;height:1.5rem;font-size:.8rem;font-weight:850;box-shadow:0 1px 5px #0004}
  .book-meta{display:flex;align-items:center;justify-content:space-between;gap:.18rem;padding:.48rem .2rem .28rem;line-height:1.2;flex-wrap:wrap}
  .book-meta strong{font-size:clamp(.7rem,1.1vw,.91rem);font-weight:800;color:var(--text-90)}

@@ -1,5 +1,5 @@
 /**
- * 首页通栏 / 侧栏下移的测量
+ * 首页通栏测量
  *
  * ⚠️ 为什么这里必须用 JS：
  *   全屏开屏和群像带要贴满视口宽度，但它们在 <main> 里，而 <main> 只是
@@ -13,10 +13,6 @@
  *
  * 产出两个 CSS 变量：
  *   --bleed-left / --bleed-right  通栏用（<main> 到视口左右边的距离）
- *   --home-lead                   首页侧栏的下移量
- *                                 （= 群像带底边到 main 顶边的距离，
- *                                   也就是「点箭头跳过去」之后的内容起点；
- *                                   开屏是全屏的，侧栏不下移就会被它盖住）
  */
 
 let onResize: (() => void) | null = null;
@@ -39,7 +35,6 @@ export function initPageBleed() {
 	if (!main.querySelector(".hero-full, .wa-band")) {
 		root.style.removeProperty("--bleed-left");
 		root.style.removeProperty("--bleed-right");
-		root.style.removeProperty("--home-lead");
 		return;
 	}
 
@@ -50,13 +45,6 @@ export function initPageBleed() {
 		root.style.setProperty("--bleed-left", `${Math.round(r.left)}px`);
 		root.style.setProperty("--bleed-right", `${Math.round(right - r.right)}px`);
 
-		const band = main.querySelector(".wa-band");
-		if (band) {
-			const lead = Math.round(band.getBoundingClientRect().bottom - r.top);
-			root.style.setProperty("--home-lead", `${lead}px`);
-		} else {
-			root.style.removeProperty("--home-lead");
-		}
 	};
 
 	apply();

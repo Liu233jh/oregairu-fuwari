@@ -10,7 +10,10 @@ const groups = [
  {title:"第三章 · 人物与故事线（含剧透）", ids:["character-guide","car-accident-hidden-line","core-concepts"]},
 ];
 ---
-<MainGridLayout title="作品档案" description="春物作品导读、三季编年、人物与核心概念">
+<MainGridLayout exhibit={true} title="作品档案" description="春物作品导读、三季编年、人物与核心概念">
+ <link slot="head" rel="dns-prefetch" href="//covers.openlibrary.org"/>
+ <link slot="head" rel="preconnect" href="https://covers.openlibrary.org"/>
+ <link slot="head" rel="preconnect" href="https://archive.org"/>
  <div class="exhibit-page exhibit-content">
   <a class="exhibit-link" href={url("/")}>首页 / 作品档案</a>
   <WorksTimeline client:load />

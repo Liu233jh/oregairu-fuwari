@@ -20,6 +20,22 @@ for(const q of quotes.items){
 assert.deepEqual(quotes.provenanceCount,provenanceCount);
 for(const role of ['character','yui','iroha'])for(const m of read(role+'/index.html').matchAll(/href="\/quotes\/\?quote=([^"]+)"/g)) assert.ok(audit[decodeURIComponent(m[1])],role+' invalid quote link');
 const home=read('index.html');
+// The main route marker must exist before the legacy sidebar is parsed.
+// This is a first-paint invariant, independent of client JS.
+for(const path of ['index.html','works/index.html','club/index.html','articles/index.html','quotes/index.html','archive/index.html','posts/core-concepts/index.html']){
+ const html=read(path);
+ const start=html.match(/<main\b[^>]*id="swup-container"[^>]*>/)?.[0];
+ assert.ok(start,path+' missing Swup main');
+ const exhibit=['index.html','works/index.html','club/index.html','articles/index.html'].includes(path);
+ assert.ok(start.includes('data-exhibit="'+String(exhibit)+'"'),path+' incorrect SSR exhibition marker');
+ assert.ok(html.indexOf(start)<html.indexOf('id="sidebar"'),path+' sidebar is parsed before the route marker');
+ const guard=html.indexOf('#swup-container[data-exhibit="true"] ~ #sidebar');
+ assert.ok(guard>=0&&guard<html.indexOf('</head>'),path+' critical no-flash CSS must be in head');
+}
+const worksHead=read('works/index.html').split('</head>')[0];
+assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/covers\.openlibrary\.org"/);
+assert.match(worksHead,/<link[^>]*rel="preconnect"[^>]*href="https:\/\/archive\.org"/);
+
 const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
 if(previewBuild){
  assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');

@@ -602,25 +602,8 @@ main#swup-container:has(.wa-band) {
   overflow: visible;
 }
 
-/* ── 首页：侧栏整体下移到开屏 + 群像带下面 ──
-   开屏是通栏全屏的，而 SideBar 在 DOM 里排在 <main> 前面、两者都没定位 ——
-   默认绘制顺序下开屏会把侧栏（含那张雪乃头像卡）整个盖住。
-   试过把侧栏 z-index 提到开屏之上，结果是它挡在大图上、还逼得标题右偏让位，
-   不是想要的效果。改成把它挪到「点箭头跳转到的位置」：
-   --home-lead 由 page-bleed.ts 实测（= 群像带底边到 main 顶边的距离），
-   加在 #sidebar-profile 而不是 #sidebar 上 ——
-   加在 #sidebar 会撑高网格行把页面拉长，加在头部这一层则不改变
-   #sidebar 的 stretch 高度，#sidebar-sticky 的吸顶行程也不受影响。 */
-/* ⚠️ 只在 lg 断点以上生效：窄屏下 SideBar 是 row-start-2，
-   本来就排在 main 之后（已经在开屏和群像带下面了），
-   再叠一次 --home-lead 会凭空多出一大段空白。
-   1024px 对齐 fuwari 自己用的 lg: 前缀。 */
-@media (min-width: 1024px) {
-  #main-grid:has(.hero-full) #sidebar-profile {
-    margin-top: var(--home-lead, 0px);
-  }
-}
-
+/* The exhibition layout hides the legacy blog sidebar from the first paint;
+   the former sidebar vertical offset is no longer required on the homepage. */
 .hero-full {
   position: relative;
   isolation: isolate;
@@ -1131,14 +1114,18 @@ main#swup-container:has(.wa-band) {
 #l2d-bar{height:100%;width:5%;border-radius:999px;background:var(--c-char,#62b6ff);transition:width .4s ease}
 
 
-/* Exhibition layouts are inferred from content, so Swup transitions never leave
-   the previous page's layout behind. Original article sidebar stays intact. */
+/* Route marker is server-rendered on main and replaced by Swup. The :has
+   content fallback also protects older cached HTML. Article sidebars remain. */
+#main-grid:has(> main[data-exhibit="true"]),
 #main-grid:has(.exhibit-page) {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto;
 }
+#swup-container[data-exhibit="true"] ~ #sidebar,
 #main-grid:has(.exhibit-page) #sidebar { display:none }
+#main-grid > main[data-exhibit="true"],
 #main-grid:has(.exhibit-page) > main { grid-column:1 / -1; min-width:0 }
+#main-grid:has(> main[data-exhibit="true"]) > .footer,
 #main-grid:has(.exhibit-page) > .footer { grid-column:1 / -1 }
 .exhibit-page { padding-inline:clamp(.75rem, 2vw, 1.4rem); }
 .exhibit-page:has(.hero-full) { padding-inline:0; }

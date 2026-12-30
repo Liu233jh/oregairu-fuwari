@@ -10,7 +10,7 @@ const staticPosts=(await getSortedPostsList()).map(p=>({
  category:p.data.category,tags:p.data.tags,created_at:p.data.published.toISOString(),href:getPostUrlBySlug(p.slug)
 }));
 ---
-<MainGridLayout title="春学专栏" description="春学志：作品解析、人物研究与站长新文">
+<MainGridLayout exhibit={true} title="春学专栏" description="春学志：作品解析、人物研究与站长新文">
  <div class="exhibit-page exhibit-content">
   <ArticleView staticPosts={staticPosts} journalImage={journal.src} featureImage={notebook.src} client:load />
  </div>

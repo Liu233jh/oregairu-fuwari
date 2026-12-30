@@ -149,6 +149,15 @@ const bannerOffset =
 		}}></style>  <!-- defines global css variables. This will be applied to <html> <body> and some other elements idk why -->
 
 
+        <!-- Critical layout guard: the main marker is parsed before the sidebar.
+             A partial HTML stream or a Swup replacement cannot reveal it on exhibit pages. -->
+        <style is:inline>
+          #swup-container[data-exhibit="true"] ~ #sidebar { display:none !important; }
+          #main-grid:has(> main[data-exhibit="true"]) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+          #main-grid > main[data-exhibit="true"] { grid-column:1/-1; min-width:0; }
+          #main-grid:has(> main[data-exhibit="true"]) > .footer { grid-column:1/-1; }
+        </style>
+
 		<slot name="head"></slot>
 
 		<link rel="alternate" type="application/rss+xml" title={profileConfig.name} href={`${Astro.site}rss.xml`}/>
