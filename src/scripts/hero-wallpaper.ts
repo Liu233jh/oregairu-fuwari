@@ -1,5 +1,4 @@
 import type { SceneEffect, EffectHandle } from "./hero-scene-effects.ts";
-import { prepareWallpaperSpectrum } from "./wallpaper-spectrum.ts";
 import { wallpaperMediaUrl } from "./wallpaper-media.ts";
 type Scene = { id:string; title:string; desktop:string; large:string; mobile:string; thumb:string; workshop:string; motion?:string; motionMobile?:string; motionCompat?:string; mobileTreatment?:string; mobilePosition?:number; effect?:SceneEffect; motionSeconds?:number };
 // MP4 and WebM are native browser alternatives; no player library or GPU requirement.
@@ -7,7 +6,7 @@ export function chooseWallpaperVideo(scene:Pick<Scene,"motion"|"motionMobile"|"m
  const primary=portrait&&scene.motionMobile?scene.motionMobile:scene.motion;
  return mp4&&primary?primary:webm&&scene.motionCompat?scene.motionCompat:undefined;
 }
-const KEY = "spring-hero-wallpaper-v1";
+const KEY = "spring-hero-wallpaper-v2"; // New default: original Sakura on every home entry.
 const INTERVAL = 12000;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
 export function wallpaperAutoAllowed({ visible, hidden, panel, reduced, saveData, online, enabled }: {visible:boolean;hidden:boolean;panel:boolean;reduced:boolean;saveData:boolean;online:boolean;enabled:boolean}) {
@@ -38,11 +37,11 @@ export function initHeroWallpaper() {
 	const restrained = () => Boolean(connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || ""));
 	// Explicitly chosen effects may use lightweight local assets even on a slow connection.
  const slowConnection=()=>Boolean(restrained()||connection?.effectiveType==="3g");
-	let pref: {auto?:boolean; fixed?:string; motion?:boolean;reduceOverride?:boolean} = {};
+	let pref: {auto?:boolean; motion?:boolean;reduceOverride?:boolean} = {};
 	try { pref = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch {}
-	let enabled = pref.auto ?? !mobile.matches;
+	let enabled = pref.auto === true; // carousel only by explicit choice
 	let reducedOverride=Boolean(pref.reduceOverride&&reduced.matches);
- let motionEnabled = pref.motion === true && (!reduced.matches||reducedOverride);
+ let motionEnabled = pref.motion !== false && (!reduced.matches||reducedOverride);
 	let idx=0, desired=0, front=0, generation=0, visible=false, disposed=false, focused=false, busy=false;
 	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined, warmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,12 +72,7 @@ export function initHeroWallpaper() {
   root.dataset.wallpaperMotionEnabled=String(motionEnabled);
   motionToggle.setAttribute("aria-pressed",String(motionEnabled));
   quality.hidden=scenes[idx].effect!=="sea";quality.setAttribute("aria-pressed",String(highQuality));quality.textContent=highQuality?"高画质 · WebGL（点击恢复轻量）":"轻量画质 · CPU（点击尝试高画质）";
-  motionHint.textContent=!motionEnabled?(reduced.matches?"系统已启用减少动态；若手动开启，将使用轻量模式。":"默认静态；开启后即刻播放当前壁纸。"):stateDetail|| (motionState==="loading"?"正在加载动效，原图始终保留。":motionState==="tap"?"系统阻止自动播放，点右上角播放即可。":motionState==="error"?"动效未加载成功，已保留原图。":scenes[idx].effect==="ensemble"?"轻触屏幕或移动鼠标会出现樱花；纯享模式显示时钟。":scenes[idx].effect==="sea"?"海面与发丝微动，轻触可互动眼神。":"关闭展柜后播放；离开首屏即释放资源。");
- }
- function prepareSpectrum(){
-  if(!motionEnabled||scenes[idx].effect!=="ensemble")return;
-  const audio=document.querySelector<HTMLAudioElement>(".spring-music audio");
-  if(audio&&!audio.paused)prepareWallpaperSpectrum(audio,true);
+  motionHint.textContent=!motionEnabled?(reduced.matches?"系统已启用减少动态；若手动开启，将使用轻量模式。":"已关闭动效；开启后即刻播放当前壁纸。"):stateDetail|| (motionState==="loading"?"正在加载动效，原图始终保留。":motionState==="tap"?"系统阻止自动播放，点右上角播放即可。":motionState==="error"?"动效未加载成功，已保留原图。":scenes[idx].effect==="ensemble"?"移动鼠标或轻触屏幕，樱花会留下轨迹。":scenes[idx].effect==="sea"?"海面轻微波动，人物原画保持清晰。":"关闭展柜后播放；离开首屏即释放资源。");
  }
  function disposeEffect(){effectGeneration++;if(effects){effects.dispose();effects=undefined;effectScene="";}}
  function suspendMotion(release=false,preserve=false){
@@ -106,13 +100,20 @@ export function initHeroWallpaper() {
   if(scene.effect){
    if(video)suspendMotion(true);
    if(effects && effectScene===scene.id){effects.refresh();return;}
-   disposeEffect();state("loading");const token=effectGeneration;
+   disposeEffect();
+   // Restore the owner's original 26 CSS petals, not the approximate Canvas particles.
+   if(scene.effect==="sakura"){
+    root.dataset.wallpaperEffectActive="sakura";effectScene=scene.id;
+    effects={refresh:()=>{},dispose:()=>{delete root.dataset.wallpaperEffectActive;}};
+    state("playing","原版樱花飘落 · 轻量 CSS 动效。");return;
+   }
+   state("loading");const token=effectGeneration;
    motionTimer=setTimeout(async()=>{
     if(!canMotion() || scenes[idx].id!==scene.id||token!==effectGeneration)return;
     try{
      const {createHeroSceneEffect}=await import("./hero-scene-effects.ts");
      if(!canMotion()||scenes[idx].id!==scene.id||token!==effectGeneration)return;
-     effects=createHeroSceneEffect(root,scene.effect!,{focused:()=>focused,image:()=>frames[front].querySelector("img"),allowGpu:highQuality,
+     effects=createHeroSceneEffect(root,scene.effect!,{image:()=>frames[front].querySelector("img"),allowGpu:highQuality,
       onState:(value,detail)=>{if(!disposed&&scenes[idx].id===scene.id&&token===effectGeneration){
        if(root.dataset.wallpaperEffectFallback==="software"&&highQuality){highQuality=false;renderMotion();}
        if(value==="error"){failedScene=scene.id;queueMicrotask(()=>{if(token===effectGeneration)disposeEffect();});}
@@ -177,7 +178,7 @@ export function initHeroWallpaper() {
 		promise.catch(()=>{if(warm?.image===image) warm=undefined;});
 		return promise;
 	}
-	function save() { try { localStorage.setItem(KEY,JSON.stringify({auto:enabled,fixed:enabled?undefined:scenes[idx].id,motion:motionEnabled,reduceOverride:reducedOverride})); } catch {} }
+	function save() { try { localStorage.setItem(KEY,JSON.stringify({auto:enabled,motion:motionEnabled,reduceOverride:reducedOverride})); } catch {} }
 	function renderAuto(){
 		auto.setAttribute("aria-pressed",String(enabled && !reduced.matches && !restrained()));
 		auto.title = reduced.matches || restrained() ? "减少动态效果或省流量模式下仅可手动切换" : "";
@@ -200,12 +201,7 @@ export function initHeroWallpaper() {
 	}
 	async function switchTo(next:number,manual:boolean,force=false){
 		stop(); next=wrapWallpaper(next,scenes.length); desired=next;
-		if(manual){enabled=false;renderAuto();
-   if(motionEnabled && scenes[next].effect==="ensemble"){
-    const audio=document.querySelector<HTMLAudioElement>(".spring-music audio");
-    if(audio&&!audio.paused)prepareWallpaperSpectrum(audio,true);
-   }
-  }
+		if(manual){enabled=false;renderAuto();}
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
 		busy=true; suspendMotion(true); failedScene="";if(scenes[next].effect!=="sea")highQuality=false;
@@ -241,7 +237,6 @@ export function initHeroWallpaper() {
 		if(Math.abs(window.scrollY-top)>2)window.scrollTo({top,behavior:"instant"});
 	}
 	function setFocus(value:boolean){
-  if(value)prepareSpectrum();
 		if(focused!==value && mobile.matches && scenes[idx].motionMobile)suspendMotion(true,true);
   focused=value;
   root.dataset.wallpaperFocus=String(value);
@@ -263,7 +258,7 @@ export function initHeroWallpaper() {
 	on(auto,"click",()=>{if(reduced.matches||restrained()){status.textContent="当前系统启用了减少动态效果或省流量模式，可手动切换。";return;} enabled=!enabled;save();schedule();status.textContent=enabled?"自动轮播已开启":"自动轮播已暂停";});
 	on(motionToggle,"click",()=>{
   motionEnabled=!motionEnabled;failedScene="";reducedOverride=motionEnabled&&reduced.matches;save();
-  if(motionEnabled){prepareSpectrum();closePanel();open.focus({preventScroll:true});}
+  if(motionEnabled){closePanel();open.focus({preventScroll:true});}
   else{state("off");suspendMotion(true);}
   status.textContent=motionEnabled?"已开启动态壁纸，正在播放当前场景":"动态壁纸已关闭";
  });
@@ -283,6 +278,7 @@ export function initHeroWallpaper() {
  else{const calculate=()=>{const b=root.getBoundingClientRect(),v=Math.min(b.bottom,innerHeight)-Math.max(0,b.top)>=b.height*.25;if(v!==visible){visible=v;schedule();}};on(window,"scroll",calculate);on(window,"resize",calculate);calculate();}
 	controls.hidden=false;
 	renderAuto();state(motionEnabled?"paused":"off");renderSelection();
-	if(!enabled && pref.fixed){const selected=scenes.findIndex(s=>s.id===pref.fixed);if(selected>0)void switchTo(selected,false);}
+ // The first SSR frame is always Sakura. Start its lightweight CSS animation immediately if visible.
+ const openingRect=root.getBoundingClientRect();visible=Math.min(openingRect.bottom,window.innerHeight)-Math.max(0,openingRect.top)>=openingRect.height*.25;schedule();
 	teardown=()=>{disposed=true;stop();suspendMotion(true);clearTimeout(fadeTimer);generation++;observer?.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
 }

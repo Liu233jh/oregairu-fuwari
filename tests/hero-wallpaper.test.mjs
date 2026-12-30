@@ -43,7 +43,7 @@ test('motion assets are opt-in, local and narrowly budgeted', async()=>{
  assert.equal(wallpaperMotionAllowed(base),true);
  for(const [key,value] of Object.entries(base))assert.equal(wallpaperMotionAllowed({...base,[key]:!value}),false,key);
  const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8'), html=readFileSync('src/components/HomeHero.astro','utf8');
- assert.match(js,/pref\.motion === true/);
+ assert.match(js,/pref\.motion !== false/);
  assert.match(js,/muted=true;current\.defaultMuted=true;current\.playsInline=true;current\.loop=true/);
  assert.match(js,/suspendMotion\(true\)/);
  assert.match(html,/data-wallpaper-motion aria-pressed="false"/);
@@ -63,7 +63,6 @@ test('wide wallpapers fill mobile with the original art and retain complete-imag
 
 test('all six motion exhibits use native video or an independent scene effect',async()=>{
  const {wallpaperTextureView,SCENE_PARTICLE_PRESETS}=await import('../src/scripts/hero-scene-effects.ts');
- const {spectrumBins}=await import('../src/scripts/wallpaper-spectrum.ts');
  assert.ok(data.every(s=>Boolean(s.motion||s.effect)));
  assert.deepEqual(data.filter(s=>s.effect).map(s=>s.effect),['sakura','snow','sea','ensemble']);
  assert.equal(SCENE_PARTICLE_PRESETS.snow.rate,25);assert.equal(SCENE_PARTICLE_PRESETS.sakura.rate,20*.74);assert.equal(SCENE_PARTICLE_PRESETS.ensemble.rate,100);
@@ -71,12 +70,10 @@ test('all six motion exhibits use native video or an independent scene effect',a
  assert.ok(cover.sx<1&&cover.sy===1&&cover.x>0);
  const contain=wallpaperTextureView(390,844,1280,720,'contain');
  assert.equal(contain.sx,1);assert.ok(contain.y<0&&contain.sy>1);
- assert.deepEqual(spectrumBins(new Uint8Array(128)),Array(64).fill(0));
- assert.deepEqual(spectrumBins(new Uint8Array(128).fill(255)),Array(64).fill(1));
  for(const asset of ['sea-effect-masks.png','sea-sway-masks.png','sea-water-normal.png'])assert.ok(statSync('public/hero-wallpapers/v1/'+asset).size<250000);
  const script=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
  assert.match(script,/createHeroSceneEffect/);assert.match(script,/disposeEffect\(\)/);
- const player=readFileSync('src/components/MusicPlayer.svelte','utf8');assert.match(player,/prepareWallpaperSpectrum\(audio,isWallpaperSpectrumRequested\(\)\)/);
+ const player=readFileSync('src/components/MusicPlayer.svelte','utf8');assert.doesNotMatch(player,/wallpaper-spectrum|prepareWallpaperSpectrum/);
 });
 
 test('sea fallback uses original masks with a bounded CPU pixel and frame budget',()=>{
@@ -91,7 +88,7 @@ test('manual motion starts immediately, exposes real playback state and never si
  const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
  const fx=readFileSync('src/scripts/hero-scene-effects.ts','utf8');
  assert.match(js,/saveData:false/);
- assert.match(js,/if\(motionEnabled\)\{prepareSpectrum\(\);closePanel\(\)/);
+ assert.match(js,/if\(motionEnabled\)\{closePanel\(\)/);
  assert.match(js,/current\.setAttribute\("playsinline",""\)/);
  assert.match(js,/videoDeadline=setTimeout/);
  assert.match(js,/NotAllowedError"\?"tap":"error"/);
@@ -118,4 +115,41 @@ test('preview-only media revision avoids stale wrong-content responses while pro
  assert.equal(wallpaperMediaUrl(src,'preview.oregairu.top'),src+'?rev='+WALLPAPER_MEDIA_REV);
  assert.equal(wallpaperMediaUrl(src,'oregairu.top'),src);
  assert.match(readFileSync('public/_headers','utf8'),/https:\/\/preview\.oregairu\.top\/hero-wallpapers\/v1\/\*\s+! Cache-Control\s+Cache-Control: public, max-age=0, must-revalidate/);
+});
+
+test('original Sakura uses 26 CSS petals without a Canvas particle renderer',()=>{
+ const component=readFileSync('src/components/HomeHero.astro','utf8'),styles=readFileSync('src/styles/custom.css','utf8'),js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
+ assert.match(component,/const PETALS = Array.from\(\{ length: 26 \}/);
+ assert.match(component,/PETALS.map/);
+ assert.match(styles,/border-radius: 100% 0 100% 0/);
+ assert.match(styles,/linear-gradient\(135deg, #ffe6f1 0%, #ffb4d2 55%, #ff8fbb 100%\)/);
+ assert.match(styles,/showcase-sakura-fall/);
+ assert.doesNotMatch(styles,/hero-full \.hero-full-sakura\{display:none!important\}/);
+ assert.match(js,/if\(scene.effect==="sakura"\)\{[\s\S]{0,300}原版樱花/);
+});
+test('water overlay is transparent in every non-water pixel, preserving portrait and sky',async()=>{
+ const {seaWaterAlpha}=await import('../src/scripts/hero-scene-effects.ts');
+ assert.equal(seaWaterAlpha(0),0);assert.equal(seaWaterAlpha(6),0);
+ assert.ok(seaWaterAlpha(100)>0);assert.ok(seaWaterAlpha(255)<=153);
+ const script=readFileSync('src/scripts/hero-scene-effects.ts','utf8');
+ assert.match(script,/seaWaterAlpha\(mask.d\[m\]\)/);
+ assert.match(script,/float water=texture2D\(u_mask,pos\).r/);
+ assert.match(script,/if\(alpha<=0.\)\{gl_FragColor=vec4\(0.\)/);
+ assert.doesNotMatch(script,/u_sway|u_pointer|BOKEH_FRAGMENT|sea-sway-masks/);
+});
+test('ensemble is pointer trail only and stops rendering when idle',()=>{
+ const fx=readFileSync('src/scripts/hero-scene-effects.ts','utf8'),js=readFileSync('src/scripts/hero-wallpaper.ts','utf8'),player=readFileSync('src/components/MusicPlayer.svelte','utf8');
+ assert.doesNotMatch(fx,/drawClock|readWallpaperSpectrum|canvas.dataset.spectrum/);
+ assert.doesNotMatch(js,/prepareWallpaperSpectrum|prepareSpectrum/);
+ assert.doesNotMatch(player,/wallpaper-spectrum/);
+ assert.match(fx,/if\(kind==="ensemble"&&!activeCursor&&particles.length===0\)/);
+});
+
+test('every new home entry starts on Sakura, light motion defaults on and auto-rotation requires opt-in',()=>{
+ const js=readFileSync('src/scripts/hero-wallpaper.ts','utf8');
+ assert.match(js,/spring-hero-wallpaper-v2/);
+ assert.match(js,/let idx=0, desired=0/);
+ assert.match(js,/let enabled = pref.auto === true/);
+ assert.match(js,/let motionEnabled = pref.motion !== false && \(!reduced.matches\|\|reducedOverride\)/);
+ assert.doesNotMatch(js,/pref.fixed|fixed:enabled/);
 });

@@ -3,7 +3,6 @@
 	import { fly } from "svelte/transition";
 	import { musicTracks, type MusicTrack } from "../data/music-tracks";
 	import { url } from "../utils/url-utils";
-	import { prepareWallpaperSpectrum, releaseWallpaperSpectrum, isWallpaperSpectrumRequested } from "../scripts/wallpaper-spectrum";
 	import { articleRoute, nextReadingId, rememberBall, restoreBall, containBall, placePanel, normalizedPoint, avoidPlayerControls, heroPlayerMode, type Point, type ViewportBounds, type Placement } from "../scripts/music-player-state";
 
 	type Track = MusicTrack & { local?: boolean; digest?: string };
@@ -198,7 +197,6 @@
 		loading = true;
 		savePreferences();
 		try {
-			prepareWallpaperSpectrum(audio,isWallpaperSpectrumRequested());
 			await audio.play();
 		} catch (error) {
 			if (token !== generation) return;
@@ -546,7 +544,6 @@
 			mounted = false;
 			++generation;
 			audio?.pause();
-			releaseWallpaperSpectrum(audio);
 			window.removeEventListener("keydown", handleKey);
 			window.removeEventListener("pagehide", handleHide);
 			window.removeEventListener("resize",updateBall);

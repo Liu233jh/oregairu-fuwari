@@ -75,3 +75,13 @@
 依据 [MDN 自动播放指南](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay)、[WebKit iOS 视频播放策略](https://webkit.org/blog/6784/new-video-policies-for-ios/)、[web.dev 视频性能](https://web.dev/learn/performance/video-performance)、[MDN Canvas 优化](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) 与 [tsParticles 公开配置](https://github.com/tsparticles/tsparticles/blob/main/markdown/Options.md) 的思路：默认 CPU 轻量、视口外停止、图片先渲染、原生视频按需创建，粒子形状提前缓存，限制分辨率/帧率并在持续慢帧时主动停止。动效实现模块按需 import，不给其他页面增加渲染代码。夜海只有用户在抽屉明确选择高画质才建立 WebGL 上下文；刷新回 CPU 默认，GPU 不可用自动返回 CPU。MP4 可用优先，不支持时回退 VP8 WebM；两种都不支持或播放缓冲超时则保留原图。浏览器原生解码器可自行使用硬件或软件实现，不强制使用独显。桌面天桥另用 848×478、24fps 静音 MP4，不再默认解码 60fps。
 
 实测体验服部署期间出现过 MP4 请求返回 text/html 200，并被媒体路径的 immutable 长缓存覆盖。修正预览专用媒体版本查询参数，预览媒体必须重新验证 ETag；正式站的稳定媒体仍保持长缓存。这样不会把更新暂时未同步的错误响应保留一年。
+
+## 视觉验收修订：恢复原樱花、保真夜海、精简群像
+
+依据站长实际截图：樱花复用正式站原有 26 片 CSS 造型、渐变颜色、7–15 秒随机速度与旋转；移动端 18 片，保留此前 transform-only 优化和动效开关。不再用 Canvas 小圆点代替原花瓣。
+
+夜海的低像素合成曾重绘了角色发丝与眼睛，造成明显糊化。原水面红色遮罩与原图叠验确认只覆盖海水，因此 CPU 与可选 GPU 都只在该遮罩内使用原法线贴图的水波采样，输出带透明度的水面局部图层，人物、天空与原始灯光始终由高清原图直接呈现。不再处理眼睛、头发与 bokeh 通道。CPU 保持 0.05/0.08MP 动态预算和帧率自适应，GPU 也不再做全幅预模糊。
+
+群像不再显示时钟或音频频谱、也不连接 WebAudio；只保留原指针/触摸粒子轨迹，无输入且粒子消散后完全停止更新。音乐播放器继续原生独立工作。其他壁纸、静音策略、缓存策略和体验服隔离不变。
+
+站长新决定：首页每次进入均从原版樱花起始，26 片原生 CSS 飘花默认开启，无图片/视频动效资源额外下载，关闭动效和系统减少动效偏好仍尊重。自动轮播默认关闭但可以主动开启；不跨次恢复其他壁纸，避免进入首页就下载大型动画。

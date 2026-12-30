@@ -851,19 +851,6 @@ main#swup-container:has(.wa-band) {
    初值（opacity:0 等）刻意也写在这个 media 里：
    否则开了「减少动态效果」的用户，文字会永远停在不可见状态。 */
 @media (prefers-reduced-motion: no-preference) {
-  .sakura-petal {
-    animation-name: sakura-fall;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-
-  @keyframes sakura-fall {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-    8%   { opacity: var(--op, .6); }
-    85%  { opacity: var(--op, .6); }
-    100% { transform: translate3d(var(--dx, 0), 124dvh, 0) rotate(var(--rot, 540deg)); opacity: 0; }
-  }
-
   /* 逐字浮现：每个 span 的 delay 由组件在构建期内联写死 */
   .hf-char {
     display: inline-block;
@@ -1450,7 +1437,7 @@ main#swup-container:has(.wa-band) {
 html { scrollbar-width:thin; scrollbar-color:var(--scrollbar-bg) transparent; overflow-x:clip; }
 .katex-display { max-width:100%; overflow-x:auto; overflow-y:hidden; }
 .hero-full.is-resting .sakura-petal,.hero-full.is-resting .hf-caret,.hero-full.is-resting .hf-slide,.hero-full.is-resting .hero-full-scroll { animation-play-state:paused; }
-@media(max-width:640px){ .hero-full-sakura .sakura-petal:nth-child(n+13){display:none} }
+@media(max-width:640px){ .hero-full-sakura .sakura-petal:nth-child(n+19){display:none} }
 
 /* Compact outfit feedback: control-side status, no character-covering effect. */
 .l2d-console .l2d-outfit-heading{display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;margin-bottom:.4rem}
@@ -1494,7 +1481,6 @@ html { scrollbar-width:thin; scrollbar-color:var(--scrollbar-bg) transparent; ov
 .hero-wallpaper-options button[aria-pressed=true]{background:#9ed8ff30;border-color:#9ed8ff}
 .hero-wallpaper-panel a{display:block;color:#b2d6ef;text-align:right;margin-top:.5rem;font-size:.66rem}
 .hero-full[data-wallpaper-focus=true] :is(.hero-full-copy,.hero-full-dim,.hero-full-sakura,.hero-full-fade,.hero-full-scroll){visibility:hidden}
-.hero-full[data-wallpaper-focus=true] .sakura-petal{animation-play-state:paused}
 html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibility:hidden}
 @media(max-width:768px) and (orientation:portrait){
   .hero-wallpaper-frame .hero-full-img{object-position:50% 50%}
@@ -1568,16 +1554,19 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
  .hero-full[data-wallpaper-mobile-treatment=cover] .hero-full-copy{background:linear-gradient(to top,rgba(4,22,34,.88) 0%,rgba(4,22,34,.67) 20%,rgba(4,22,34,.23) 44%,transparent 66%)}
 }
 
-/* All six motion exhibits obey one opt-in and the same lifecycle.
-   The original SSR petals stay in the DOM but do not animate in static mode. */
-.hero-full:not([data-wallpaper-effect-active=sakura]) .hero-full-sakura{display:none;visibility:hidden}
-.hero-full:not([data-wallpaper-effect-active=sakura]) .sakura-petal{animation-play-state:paused}
-.hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .hero-full-sakura{visibility:visible}
-.hero-full[data-wallpaper-focus=true][data-wallpaper-effect-active=sakura] .sakura-petal{animation-play-state:running}
+/* Original showcase petals: exactly the original shape, gradient and random
+   timing, with compositor-friendly transform-only movement. */
+.hero-full-sakura{display:none;visibility:hidden}
+.hero-full[data-wallpaper-effect-active=sakura][data-wallpaper-scene=sakura] .hero-full-sakura{display:block;visibility:visible}
+.hero-full[data-wallpaper-effect-active=sakura] .sakura-petal{animation-name:showcase-sakura-fall;animation-timing-function:linear;animation-iteration-count:infinite;animation-play-state:running}
+.hero-full:not([data-wallpaper-effect-active=sakura]) .sakura-petal,.hero-full.is-resting .sakura-petal{animation-play-state:paused}
+@keyframes showcase-sakura-fall {
+ 0% {transform:translate3d(0,0,0) rotate(0deg);opacity:0}
+ 8%,85% {opacity:var(--op,.6)}
+ 100% {transform:translate3d(var(--dx,0),124vh,0) rotate(var(--rot,540deg));opacity:0}
+}
 .hero-scene-effect{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.hero-full:not([data-wallpaper-motion-enabled=true]) .hero-scene-effect,.hero-full-sakura{display:none!important}}
-/* The Sakura scene now uses the original particle preset in Canvas too. */
-.hero-full .hero-full-sakura{display:none!important}
+@media(prefers-reduced-motion:reduce){.hero-full:not([data-wallpaper-motion-enabled=true]) :is(.hero-scene-effect,.hero-full-sakura){display:none!important}}
 
 /* A compact real playback state; no additional floating panel. */
 [data-wallpaper-indicator]{font-size:.59rem;color:#bde9d4;white-space:nowrap;border-left:1px solid #ffffff33;padding-left:.4rem}
