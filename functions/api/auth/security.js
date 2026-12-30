@@ -21,9 +21,9 @@ async function identity(env,request){
  return {user,hash,isAdmin,elevated:user.role==='admin',pending:!!user.adminMfaRequired};
 }
 async function deviceRows(env,identity){
- const {results}=await env.DB.prepare(`SELECT s.id,s.created_at,s.expires_at,d.label,d.method,d.mfa_until,d.mfa_version
+ const {results}=await env.DB.prepare(`SELECT s.id,CASE WHEN d.authenticated_at>0 THEN d.authenticated_at ELSE NULL END AS created_at,s.expires_at,d.label,d.method,d.mfa_until,d.mfa_version
   FROM sessions s LEFT JOIN auth_session_devices d ON d.session_id=s.id
-  WHERE s.user_id=? AND s.expires_at>datetime('now') ORDER BY CASE WHEN s.id=? THEN 0 ELSE 1 END,s.created_at DESC,s.id LIMIT 100`).bind(identity.user.id,identity.hash).all();
+  WHERE s.user_id=? AND s.expires_at>datetime('now') ORDER BY CASE WHEN s.id=? THEN 0 ELSE 1 END,d.authenticated_at DESC,s.expires_at DESC,s.id LIMIT 100`).bind(identity.user.id,identity.hash).all();
  return results||[];
 }
 async function presentDevices(env,identity){

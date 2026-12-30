@@ -189,3 +189,13 @@ test('synthetic backup and restore preserve active factor, security metadata and
  assert.equal(await decryptSecret(row.encrypted_secret,key,1,row.version),setup.secret);
  assert.equal(copy.prepare('SELECT count(*) n FROM admin_security_audit').get().n,f.db.prepare('SELECT count(*) n FROM admin_security_audit').get().n);
 });
+
+test('live legacy sessions table has no created_at; device time remains accurate or unknown',async t=>{
+ const f=fixture(t);f.db.exec('ALTER TABLE sessions DROP COLUMN created_at');await accounts(f);
+ const a=await primary(f,owner,'password');const first=(await get(f,a.cookie)).d;
+ assert.equal(first.devices.length,1);assert.ok(first.devices[0].createdAt>0);
+ f.db.prepare('DELETE FROM auth_session_devices').run();
+ const legacy=(await get(f,a.cookie)).d;assert.equal(legacy.devices.length,1);
+ assert.equal(legacy.devices[0].createdAt,null);assert.equal(legacy.devices[0].method,'legacy');
+ assert.equal(legacy.verified,true);assert.equal(legacy.configured,true);
+});

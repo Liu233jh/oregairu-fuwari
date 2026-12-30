@@ -166,7 +166,7 @@ function cardMarkup(it:QuoteItem,kw:string,open=false){
 }
 function favoriteMarkup(it:QuoteItem){
  const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
- return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(busy?"…":active?"★ 已收藏":"☆ 收藏")+'</button>';
+ return '<button type="button" class="q-fav-btn" data-qfav="'+escapeHtml(it.id||"")+'" aria-pressed="'+active+'" '+(busy||!it.id?"disabled":"")+' title="'+(favoriteState==="guest"?"登录后收藏并同步":"收藏语录")+'">'+(busy?"☆ 收藏":active?"★ 已收藏":"☆ 收藏")+'</button>';
 }
 function render() {
 	if (!grid?.isConnected) return;
@@ -267,7 +267,9 @@ export async function initQuotes() {
 	// ⚠️ 不塞在页面 DOM 里：Astro 会把 <script> 移出 <main>，
 	//    而 Swup 只替换 <main>，软导航后数据就不在 DOM 中了。
 	//    改成 fetch 静态 JSON，模块内缓存，二次导航无请求。
-	if (!allItems.length) {
+	const retry=document.getElementById("q-load-retry") as HTMLButtonElement|null;
+ if(retry){retry.onclick=()=>void initQuotes();retry.classList.add("hidden");}
+ if (!allItems.length) {
 		if (statusEl) statusEl.textContent = "正在加载语录…";
 		try {
 			const data = await loadQuoteData();
@@ -275,7 +277,10 @@ export async function initQuotes() {
 			charNames = data.charNames || {};
 		} catch (err) {
 			console.error("[quotes] 数据加载失败", err);
-			if (statusEl) statusEl.textContent = "语录数据加载失败：" + String((err as Error).message || err);
+			if (!targetGrid.isConnected || grid!==targetGrid) return;
+			if (statusEl) statusEl.textContent = "暂时无法加载完整语录，当前展示馆藏预览。";
+			targetGrid.setAttribute("aria-busy","false");
+			retry?.classList.remove("hidden");
 			return;   // ★ 不设 qInit 标记，下次导航会重试
 		}
 	}
@@ -287,6 +292,7 @@ export async function initQuotes() {
 	if(!targetGrid.isConnected || grid!==targetGrid)return;
 	// 数据就绪后才打标记
 	grid.dataset.qInit = "1";
+ grid.setAttribute("aria-busy","false");
 	document.querySelectorAll<HTMLButtonElement|HTMLSelectElement|HTMLInputElement>(".archive-quotes [data-quote-control]").forEach(el=>el.disabled=false);
 
 	// 事件（全局只绑一次；都在 document 上，不受 <main> 替换影响）
