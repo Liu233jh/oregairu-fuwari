@@ -22,6 +22,7 @@ export function wallpaperFrameAdequate(w:number,h:number,boxW:number,boxH:number
 }
 const KEY = "spring-hero-wallpaper-v2"; // New default: original Sakura on every home entry.
 const INTERVAL = 12000;
+const RETRY_INTERVAL = 2500;
 export function wrapWallpaper(index:number, length:number) { return ((index % length) + length) % length; }
 export function wallpaperAutoAllowed({ visible, hidden, panel, reduced, saveData, online, enabled }: {visible:boolean;hidden:boolean;panel:boolean;reduced:boolean;saveData:boolean;online:boolean;enabled:boolean}) {
 	return enabled && visible && !hidden && !panel && !reduced && !saveData && online;
@@ -59,11 +60,14 @@ export function initHeroWallpaper() {
 	let idx=0, desired=0, front=0, generation=0, visible=false, disposed=false, focused=false, busy=false;
 	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined, warmTimer: ReturnType<typeof setTimeout> | undefined;
+	let autoCursor: number | undefined, autoFailures=0;
+	const resetAutoCursor=()=>{autoCursor=undefined;autoFailures=0;};
+	const nextAuto=()=>autoCursor??wrapWallpaper(idx+1,scenes.length);
 	const controller = new AbortController();
 	const on = (target:EventTarget,event:string,fn:EventListener) => target.addEventListener(event,fn,{signal:controller.signal});
-	const source = (s:Scene) => chooseWallpaperImage(s,mobile.matches,focused,Math.max(root.clientWidth,1),Math.max(root.clientHeight,1),devicePixelRatio);
+	const source = (s:Scene) => wallpaperMediaUrl(chooseWallpaperImage(s,mobile.matches,focused,Math.max(root.clientWidth,1),Math.max(root.clientHeight,1),devicePixelRatio));
 	const canAuto = () => !disposed && !busy && wallpaperAutoAllowed({visible,hidden:document.hidden,panel:!panel.hidden,reduced:reduced.matches,saveData:restrained(),online:navigator.onLine,enabled});
-	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);};
+	const stop = () => {clearTimeout(timer);clearTimeout(warmTimer);timer=undefined;warmTimer=undefined;};
  let video: HTMLVideoElement | undefined, videoScene="", failedScene="";
  let effects:EffectHandle|undefined,effectScene="",effectGeneration=0,highQuality=false;
  let videoResume:{scene:string;src:string;time:number}|undefined;
@@ -198,10 +202,18 @@ export function initHeroWallpaper() {
 		auto.title = reduced.matches || restrained() ? "减少动态效果或省流量模式下仅可手动切换" : "";
 	}
 	function schedule() {
-		stop(); renderAuto(); startMotion();
-		if(!canAuto())return;
-		if(!slowConnection()&&!(motionEnabled&&scenes[idx].motion))warmTimer=setTimeout(()=>{if(canAuto())preload(source(scenes[wrapWallpaper(idx+1,scenes.length)])).catch(()=>{});},2500);
-		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},motionEnabled && scenes[idx].motion? Math.max(INTERVAL,((scenes[idx].motionSeconds??24)+2)*1000):INTERVAL);
+		renderAuto();
+		// Auto-rotation owns one timer, independent of motion duration, decode and
+		// incidental network/visibility events. Only an actual pause or switch resets it.
+		if(!canAuto())stop();
+		else if(timer===undefined){
+			const target=nextAuto();
+			const delay=autoFailures>0&&autoFailures<scenes.length-1?RETRY_INTERVAL:INTERVAL;
+			if(!slowConnection()&&!(motionEnabled&&scenes[idx].motion))warmTimer=setTimeout(()=>{if(canAuto())preload(source(scenes[target])).catch(()=>{});},Math.min(2500,delay/2));
+			timer=setTimeout(()=>{timer=undefined;if(canAuto())void switchTo(target,false);},delay);
+		}
+		// Motion is a progressive enhancement; an effect error cannot disarm the slideshow.
+		try{startMotion();}catch{failedScene=scenes[idx].id;suspendMotion(true);state("error","动效未加载成功，已保留原图。");}
 	}
 	function renderSelection(){
 		root.dataset.wallpaperScene=scenes[idx].id;renderMotion();
@@ -215,7 +227,7 @@ export function initHeroWallpaper() {
 	}
 	async function switchTo(next:number,manual:boolean,force=false){
 		stop(); next=wrapWallpaper(next,scenes.length); desired=next;
-		if(manual){enabled=false;renderAuto();}
+		if(manual)resetAutoCursor(); // selecting a picture must not toggle the carousel preference
 		const token=++generation;
 		if(next===idx && !force){busy=false;if(manual)save();schedule();return;}
 		busy=true; suspendMotion(true,force && next===idx); failedScene="";if(scenes[next].effect!=="sea")highQuality=false;
@@ -236,11 +248,20 @@ export function initHeroWallpaper() {
 			incoming.setAttribute("aria-hidden","false");
 			previous.setAttribute("aria-hidden","true");
 			incoming.classList.add("is-current");
-			front=1-front; idx=next; renderSelection();
+			front=1-front; idx=next; resetAutoCursor();renderSelection();
 			if(manual){save();status.textContent="已切换至 "+scenes[idx].title;}
 			fadeTimer=setTimeout(()=>{if(disposed||frames[front]!==incoming||idx!==next)return;previous.classList.remove("is-current");previous.replaceChildren();incoming.style.zIndex="0";},reduced.matches?0:680);
 		} catch {
-			if(!disposed && token===generation && manual)status.textContent="壁纸加载失败，已保留当前画面。";
+			if(!disposed && token===generation){
+				if(manual)status.textContent="壁纸加载失败，已保留当前画面。";
+				else if(!force&&next!==idx){
+					// A missing next image must not trap the carousel on the last good one.
+					// Keep that good frame on screen; try another scene, not the same bad URL.
+					autoFailures++;
+					autoCursor=wrapWallpaper(next+1,scenes.length);
+					if(autoCursor===idx)autoCursor=wrapWallpaper(autoCursor+1,scenes.length);
+				}
+			}
 		} finally {
 			if(!disposed && token===generation){busy=false;desired=idx;schedule();}
 		}

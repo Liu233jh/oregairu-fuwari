@@ -581,20 +581,15 @@ widget-layout.is-expanded .expand-icon {
       导航栏底下经常是全屏大图（首页），模糊半径给足（14px）才压得住杂乱；
       小半径会让底下的图透成一片噪点，字反而更难读。
    ══════════════════════════════════════════════ */
-#navbar .card-base {
+/* Only the actual pane is frosted; no adjacent blurred filler, nested cards
+   or transform/filter tween. This avoids a one-pixel compositor seam. */
+#navbar > .navbar-surface {
   background: color-mix(in oklab, var(--card-bg) 58%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.6);
   backdrop-filter: blur(14px) saturate(1.6);
   border-color: color-mix(in oklab, var(--line-color) 45%, transparent);
   border-bottom-color: color-mix(in oklab, var(--line-color) 72%, transparent);
-}
-
-/* 导航栏上方那条是给 onload 动画用的填充条，不同步改的话
-   滚动到顶部时会露出一截不透明的实心色块 */
-#navbar > div:first-child {
-  background: color-mix(in oklab, var(--card-bg) 58%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  transition-property: background-color, border-color, color;
 }
 
 /* ══════════════════════════════════════════════
@@ -1173,7 +1168,7 @@ main#swup-container:has(.wa-band) {
  .exhibit-index,.exhibit-reading {grid-template-columns:minmax(0,1fr)}
  .exhibit-door {min-height:8rem}
  .exhibit-content {padding-inline:.8rem}
- #navbar .card-base {gap:.15rem}
+ #navbar > .navbar-surface {gap:.15rem}
 }
 @media(prefers-reduced-motion:reduce){.exhibit-door{transition:none}.exhibit-door:hover{transform:none}}
 
