@@ -10,7 +10,8 @@ async function fixture(t){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  for(const file of ['0001_init.sql','0002_auth_rate_limits.sql','0004_commissions.sql'])db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
  db.exec('PRAGMA foreign_keys=ON');
- const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return {results:db.prepare(sql).all(...vals)}},execute(){const r=db.prepare(sql).run(...vals);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.execute());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
+ // D1 counts trigger side effects in meta.changes; emulate total_changes, not SQLite changes().
+ const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return {results:db.prepare(sql).all(...vals)}},execute(){const before=db.prepare('SELECT total_changes() n').get().n;const r=db.prepare(sql).run(...vals);const changes=db.prepare('SELECT total_changes() n').get().n-before;return {meta:{changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.execute());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
  const env={DB,CODE_PEPPER:'commission-tests-only',ADMIN_EMAIL:'admin@example.invalid'};
  const cookies={};
  for(const [i,kind,emailVerified,role] of [[1,'alice',1,'user'],[2,'bob',1,'admin'],[3,'admin',1,'user'],[4,'unverified',0,'user'],[5,'expired',1,'user']]){

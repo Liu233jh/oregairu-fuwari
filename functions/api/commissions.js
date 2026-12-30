@@ -11,7 +11,10 @@ const ERR_VERIFY={error:'请先完成邮箱验证。'};
 const ERR_NOT_FOUND={error:'委托不存在或您没有访问权限。'};
 const ERR_STATUS={error:'委托状态已变化，请刷新后重试。'};
 const invalid=(body,max)=>typeof body!=='string'||!body.trim()||body.trim().length>max;
-const hasChanges=result=>result.meta?.changes===1;
+// D1 includes rows modified by AFTER INSERT triggers in meta.changes.
+// The guarded statement can target at most one ticket; any positive change
+// means the mutation succeeded, while zero means the state precondition failed.
+const hasChanges=result=>Number(result.meta?.changes)>0;
 
 async function identity(env,request,admin){
  const u=await currentUser(env,request);
