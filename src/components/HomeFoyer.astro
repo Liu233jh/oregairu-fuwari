@@ -1,6 +1,7 @@
 ---
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
+import {curatedCollection} from "../scripts/quote-curation";
 import { Image } from "astro:assets";
 import CharacterCast from "./CharacterCast.astro";
 import { Icon } from "astro-icon/components";
@@ -10,11 +11,11 @@ import room from "../assets/images/exhibition/club.webp";
 import quoteArt from "../assets/images/exhibition/quotes.webp";
 interface Props { part: "welcome" | "gallery" }
 const { part } = Astro.props;
-const quotes = await getCollection("quotes");
+const quotes = curatedCollection(await getCollection("quotes"));
 const posts = await getCollection("posts",({data})=>data.draft!==true);
 const doors = [
   { n:"01", title:"作品档案", en:"THE ARCHIVE", desc:"从观看顺序、三季剧情到人物关系，循着故事的线索阅读。", href:"/works/", note:"开始探索", art:library, icon:"fa6-solid:book-open", mark:"三季 · 导读" },
-  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", icon:"fa6-solid:quote-left", art:quoteArt, mark:`${quotes.length} 条 · 出处待校对` },
+  { n:"02", title:"语录档案", en:"THE WORDS", desc:"在言语里，寻找人物与故事的另一面。按角色、主题与关键词查找。", href:"/quotes/", note:"翻阅语录", icon:"fa6-solid:quote-left", art:quoteArt, mark:`${quotes.length} 条精选 · 出处分层` },
   { n:"03", title:"奉仕部", en:"THE CLUBROOM", desc:"推开部室的门，见见雪乃、结衣和一色。", href:"/club/", note:"进入奉仕部", art:room, icon:"fa6-solid:door-open", mark:"3 位角色 · Live2D" },
   { n:"04", title:"春学专栏", en:"THE JOURNAL", desc:"从剧情解析到人物研究，在同一处阅读馆藏与在线新文。", href:"/articles/", note:"继续阅读", icon:"fa6-solid:pen-nib", art:night, mark:`${posts.length} 篇馆藏 · 实时新文` },
 ];

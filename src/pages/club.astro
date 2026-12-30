@@ -5,6 +5,7 @@ import { url } from "../utils/url-utils";
 import { Image } from "astro:assets";
 import { Icon } from "astro-icon/components";
 import { getCollection } from "astro:content";
+import {curatedCollection} from "../scripts/quote-curation";
 import { LIVE2D_CHARACTERS, EXPRESSIONS, ACTION_NAMES, ACTION_GROUPS, type Live2DCharacterKey } from "../scripts/live2d-model-info";
 import room from "../assets/images/exhibition/club.webp";
 import yukino from "../assets/images/exhibition/portrait-yukino.webp";
@@ -12,7 +13,7 @@ import yui from "../assets/images/exhibition/portrait-yui.webp";
 import iroha from "../assets/images/exhibition/portrait-iroha.webp";
 import notebook from "../assets/images/exhibition/quotes.webp";
 
-const quotes = await getCollection("quotes");
+const quotes = curatedCollection(await getCollection("quotes"));
 const cast = [
   { key:"yukino", no:"01", name:"雪之下雪乃", jp:"雪ノ下 雪乃", en:"YUKINOSHITA YUKINO", role:"奉仕部部长", traits:"冷静 · 理性 · 温柔", desc:"喜欢读书与猫。严谨的外表下，藏着不轻易表露的善意。", href:"/character/", image:yukino },
   { key:"yui", no:"02", name:"由比滨结衣", jp:"由比ヶ浜 結衣", en:"YUIGAHAMA YUI", role:"奉仕部成员", traits:"开朗 · 体贴 · 坚强", desc:"喜欢料理和点心，总留意身边人的心情，也是部室里的暖色。", href:"/yui/", image:yui },

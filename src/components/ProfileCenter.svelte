@@ -2,6 +2,8 @@
  import {onMount} from "svelte";
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
+ import {isCuratedQuoteId} from "../scripts/quote-curation";
+ let removing='',removeError='';
  let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
  async function load(){
@@ -19,13 +21,17 @@
       const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
       const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
       if(epoch!==loadEpoch)return;
-      const items=new Map(qd.items.map(q=>[q.id,q]));
+      const items=new Map(qd.items.filter(q=>isCuratedQuoteId(q.id)).map(q=>[q.id,q]));
       quoteFavorites=ids.map(id=>({id,item:items.get(id)||null}));
      }catch{if(epoch!==loadEpoch)return;quotesError=true;}
     }
    }else if(r.status!==401)loadError=true;
   }catch{if(epoch===loadEpoch)loadError=true;}
   if(epoch===loadEpoch)loading=false;
+ }
+ async function removeArchived(id){
+  if(!user||removing)return;removing=id;removeError='';
+  try{const r=await fetch('/api/quote-favorites',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,active:false,userId:user.id})});if(!r.ok)throw new Error('remove failed');await load();}catch{removeError='取消收藏失败，请重试。'}finally{removing='';}
  }
  onMount(()=>{
   const visible=()=>{if(!document.hidden)void load()};
@@ -73,9 +79,10 @@
        <small>{q.item.charName} · {provenanceLabel(q.item.provenance)}{!['verified','edition'].includes(q.item.provenance?.status)?' · 人物归属待核':''}</small>
        {#if sourceDetails(q.item.provenance)}<small class="quote-source">{sourceDetails(q.item.provenance)}</small>{/if}
       </a>
-     {:else}<div class="item"><p>收藏条目暂时无法显示</p><small>语录 ID：{q.id}</small></div>{/if}
+     {:else}<div class="item"><p>{isCuratedQuoteId(q.id)?'收藏条目暂时无法显示':'此历史语录已移出公开展柜'}</p><small>旧收藏记录仍保留 · {q.id}</small>{#if !isCuratedQuoteId(q.id)}<button class="account-security" disabled={!!removing} on:click={()=>removeArchived(q.id)}>取消旧收藏</button>{/if}</div>{/if}
     {/each}
    {/if}
+   {#if removeError}<p class="empty" role="alert">{removeError}</p>{/if}
   {/if}
  {/if}
 </section>

@@ -79,3 +79,16 @@ test('source status filtering and counts use status, never legacy curation',asyn
  assert.equal(provenanceFilter('garbage'),'all');
  assert.equal(provenanceStatus(entries[0].provenance),'pending');
 });
+
+test('legacy duplicate favorites resolve to one canonical quote, archived favorites can only be removed',async t=>{
+ const {db,env}=await fixture();t.after(()=>db.close());
+ const insert=db.prepare("INSERT INTO favorites(user_id,target_type,target_id) VALUES(1,'quote',?)");
+ insert.run('q0002');insert.run('f0007');insert.run('q0040');
+ const saved=(await call(favorite.onRequestGet,env)).ids;
+ assert.deepEqual(new Set(saved),new Set(['f0007','q0040']));
+ await call(favorite.onRequestPost,env,'POST',{id:'q0040',active:true,userId:1},1,404);
+ await call(favorite.onRequestPost,env,'POST',{id:'f0007',active:false,userId:1});
+ assert.deepEqual((await call(favorite.onRequestGet,env)).ids,['q0040']);
+ await call(favorite.onRequestPost,env,'POST',{id:'q0040',active:false,userId:1});
+ assert.deepEqual((await call(favorite.onRequestGet,env)).ids,[]);
+});

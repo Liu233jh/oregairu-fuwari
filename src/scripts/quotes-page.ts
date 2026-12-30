@@ -1,5 +1,6 @@
 import { url } from "../utils/url-utils";
 import {loadQuoteData} from "./quote-data";
+import {canonicalQuoteId,isCuratedQuoteId,sortCuratedItems} from "./quote-curation";
 /**
  * 语录页逻辑
  *
@@ -89,9 +90,10 @@ function highlight(text: string, kw: string) {
 
 function readURL() {
 	const p = new URLSearchParams(location.search);
-	state.scope = p.get("scope") === "featured" ? "featured" : p.get("scope") === "favorites" ? "favorites" : "all";
-	state.quote = p.get("quote") || "";
+	state.scope = p.get("scope") === "favorites" ? "favorites" : "all";
+	state.quote = canonicalQuoteId(p.get("quote") || "");
 	state.source = provenanceFilter(p.get("source"));
+	if(state.source==="duplicate"||state.source==="paraphrase")state.source="all";
 	state.char = p.get("char") || "all";
 	state.theme = p.get("theme") || "all";
 	state.q = p.get("q") || "";
@@ -152,12 +154,25 @@ function renderPager(totalPages: number) {
 }
 
 function sourceMarkup(it: QuoteItem) {
- const p=it.provenance, status=provenanceStatus(p);
- const details=sourceDetails(p);
- const link=sourceLink(p);
- const hint=(status==="verified"||status==="edition") ? "核对范围以证据说明为准" : "旧录入角色、卷号仅供参考";
- const text=escapeHtml([details,hint].filter(Boolean).join(" · "));
- return '<div class="q-source"><span class="q-source-badge" data-status="'+status+'">'+provenanceLabel(p)+'</span><span class="q-source-detail">'+(link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+(text || "查看出处证据")+'</a>':text)+(p?.reason?'<br>'+escapeHtml(p.reason):"")+'</span></div>';
+ const p=it.provenance,status=provenanceStatus(p),link=sourceLink(p);
+ const details=status==="verified"?sourceDetails(p):status==="edition"?(p?.location||"译本已核"):"原典暂未定位 · 旧录入归属待核";
+ const brief=escapeHtml(details);
+ return '<div class="q-source"><span class="q-source-detail">'+(link?'<a href="'+escapeHtml(link)+'" target="_blank" rel="noopener noreferrer">'+brief+' ↗</a>':brief)+'</span>'+
+ (p?.reason?'<details class="q-proof"><summary>核对说明</summary><span>'+escapeHtml([status==='edition'?p.sourceLabel:'',p.reason].filter(Boolean).join(' · '))+'</span></details>':'')+'</div>';
+}
+const shelfInfo={
+ verified:{code:"01 / OFFICIAL SOURCES",title:"官方出处",caption:"公开原典可追溯 · 具体来源见卡片"},
+ edition:{code:"02 / CHECKED EDITIONS",title:"译本核对",caption:"与现有民间译本或异译对照 · 非官方中译认证"},
+ pending:{code:"03 / CURATED NOTES",title:"待核精选",caption:"经过内容筛选 · 出处和归属仍需回查"},
+} as const;
+function cardMarkup(it:QuoteItem,kw:string){
+ const status=provenanceStatus(it.provenance),verified=status==="verified"||status==="edition";
+ return `<blockquote class="quote-card" data-char="${escapeHtml(it.char)}" data-tier="${status}">
+ <div class="q-card-top"><span class="q-source-badge" data-status="${status}">${provenanceLabel(it.provenance)}</span><span class="q-number">NO. ${String(it.i).padStart(3,"0")}</span></div>
+ <p>「${highlight(it.text,kw)}」</p>
+ <footer><button class="q-char q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="筛选角色">—— ${escapeHtml(it.charName)}</button>${!verified?'<span class="q-attribution">归属待核</span>':""}
+ ${it.themes?.length?`<span class="q-meta">${escapeHtml(it.themes.slice(0,2).join(" · "))}</span>`:""}</footer>
+ <div class="q-card-actions">${sourceMarkup(it)}${favoriteMarkup(it)}</div></blockquote>`;
 }
 function favoriteMarkup(it:QuoteItem){
  const active=favoriteIds.has(it.id),busy=busyIds.has(it.id)||favoriteState==="loading";
@@ -174,29 +189,19 @@ function render() {
 	const pageItems = list.slice(start, start + PAGE_SIZE);
 	const kw = state.q.trim();
 
-	grid.innerHTML = pageItems
-		.map(
-			(it) => `
-		<blockquote class="quote-card${it.featured ? " is-featured" : ""}" data-char="${escapeHtml(it.char)}">
-			${it.featured ? '<span class="q-badge">历史精选</span>' : ""}
-			<p>「${highlight(it.text, kw)}」</p>
-			<footer>
-				<button class="q-char q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="筛选该角色的语录">
-					—— ${escapeHtml(it.charName)}
-				</button>
-				${it.themes?.length ? `<span class="q-meta">${escapeHtml(it.themes.slice(0,2).join(" · "))}</span>` : ""}
-			</footer>
-			<div class="q-card-actions">${sourceMarkup(it)}${favoriteMarkup(it)}</div>
-		</blockquote>`,
-		)
-		.join("");
+	grid.innerHTML=(["verified","edition","pending"] as const).map(tier=>{
+  const entries=pageItems.filter(it=>provenanceStatus(it.provenance)===tier);
+  if(!entries.length)return "";
+  const info=shelfInfo[tier];
+  return `<section class="q-shelf" data-tier="${tier}"><header class="q-shelf-heading"><div><span>${info.code}</span><h2>${info.title}</h2></div><small>${info.caption}</small></header><div class="q-shelf-grid">${entries.map(it=>cardMarkup(it,kw)).join("")}</div></section>`;
+ }).join("");
 	if(focusedFavorite){ const next=Array.from(grid.querySelectorAll<HTMLButtonElement>("[data-qfav]")).find(b=>b.dataset.qfav===focusedFavorite); if(next&&!next.disabled) next.focus({preventScroll:true}); }
 
 	emptyBox?.classList.toggle("hidden", list.length > 0);
 	grid.classList.toggle("hidden", list.length === 0);
 
 	const parts: string[] = [];
-	if (state.scope === "featured") parts.push("仅历史精选");
+	
 	if (state.source !== "all") parts.push(provenanceLabel({status:state.source,reason:""}));
 	if (state.scope === "favorites") parts.push("我的收藏");
 	if (state.quote) parts.push("指定语录");
@@ -218,28 +223,26 @@ function render() {
   sourceSelect.value=state.source;
   for(const option of Array.from(sourceSelect.options)){
    const filter=provenanceFilter(option.value);
-   option.textContent=filter==="all"?"全部出处状态 ("+allItems.length+")":provenanceLabel({status:filter,reason:""})+" ("+counts[filter]+")";
+   option.textContent=filter==="all"?"全部出处（证据优先）":(filter==="pending"?"待核精选":provenanceLabel({status:filter,reason:""}))+" ("+counts[filter]+")";
   }
-  const summary=document.getElementById("q-source-counts");
-  if(summary)summary.textContent= "官方 "+counts.verified+" · 译本 "+counts.edition+" · 待核 "+counts.pending+" · 疑似整理 "+counts.paraphrase+" · 重复 "+counts.duplicate;
+
  }
  const favCount=document.getElementById("q-fav-count");
- if(favCount)favCount.textContent=favoriteState==="ready"?String(favoriteIds.size):"";
+ const activeFavs=[...favoriteIds].filter(isCuratedQuoteId).length;
+ if(favCount)favCount.textContent=favoriteState==="ready"?String(activeFavs):"";
  const favStatus=document.getElementById("q-fav-status");
- if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?"收藏已与本账户同步。":favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
+ if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?(favoriteIds.size>activeFavs?"收藏已同步；历史条目可在个人中心管理。":"收藏已与本账户同步。"):favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
  const emptyText=document.getElementById("q-empty-text");
- if(emptyText) emptyText.textContent=state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
+ if(emptyText) emptyText.textContent=state.quote&&!isCuratedQuoteId(state.quote)?"这条历史语录已移出公开展柜。":state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
  renderPager(totalPages);
 
 	document.querySelectorAll("#scope-filter .chip").forEach((b) => {
 		b.classList.toggle("active", ((b as HTMLElement).dataset.scope || "all") === state.scope);
 	});
-	document.querySelectorAll("#char-filter .chip").forEach((b) => {
-		b.classList.toggle("active", ((b as HTMLElement).dataset.char || "all") === state.char);
-	});
-	document.querySelectorAll("#theme-filter .chip").forEach((b) => {
-		b.classList.toggle("active", ((b as HTMLElement).dataset.theme || "all") === state.theme);
-	});
+	const roleSelect=document.getElementById("q-char-select") as HTMLSelectElement|null;
+ if(roleSelect)roleSelect.value=state.char;
+ const themeSelect=document.getElementById("q-theme-select") as HTMLSelectElement|null;
+ if(themeSelect)themeSelect.value=state.theme;
 }
 
 function resetAll() {
@@ -271,7 +274,7 @@ export async function initQuotes() {
 		if (statusEl) statusEl.textContent = "正在加载语录…";
 		try {
 			const data = await loadQuoteData();
-			allItems = data.items || [];
+			allItems = sortCuratedItems((data.items || []).filter(it=>isCuratedQuoteId(it.id)));
 			charNames = data.charNames || {};
 		} catch (err) {
 			console.error("[quotes] 数据加载失败", err);
@@ -293,9 +296,12 @@ export async function initQuotes() {
 		bound = true;
   document.addEventListener("change",e=>{
    const field=e.target as HTMLSelectElement;
-   if(field.id!=="q-source-filter"||!isQuotePage())return;
-   state.source=provenanceFilter(field.value);
-   state.page=1;writeURL();render();
+   if(!isQuotePage())return;
+   if(field.id==="q-source-filter")state.source=provenanceFilter(field.value);
+   else if(field.id==="q-char-select")state.char=field.value;
+   else if(field.id==="q-theme-select")state.theme=field.value;
+   else return;
+   state.quote="";state.page=1;writeURL();render();
   });
   window.addEventListener("oregairu:auth",()=>{if(isQuotePage())void refreshFavorites();else{++favoriteEpoch;favoriteIds.clear();favoriteUser=null;}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isQuotePage()&&!busyIds.size)void refreshFavorites();});
@@ -333,7 +339,7 @@ export async function initQuotes() {
 			const btn = (e.target as HTMLElement).closest("[data-jump-char]") as HTMLElement | null;
 			if (!btn || !document.getElementById("quote-grid")) return;
 			state.char = btn.dataset.jumpChar || "all";
-			state.page = 1;
+			state.quote="";state.page = 1;
 			writeURL();
 			render();
 			window.scrollTo({ top: 0, behavior: "smooth" });
@@ -363,7 +369,7 @@ export async function initQuotes() {
 			window.clearTimeout(timer);
 			timer = window.setTimeout(() => {
 				state.q = el.value.trim();
-				state.page = 1;
+				state.quote="";state.page = 1;
 				writeURL();
 				render();
 			}, 180);

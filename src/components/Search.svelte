@@ -64,10 +64,9 @@ async function searchQuotes(keyword: string): Promise<SearchResult[]> {
 	const hits = items.filter((q) =>
 		`${q.text} ${q.charName} ${(q.themes || []).join(" ")}`.toLowerCase().includes(kw),
 	);
-	// 精选（金句）优先，其余保持原顺序
-	hits.sort((a, b) => Number(b.featured) - Number(a.featured));
+	// 数据端点已按官方、译本、待核精选排序，搜索保留该顺序。
 	return hits.slice(0, QUOTE_LIMIT).map((q) => ({
-		url: url(`/quotes/?q=${encodeURIComponent(q.text)}`),
+		url: url(`/quotes/?quote=${encodeURIComponent(q.id)}`),
 		meta: { title: `「${q.text}」` },
 		excerpt: `—— ${esc(q.charName)}${q.themes && q.themes.length ? ` · ${esc(q.themes.join(" / "))}` : ""}`,
 	}));
