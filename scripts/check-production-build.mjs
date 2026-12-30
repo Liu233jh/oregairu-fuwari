@@ -40,11 +40,25 @@ assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-ready[^{}]*\{[^}]*op
 assert.match(cssAssets,/\.cover-frame[^{}]*img[^{}]*\.cover-unavailable[^{}]*\{[^}]*display:none/,'Svelte fallback class missing from compiled CSS');
 
 
+
+// The mobile harness must never inject its own palette, layout or font into site pages.
+// Check every rendered public/admin route, not merely the homepage.
+for(const path of [...required.filter(p=>p.endsWith('.html')),...sourcePosts.map(p=>'posts/'+p.slice(0,-3)+'/index.html')]){
+ const html=read(path);
+ assert.doesNotMatch(html,/#e4ebf3|#243752|mobile-qa-shell\{margin:0/,'QA harness styles leaked into '+path);
+ assert.match(html,/<script[^>]*>[\s\S]*?classList\.add\(['"]dark['"]\)/,'Theme bootstrap missing on '+path);
+}
+assert.doesNotMatch(cssAssets,/#e4ebf3|#243752|mobile-qa-shell\{margin:0/,'QA harness styles leaked into shared bundled CSS');
+for(const token of ['--text-90','--text-75','--action-bg','--action-fg','--accent-ink','--positive-ink'])
+ assert.ok(cssAssets.includes(token+':'),token+' missing in production stylesheet');
+assert.match(cssAssets,/:root\.dark\s*\{[^}]*color-scheme:dark/,'Dark native controls scheme is missing');
+assert.match(cssAssets+read('quotes/index.html'),/#quote-grid\s+\.q-badge\s*\{/,'Dynamic quote badge style not compiled');
+
 const previewBuild=process.env.CF_PAGES==='1'&&!!process.env.CF_PAGES_BRANCH&&process.env.CF_PAGES_BRANCH!=='main';
 if(previewBuild){
  assert.match(home,/<meta name="robots" content="noindex, nofollow"/,'Preview must discourage indexing');
  assert.ok(home.includes('aria-label="先行体验服"'),'Preview must identify its environment');
- for(const w of [360,390,430])assert.ok(existsSync(join(root,'qa/mobile',String(w),'index.html')),'Missing preview mobile QA viewport '+w);
+ for(const w of [360,390,430]){const path='qa/mobile/'+w+'/index.html';assert.ok(existsSync(join(root,path)),'Missing preview mobile QA viewport '+w);assert.match(read(path),/<main class="mobile-qa-shell"/);assert.match(read(path),/\.mobile-qa-shell\{margin:0;background:#e4ebf3/);}
 }else{
  assert.doesNotMatch(home,/<meta name="robots" content="noindex, nofollow"/,'Production public homepage must remain indexable');
  assert.ok(!home.includes('aria-label="先行体验服"'),'Production must not show preview badge');

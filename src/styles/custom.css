@@ -69,10 +69,18 @@
         + `dark:bg-[var(--primary)]`（--primary 在暗色下是亮蓝），
         靠的就是「深字压亮底」。我一改亮，那些徽标立刻掉到 1.64:1。
         真正该改的是「用错了变量」的地方 —— 见下面 .quote-card p。 */
-  --c-blue-deep:   #6fb4e8;
+  --c-blue-deep:   #8ccaff;
+  --c-blue-soft:   #355573;
+  --c-pink-dark:   #f19fbd;
 
   /* 全站基准文字色，说明见下方 body 那条 */
   --base-text:     oklch(0.92 0.012 var(--hue));
+  --text-75: #b9c6d2;
+  --action-bg: #a3d1f7;
+  --action-fg: #132c42;
+  --accent-ink: #9bcef4;
+  --positive-ink: #8cdbb3;
+  color-scheme: dark;
 }
 
 /* ══════════════════════════════════════════════
@@ -87,11 +95,23 @@
    ══════════════════════════════════════════════ */
 :root {
   --base-text: oklch(0.28 0.02 var(--hue));
+  --text-90: var(--base-text);
+  --text-75: #526575;
+  --action-bg: #286da4;
+  --action-fg: #fff;
+  --accent-ink: #286da4;
+  --positive-ink: #25734d;
+  --on-pastel: #172b3b;
+  color-scheme: light;
 }
 
-body {
+body:not(.mobile-qa-shell) {
   color: var(--base-text);
+  background-color: var(--page-bg);
 }
+/* Native controls and autofill respect the explicit site mode, not the OS. */
+:root select, :root input, :root textarea { accent-color: var(--action-bg); }
+:root input::placeholder, :root textarea::placeholder { color: var(--text-75); opacity: .86; }
 
 /* ══════════════════════════════════════════════
    弱化文字令牌的对比度上调（主要是暗色侧）
@@ -249,9 +269,9 @@ body {
 }
 
 .chip.active {
-  background: linear-gradient(135deg, var(--c-blue), var(--c-blue-soft));
+  background: var(--action-bg);
   border-color: transparent;
-  color: #fff;
+  color: var(--action-fg);
   box-shadow: var(--sh-blue);
   font-weight: 600;
 }
@@ -359,9 +379,9 @@ body {
 }
 
 .pill-btn.active {
-  background: linear-gradient(135deg, var(--c-char, var(--c-pink)), var(--c-char-dark, var(--c-pink-dark)));
-  border-color: transparent;
-  color: #fff;
+  background: color-mix(in oklab, var(--c-char, var(--c-pink)) 88%, white);
+  border-color: var(--c-char, var(--c-pink));
+  color: var(--on-pastel);
   font-weight: 600;
 }
 
@@ -1131,7 +1151,7 @@ main#swup-container:has(.wa-band) {
 .exhibit-page:has(.hero-full) { padding-inline:0; }
 .exhibit-content { width:min(100%, 1050px); margin-inline:auto; padding:clamp(1.2rem,4vw,3rem) clamp(.8rem,2vw,1.4rem); }
 .exhibit-intro { padding:clamp(1.5rem,5vw,3.5rem); border-radius:1.2rem; background:var(--card-bg); border:1px solid var(--line-divider); }
-.exhibit-kicker { font-size:.7rem; letter-spacing:.22em; font-weight:700; color:var(--primary); margin-bottom:.6rem; }
+.exhibit-kicker { font-size:.7rem; letter-spacing:.22em; font-weight:700; color:var(--accent-ink); margin-bottom:.6rem; }
 .exhibit-title { font-size:clamp(1.8rem,5vw,3.15rem); line-height:1.2; font-weight:800; letter-spacing:-.035em; margin-bottom:1rem; }
 .exhibit-lead { color:var(--text-75); max-width:42rem; line-height:1.85; }
 .exhibit-index { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-block:1.2rem 2.5rem; }
@@ -1146,7 +1166,7 @@ main#swup-container:has(.wa-band) {
 .exhibit-reading a:hover {border-color:var(--primary)}
 .exhibit-reading strong {display:block;margin:.4rem 0;font-size:1.05rem}
 .exhibit-reading p {font-size:.85rem;opacity:.7;}
-.exhibit-link { color:var(--primary);font-weight:700; font-size:.9rem; }
+.exhibit-link { color:var(--accent-ink);font-weight:700; font-size:.9rem; }
 /* Desktop exhibit pages: sit immediately below the navigation instead of
    adding a second large top margin inside the existing main-panel offset. */
 @media(min-width:1024px){
@@ -1365,3 +1385,19 @@ main#swup-container:has(.wa-band) {
  .l2d-console .l2d-poster,.l2d-cast-tabs button { transition:none!important; }
  .l2d-cast-tabs button:hover { transform:none; }
 }
+
+/* Theme-aware hover and selected states; character pigments are not text colors. */
+:root.dark .pill-btn:not(:disabled):hover:not(.active) {
+  background: color-mix(in oklab,var(--c-char,var(--c-pink)) 14%,var(--card-bg));
+  color: var(--base-text);
+}
+.pill-btn.active:not(:disabled):hover {
+  background: color-mix(in oklab,var(--c-char,var(--c-pink)) 75%,white);
+  color: var(--on-pastel);
+}
+:root.dark .chip.active, :root.dark .chip.active:hover { color: var(--action-fg); }
+.chip.active:hover { color: var(--action-fg); }
+:root.dark .l2d-progress { background: color-mix(in srgb,var(--c-char) 20%,var(--card-bg)); }
+:root.dark .l2d-activate { background: var(--c-char); color: var(--on-pastel); }
+.l2d-cast-tabs button[aria-pressed=true] i { color: var(--on-pastel); }
+@media(min-width:641px) { .l2d-cast-tabs button[aria-pressed=true] i { color:var(--tab-color); } }

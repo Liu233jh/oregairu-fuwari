@@ -139,7 +139,7 @@
  :global(.dark) .entry-category[data-topic="guide"]{color:#92c7ed}:global(.dark) .entry-category[data-topic="character"]{color:#e1a1c0}:global(.dark) .entry-category[data-topic="story"]{color:#afc4dc}:global(.dark) .entry-category[data-topic="analysis"]{color:#c1b0ec}:global(.dark) .entry-category[data-topic="review"]{color:#edc977}:global(.dark) .entry-category[data-topic="technical"]{color:#93cfbe}
  .entry-bottom{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
  .entry-tags{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;min-width:0}
- .tag{font-size:.66rem;padding:.12rem .45rem;border-radius:.2rem;background:var(--btn-regular-bg);color:var(--primary);overflow-wrap:anywhere}
+ .tag{font-size:.66rem;padding:.12rem .45rem;border-radius:.2rem;background:var(--btn-regular-bg);color:var(--accent-ink);overflow-wrap:anywhere}
  .entry-arrow{font-size:.9rem;font-weight:800;color:var(--journal-ink);flex:none}
  a:focus-visible,button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
  @media(max-width:700px){

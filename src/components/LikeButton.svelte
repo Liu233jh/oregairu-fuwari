@@ -35,10 +35,10 @@
  
  .like:hover{color:var(--c-pink-dark);transform:translateY(-2px);box-shadow:var(--sh-pink)}
  .like:active{transform:scale(.95)} .like:disabled{opacity:.7}
- .like.active{background:linear-gradient(135deg,var(--c-pink),var(--c-pink-dark));color:#fff;box-shadow:var(--sh-pink)}
+ .like.active{background:linear-gradient(135deg,var(--c-pink),var(--c-pink-dark));color:var(--on-pastel);box-shadow:var(--sh-pink)}
  .heart{font-size:1.35rem;line-height:1}
  .like.pop .heart{animation:pop .35s ease}
  @keyframes pop{40%{transform:scale(1.55) rotate(-8deg)}}
  .num{font-variant-numeric:tabular-nums;opacity:.75}
- .msg{font-size:.85rem;color:var(--primary)}
+ .msg{font-size:.85rem;color:var(--accent-ink)}
 </style>
