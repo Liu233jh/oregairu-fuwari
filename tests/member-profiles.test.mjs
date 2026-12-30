@@ -22,7 +22,7 @@ async function fixture(t,withProfile=true){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  for(const file of ['0001_init.sql','0002_auth_rate_limits.sql','0003_guestbook.sql','0004_commissions.sql',...(withProfile?['0005_member_profiles.sql']:[])])
   db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
- const DB={prepare(sql){let vals=[];return{bind(...v){vals=v.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x);return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return{results:db.prepare(sql).all(...vals)}},execute(){const r=db.prepare(sql).run(...vals);return{meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},
+ const DB={prepare(sql){let vals=[];return{bind(...v){vals=v.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x);return this},async first(){return db.prepare(sql).get(...vals)??null},async all(){return{results:db.prepare(sql).all(...vals)}},execute(){if(/^\s*SELECT/i.test(sql))return {results:db.prepare(sql).all(...vals),meta:{changes:0}};const r=db.prepare(sql).run(...vals);return{meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}},async run(){return this.execute()}}},
   async batch(stmts){db.exec('BEGIN');try{const result=stmts.map(s=>s.execute());db.exec('COMMIT');return result}catch(error){db.exec('ROLLBACK');throw error}}};
  const env={DB,CODE_PEPPER:'fixture-only',ADMIN_EMAIL:'owner@example.invalid'};
  const cookies={};

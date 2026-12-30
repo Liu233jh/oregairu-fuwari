@@ -4,41 +4,58 @@
  import ProfileEditor from "./ProfileEditor.svelte";
  import {provenanceLabel,sourceDetails} from "../scripts/quote-provenance";
  import {url} from "../utils/url-utils";
+ import {sharedRead} from "../scripts/shared-read";
  import {isCuratedQuoteId} from "../scripts/quote-curation";
  let removing='',removeError='';
  let mailSummary=null;
- let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quotesError=false,loading=true,tab='comments',loadEpoch=0,loadError=false,profileGeneration=0;
+ let user=null,comments=[],likes=[],favorites=[],quoteFavorites=[],quoteIds=[],quotesError=false,quoteLoading=false,quoteLoaded=false,loading=true,activityLoading=true,activityError=false,tab='comments',loadEpoch=0,loadError=false,profileGeneration=0;
  const fmt=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')?'':'Z'));if(isNaN(d))return'';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
- function clearActivities(){mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quotesError=false;}
+ function clearActivities(){mailSummary=null;comments=[];likes=[];favorites=[];quoteFavorites=[];quoteIds=[];quotesError=false;quoteLoaded=false;quoteLoading=false;}
  async function load(preserve=false){
-  const epoch=++loadEpoch,profileVersion=profileGeneration;
-  if(preserve!==true||!user){loading=true;user=null;clearActivities();}
-  loadError=false;
+  const epoch=++loadEpoch,profileVersion=profileGeneration;quoteLoading=false;
+  if(preserve!==true||!user){loading=true;user=null;clearActivities();activityLoading=true;}
+  loadError=false;activityError=false;
+  // Identity first, then personal lists. No localStorage/private snapshot cache.
+  // Start the independent requests concurrently; quote text is lazy.
+  const meTask=preserve===true&&user?Promise.resolve():sharedRead('/api/me').then(d=>{
+   if(epoch!==loadEpoch||preserve===true||!loading||!d.user)return;
+   if(user&&user.id!==d.user.id)clearActivities();
+   if(!user||profileVersion===profileGeneration)user=d.user;
+   loading=false;
+  }).catch(()=>{});
   try{
    const r=await fetch('/api/my-activity',{cache:'no-store'});const d=await r.json();
    if(epoch!==loadEpoch)return;
-   if(r.ok){
+   if(r.ok&&d.user){
     const next=d.user;
-    if(!next||user?.id!==next.id){clearActivities();user=next;}
-    else if(profileVersion===profileGeneration){user=next;}
-    void loadMail(epoch);
+    if(!user||user.id!==next.id){clearActivities();user=next;}
+    else if(profileVersion===profileGeneration)user=next;
+    loading=false;
     comments=d.comments||[];likes=d.likes||[];favorites=d.favorites||[];
     quotesError=d.quoteFavoritesUnavailable===true;
     const ids=Array.isArray(d.quoteFavorites)?d.quoteFavorites:[];
-    quoteFavorites=[];
-    if(ids.length){
-     try{
-      const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
-      const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
-      if(epoch!==loadEpoch)return;
-      const items=new Map(qd.items.filter(q=>isCuratedQuoteId(q.id)).map(q=>[q.id,q]));
-      quoteFavorites=ids.map(id=>({id,item:items.get(id)||null}));
-     }catch{if(epoch!==loadEpoch)return;quotesError=true;}
-    }
-   }else {user=null;clearActivities();if(r.status!==401)loadError=true;}
-  }catch{if(epoch===loadEpoch){user=null;clearActivities();loadError=true;}}
-  if(epoch===loadEpoch)loading=false;
+    if(JSON.stringify(ids)!==JSON.stringify(quoteIds)){quoteLoaded=false;quoteLoading=false;quoteFavorites=[];}
+    quoteIds=ids;
+    activityLoading=false;
+    void loadMail(epoch);
+    if(tab==='quotes')void loadQuotes(epoch);
+   }else if(r.status===401){user=null;clearActivities();loading=false;activityLoading=false;}
+   else{await meTask;if(epoch!==loadEpoch)return;activityError=true;loadError=!user;loading=false;activityLoading=false;}
+  }catch{await meTask;if(epoch===loadEpoch){activityError=true;loadError=!user;loading=false;activityLoading=false;}}
  }
+ async function loadQuotes(epoch=loadEpoch){
+  if(quoteLoaded||quoteLoading||quotesError||!quoteIds.length)return;
+  quoteLoading=true;
+  try{
+   const qr=await fetch(url('/quotes-data.json'));if(!qr.ok)throw Error('quotes unavailable');
+   const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
+   if(epoch!==loadEpoch)return;
+   const items=new Map(qd.items.filter(q=>isCuratedQuoteId(q.id)).map(q=>[q.id,q]));
+   quoteFavorites=quoteIds.map(id=>({id,item:items.get(id)||null}));quoteLoaded=true;
+  }catch{if(epoch===loadEpoch)quotesError=true;}
+  finally{if(epoch===loadEpoch)quoteLoading=false;}
+ }
+ function selectTab(value){tab=value;if(value==='quotes')void loadQuotes();}
  async function loadMail(epoch){try{
    const r=await fetch('/api/commissions?summary=1',{cache:'no-store'});if(!r.ok)return;
    const d=await r.json();if(epoch===loadEpoch&&user&&Number.isInteger(d.total)&&Number.isInteger(d.unread))mailSummary=d;
@@ -56,7 +73,7 @@
  });
 </script>
 <section class="card-base p-5 md:p-7" style="border-radius:var(--radius-large)">
- {#if loading}<p class="opacity-60">加载中…</p>
+ {#if loading}<div class="profile-skeleton" role="status" aria-label="正在读取个人中心"><div class="skeleton-avatar"></div><div class="skeleton-lines"><span></span><span></span></div></div><div class="stats skeleton-stats" aria-hidden="true">{#each [1,2,3,4] as _}<div></div>{/each}</div>
  {:else if loadError}<p class="empty">个人中心暂时无法读取。</p><button class="primary" on:click={load}>重试</button>
  {:else if !user}
   <h1 class="text-2xl font-bold">游客模式</h1>
@@ -74,12 +91,14 @@
    <a href={url('/commissions/')}><span class="shortcut-icon private" aria-hidden="true">✉</span><div><strong>我的委托 {#if mailSummary?.unread>0}<span class="unread">{mailSummary.unread} 未读</span>{/if}</strong><small>{mailSummary?mailSummary.total+' 封信 · 查看回复与进度':'查看站长回复与处理进度'}</small></div><span aria-hidden="true">↗</span></a>
   </div>
   <div class="stats">
-   <button class:active={tab==='comments'} on:click={()=>tab='comments'}><b>{comments.length}</b><span>我的评论</span></button>
-   <button class:active={tab==='likes'} on:click={()=>tab='likes'}><b>{likes.length}</b><span>♥ 点赞</span></button>
-   <button class:active={tab==='favorites'} on:click={()=>tab='favorites'}><b>{favorites.length}</b><span>★ 文章收藏</span></button>
-   <button class:active={tab==='quotes'} on:click={()=>tab='quotes'}><b>{quotesError?'—':quoteFavorites.length}</b><span>☆ 语录收藏</span></button>
+   <button class:active={tab==='comments'} on:click={()=>selectTab('comments')}><b>{activityLoading||activityError?'—':comments.length}</b><span>我的评论</span></button>
+   <button class:active={tab==='likes'} on:click={()=>selectTab('likes')}><b>{activityLoading||activityError?'—':likes.length}</b><span>♥ 点赞</span></button>
+   <button class:active={tab==='favorites'} on:click={()=>selectTab('favorites')}><b>{activityLoading||activityError?'—':favorites.length}</b><span>★ 文章收藏</span></button>
+   <button class:active={tab==='quotes'} on:click={()=>selectTab('quotes')}><b>{activityLoading||activityError||quotesError?'—':quoteIds.length}</b><span>☆ 语录收藏</span></button>
   </div>
-  {#if tab==='comments'}
+  {#if activityLoading}<p class="empty" role="status">正在同步你的收藏与互动记录…</p>
+  {:else if activityError}<p class="empty">互动记录暂时无法读取。</p><button class="primary" on:click={()=>load(true)}>重试</button>
+  {:else if tab==='comments'}
    {#if !comments.length}<p class="empty">还没有评论，去文章底部说点什么吧。</p>{/if}
    {#each comments as c}{#if c.href}<a class="item" href={c.href}><p>{c.content}</p><small>{c.title||c.slug} · {fmt(c.created_at)}</small></a>{:else}<div class="item"><p>{c.content}</p><small>原文章已下架</small></div>{/if}{/each}
   {:else if tab==='likes'}
@@ -91,7 +110,7 @@
   {:else}
    <div class="quote-head"><strong>我的语录收藏</strong><a href={url('/quotes/?scope=favorites')}>打开收藏语录档案 →</a></div>
    {#if quotesError}<p class="empty">收藏内容暂时无法读取，请稍后重试。</p><button class="primary" on:click={load}>重试</button>
-   {:else if !quoteFavorites.length}<p class="empty">还没有收藏语录，去语录档案收藏喜欢的一句吧。</p>
+   {:else if quoteLoading||(quoteIds.length&&!quoteLoaded)}<p class="empty">正在展开收藏的语录…</p>{:else if !quoteFavorites.length}<p class="empty">还没有收藏语录，去语录档案收藏喜欢的一句吧。</p>
    {:else}
     {#each quoteFavorites as q (q.id)}
      {#if q.item}
@@ -108,6 +127,7 @@
  {/if}
 </section>
 <style>
+ .profile-skeleton{display:flex;align-items:center;gap:1rem;min-height:3.5rem}.skeleton-avatar{width:3.5rem;height:3.5rem;border-radius:50%;background:var(--btn-regular-bg)}.skeleton-lines{flex:1;display:grid;gap:.55rem}.skeleton-lines span{display:block;width:min(55%,14rem);height:.9rem;border-radius:.4rem;background:var(--btn-regular-bg)}.skeleton-lines span:last-child{width:min(80%,20rem);height:.65rem}.skeleton-stats div{height:4.5rem;border-radius:var(--r-lg);background:var(--btn-regular-bg)}
  .badge{font-size:.75rem;padding:.15rem .5rem;border-radius:9999px;background:var(--btn-regular-bg);color:var(--accent-ink);vertical-align:middle}
  .primary{margin-top:1rem;padding:.7rem 1.4rem;border-radius:var(--r-sm);background:var(--action-bg);color:var(--action-fg);font-weight:800}
  .account-security{margin-top:.8rem;font-size:.85rem;color:var(--accent-ink);font-weight:700}

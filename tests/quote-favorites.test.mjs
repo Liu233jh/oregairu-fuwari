@@ -17,7 +17,7 @@ async function fixture(){
   const token=String(id).repeat(64);
   db.prepare("INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,datetime('now','+1 day'))").run(await sha256(token),id);
  }
- const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async all(){return{results:db.prepare(sql).all(...vals)}},async run(){return db.prepare(sql).run(...vals)}}}};
+ const DB={prepare(sql){let vals=[];return{bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async all(){return{results:db.prepare(sql).all(...vals)}},execute(){return /^\s*SELECT/i.test(sql)?{results:db.prepare(sql).all(...vals)}:{meta:{changes:db.prepare(sql).run(...vals).changes}}},async run(){return this.execute()}}},async batch(stmts){db.exec('BEGIN');try{const result=stmts.map(s=>s.execute());db.exec('COMMIT');return result}catch(error){db.exec('ROLLBACK');throw error}}};
  return {db,env:{DB}};
 }
 async function call(handler,env,method='GET',body,user=1,expected=200,origin=base){

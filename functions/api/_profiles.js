@@ -1,3 +1,4 @@
+import {cookie,sha256,currentUser,effectiveUser} from './_lib.js';
 export const AVATAR_KEYS = Object.freeze([
  'club','yukino','yui','iroha','hachiman','komachi','hiratsuka','haruno','hayama','totsuka','miura','ebina','kawasaki',
 ]);
@@ -52,6 +53,20 @@ export function avatarFields(id,row){
 export async function profileRow(env,id){
  try{return {available:true,row:await env.DB.prepare('SELECT avatar_key,avatar_version FROM member_profiles WHERE user_id=?').bind(id).first()}}
  catch{return {available:false,row:null}}
+}
+// Authenticate and fetch the small profile metadata in the same D1 round-trip.
+export async function currentMember(env,request){
+ const token=cookie(request,'session');
+ if(!token||!/^[a-f0-9]{64}$/.test(token))return null;
+ try{
+  const row=await env.DB.prepare("SELECT u.id,u.email,u.name AS nickname,u.role,p.avatar_key,p.avatar_version FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN member_profiles p ON p.user_id=u.id WHERE s.id=? AND s.expires_at>datetime('now')").bind(await sha256(token)).first();
+  if(!row)return null;
+  const {avatar_key,avatar_version,...user}=row;
+  return {...effectiveUser(env,user),nickname:displayNickname(user.nickname),...avatarFields(user.id,{avatar_key,avatar_version})};
+ }catch{
+  // Older deployments without the additive profile migration remain readable.
+  return enrichUser(env,await currentUser(env,request));
+ }
 }
 export async function enrichUser(env,user){
  if(!user)return null;

@@ -2,6 +2,7 @@
  import TurnstileWidget from './TurnstileWidget.svelte';
  import MemberAvatar from './MemberAvatar.svelte';
  import {onMount,tick} from 'svelte';
+ import {sharedRead} from '../scripts/shared-read';
  let previewSite=false,root,dialog,menuOpen=false,modalOpen=false,user=null;
  let profileGeneration=0,identityGeneration=0;
  let accountHint='',authFeedback='',feedbackTimer;
@@ -17,7 +18,7 @@
  $: description=isRegistration?(sent?'验证邮箱并选择登录方式。':'加入奉仕部，收藏喜欢的语录。'):isReset?'验证邮箱后设置新密码。':sent?'输入最新邮件中的 6 位数字。':'继续收藏、追番和参与讨论。';
  const notify=()=>window.dispatchEvent(new CustomEvent('oregairu:auth',{detail:{user}}));
  function profileFields(next){return {nickname:next.nickname,avatarUrl:next.avatarUrl,avatarKey:next.avatarKey,customAvatar:next.customAvatar};}
- async function load(){const identityVersion=identityGeneration,profileVersion=profileGeneration;try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return false;const next=(await r.json()).user??null;if(identityVersion!==identityGeneration)return false;user=next&&user?.id===next.id&&profileVersion!==profileGeneration?{...next,...profileFields(user)}:next;return true}catch{return false}}
+ async function load(fresh=false){const identityVersion=identityGeneration,profileVersion=profileGeneration;try{const d=await sharedRead('/api/me',fresh);if(!('user' in d))return false;const next=d.user??null;if(identityVersion!==identityGeneration)return false;user=next&&user?.id===next.id&&profileVersion!==profileGeneration?{...next,...profileFields(user)}:next;return true}catch{return false}}
  function clearStep(){accountHint='';sent=false;resending=false;code='';password='';confirmation='';tsToken='';msg='';notice='';showPassword=false;setPassword=true;}
  async function focusEntry(){await tick();dialog?.querySelector('[data-focus]')?.focus()}
  async function switchMode(value){if(busy)return;clearStep();mode=value;resetForUser=value==='password-reset'&&!!user;if(resetForUser)email=user.email;await focusEntry()}
@@ -56,7 +57,7 @@
   finally{tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
  }
  async function finishAuth(d){
-  const loaded=await load();
+  const loaded=await load(true);
   if(!loaded||!user||user.id!==d.user.id){msg='未能确认浏览器登录状态，请刷新后检查，必要时重新登录。';return false;}
   dialog?.close();modalOpen=false;clearStep();mode='password';resetForUser=false;email='';notify();
   if(d.registrationOutcome){authFeedback=d.registrationOutcome==='existing'?'该邮箱已有账号，已登录原账号。':'注册成功，欢迎加入奉仕部。';clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>authFeedback='',5000);}
