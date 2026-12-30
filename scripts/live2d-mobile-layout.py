@@ -121,7 +121,7 @@ try:
     assert hb and lb and rb and (hb["height"]<=220 if w<=900 else hb["height"]<=180),(path,w,h,hb)
     if w>900:assert rb["x"]>lb["x"]+lb["width"],(path,w,h,lb,rb)
     gap=page.locator(".character-detail-grid").evaluate("(e)=>e.getBoundingClientRect().top-e.previousElementSibling.getBoundingClientRect().bottom")
-    assert gap>=14,(path,w,h,gap)
+    assert round(gap,2)>=14,(path,w,h,gap) # CSS sub-pixel rounding
     scroller=page.locator(".l2d-control-scroll")
     expect(scroller).to_have_css("overflow-y","auto")
     page.locator(".l2d-workbench").evaluate("(e)=>e.scrollIntoView({block:'start',behavior:'instant'})")
