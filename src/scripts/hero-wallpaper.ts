@@ -25,6 +25,7 @@ export function initHeroWallpaper() {
 	try { pref = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch {}
 	let enabled = pref.auto ?? !mobile.matches;
 	let idx=0, desired=0, front=0, generation=0, visible=false, disposed=false, focused=false, busy=false;
+	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined, warmTimer: ReturnType<typeof setTimeout> | undefined;
 	const controller = new AbortController();
 	const on = (target:EventTarget,event:string,fn:EventListener) => target.addEventListener(event,fn,{signal:controller.signal});
@@ -52,6 +53,7 @@ export function initHeroWallpaper() {
 		timer=setTimeout(()=>{if(canAuto())void switchTo(idx+1,false);},INTERVAL);
 	}
 	function renderSelection(){
+		root.dataset.wallpaperScene=scenes[idx].id;
 		$("[data-wallpaper-title]").textContent=scenes[idx].title;
 		$("[data-wallpaper-count]").textContent=String(idx+1).padStart(2,"0")+" / "+String(scenes.length).padStart(2,"0");
 		(root.querySelector<HTMLAnchorElement>("[data-wallpaper-credit]")!).href="https://steamcommunity.com/sharedfiles/filedetails/?id="+scenes[idx].workshop;
@@ -66,6 +68,7 @@ export function initHeroWallpaper() {
 		try {
 			const image=await preload(source(scenes[next]),manual?"high":"low");
 			if(disposed || token!==generation)return;
+			clearTimeout(fadeTimer);
 			const previous=frames[front], incoming=frames[1-front];
 			image.className="hero-full-img"; image.alt=scenes[next].title;
 			incoming.classList.remove("is-current");
@@ -79,7 +82,7 @@ export function initHeroWallpaper() {
 			incoming.classList.add("is-current");
 			front=1-front; idx=next; renderSelection();
 			if(manual){save();status.textContent="已切换至 "+scenes[idx].title;}
-			setTimeout(()=>{if(disposed||frames[front]!==incoming||idx!==next)return;previous.classList.remove("is-current");previous.replaceChildren();incoming.style.zIndex="0";},reduced.matches?0:680);
+			fadeTimer=setTimeout(()=>{if(disposed||frames[front]!==incoming||idx!==next)return;previous.classList.remove("is-current");previous.replaceChildren();incoming.style.zIndex="0";},reduced.matches?0:680);
 		} catch {
 			if(!disposed && token===generation && manual)status.textContent="壁纸加载失败，已保留当前画面。";
 		} finally {
@@ -87,6 +90,10 @@ export function initHeroWallpaper() {
 		}
 	}
 	function closePanel(){panel.hidden=true;open.setAttribute("aria-expanded","false");schedule();}
+	function alignHero(){
+		const top=Math.max(0,root.getBoundingClientRect().top+window.scrollY);
+		if(Math.abs(window.scrollY-top)>2)window.scrollTo({top,behavior:"instant"});
+	}
 	function setFocus(value:boolean){
 		focused=value;
 		root.dataset.wallpaperFocus=String(value);
@@ -94,11 +101,11 @@ export function initHeroWallpaper() {
 		else delete document.documentElement.dataset.heroWallpaperFocus;
 		focus.setAttribute("aria-pressed",String(value));exit.hidden=!value;
 		focus.lastChild && (focus.title=value?"退出纯享":"进入纯享");
-		if(value){closePanel();exit.focus({preventScroll:true});}
+		if(value){closePanel();alignHero();exit.focus({preventScroll:true});}
 	}
 	on(open,"click",()=>{
 		if(!panel.hidden){closePanel();return;}
-		stop();panel.hidden=false;open.setAttribute("aria-expanded","true");
+		stop();alignHero();panel.hidden=false;open.setAttribute("aria-expanded","true");
 		panel.querySelectorAll<HTMLImageElement>("img[data-src]").forEach(img=>{img.src=img.dataset.src!;delete img.dataset.src;});
 	});
 	on($("[data-wallpaper-close]"),"click",()=>{closePanel();open.focus()});
@@ -119,5 +126,5 @@ export function initHeroWallpaper() {
 	controls.hidden=false;
 	renderAuto();
 	if(!enabled && pref.fixed){const selected=scenes.findIndex(s=>s.id===pref.fixed);if(selected>0)void switchTo(selected,false);}
-	teardown=()=>{disposed=true;stop();generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
+	teardown=()=>{disposed=true;stop();clearTimeout(fadeTimer);generation++;observer.disconnect();controller.abort();if(focused)setFocus(false);warm=undefined;};
 }

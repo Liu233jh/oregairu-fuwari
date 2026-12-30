@@ -1505,3 +1505,12 @@ html[data-hero-wallpaper-focus=true] :is(#navbar-wrapper,.spring-music){visibili
 }
 @media(prefers-reduced-motion:reduce){.hero-wallpaper-frame{transition:none}}
 .hero-wallpaper-stack{position:absolute;inset:0;z-index:0;isolation:isolate;pointer-events:none}
+/* Only the original cherry-blossom scene needs the animated petals. */
+.hero-full:not([data-wallpaper-scene=sakura]) .hero-full-sakura{display:none}
+.hero-full[data-wallpaper-focus=true]{background:#0b1422}
+.hero-full[data-wallpaper-focus=true] .hero-full-img{object-fit:contain;object-position:center}
+@media(max-width:768px) and (orientation:portrait){
+  /* Keep the existing down arrow clear of the floating music capsule. */
+  .hero-full-scroll{bottom:max(4.1rem,calc(env(safe-area-inset-bottom) + 3.4rem))}
+  .hero-full[data-wallpaper-focus=true] .hero-full-img{object-fit:cover}
+}
