@@ -6,7 +6,9 @@ import CharacterCast from "./CharacterCast.astro";
 import { Icon } from "astro-icon/components";
 import night from "../assets/images/exhibition/journal.webp";
 import library from "../assets/images/exhibition/works.webp";
-import room from "../assets/images/exhibition/club.webp";
+import room from "../assets/images/exhibition/club-restored.webp";
+import {getImage} from "astro:assets";
+const roomCard=await getImage({src:room,width:832,format:"webp",quality:90});
 import quoteArt from "../assets/images/exhibition/quotes.webp";
 interface Props { part: "welcome" | "gallery" }
 const { part } = Astro.props;
@@ -36,7 +38,7 @@ const doors = [
     <header class="foyer-section-label"><div><p class="foyer-eyebrow"><span></span> EXPLORE THE ARCHIVE</p><h2>展馆导览</h2></div><span class="foyer-edition">04 / EXHIBITIONS</span></header>
     <div class="foyer-doors" data-image-cohort>
       {doors.map(d=><a class:list={["foyer-door", {"foyer-door-scene":!!d.art}, "door-"+d.n]} href={url(d.href)}>
-        {d.art&&<img class="foyer-door-art" src={d.art.src} width={d.art.width} height={d.art.height} alt="" loading="lazy" decoding="async"/>}
+        {d.art&&<img class="foyer-door-art" src={d.art===room?roomCard.src:d.art.src} width={d.art===room?Number(roomCard.attributes.width):d.art.width} height={d.art===room?Number(roomCard.attributes.height):d.art.height} alt="" loading="lazy" decoding="async"/>}
         <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-icon" aria-hidden="true"><Icon name={d.icon} /></span></div>
         <div class="foyer-door-copy"><span class="foyer-door-label">{d.mark}</span><h3>{d.title}</h3><p>{d.desc}</p><span class="foyer-door-link">{d.note} →</span></div>
       </a>)}

@@ -18,7 +18,7 @@ test('3G stops speculative model/book fetches while regular cover loading remain
 });
 test('large exhibit images and gallery enlargement use native sources',async()=>{
  const club=readFileSync('src/pages/club.astro','utf8'),quotes=readFileSync('src/pages/quotes.astro','utf8'),hero=readFileSync('src/components/HomeHero.astro','utf8'),gallery=readFileSync('src/pages/gallery.astro','utf8');
- assert.match(club,/src=\{room\.src\}/);assert.match(quotes,/src=\{quoteArt\.src\}/);
+ assert.match(club,/srcset=\{roomSrcset\}/);assert.match(club,/club-restored\.webp/);assert.equal((await sharp("src/assets/images/exhibition/club-restored.webp").metadata()).width,1672);assert.equal((await sharp("src/assets/images/exhibition/club.webp").metadata()).width,832);assert.match(quotes,/src=\{quoteArt\.src\}/);
  assert.match(hero,/\$\{wideArt\.src\} \$\{wideArt\.width\}w/);assert.match(hero,/src=\{wideArt\.src\} width=\{wideArt\.width\}/);
  assert.match(gallery,/full:item\.image\.src/);
  assert.equal((await sharp('src/assets/images/wide-art.webp').metadata()).width,2400);

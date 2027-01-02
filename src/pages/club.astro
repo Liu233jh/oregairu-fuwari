@@ -4,12 +4,14 @@ import Live2DConsole from "../components/Live2DConsole.astro";
 import ClubCorrespondence from "../components/ClubCorrespondence.astro";
 import ClubCalendar from "../components/ClubCalendar.svelte";
 import { url } from "../utils/url-utils";
-import { Image } from "astro:assets";
+import { Image, getImage } from "astro:assets";
 import { Icon } from "astro-icon/components";
 import { getCollection } from "astro:content";
 import {curatedCollection} from "../scripts/quote-curation";
 import { LIVE2D_CHARACTERS, EXPRESSIONS, ACTION_NAMES, ACTION_GROUPS, type Live2DCharacterKey } from "../scripts/live2d-model-info";
-import room from "../assets/images/exhibition/club.webp";
+import room from "../assets/images/exhibition/club-restored.webp";
+const roomVariants=await Promise.all([640,960,1280].map(width=>getImage({src:room,width,format:"webp",quality:90})));
+const roomSrcset=[...roomVariants.map((image,i)=>`${image.src} ${[640,960,1280][i]}w`),`${room.src} ${room.width}w`].join(", ");
 import yukino from "../assets/images/exhibition/portrait-yukino.webp";
 import yui from "../assets/images/exhibition/portrait-yui.webp";
 import iroha from "../assets/images/exhibition/portrait-iroha.webp";
@@ -31,7 +33,7 @@ const activities = [
  <div class="exhibit-page exhibit-content club-page">
   <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
   <header class="club-scene mt-4">
-   <img src={room.src} width={room.width} height={room.height} alt="AI绘制的三位角色在奉仕部部室一起喝茶" loading="eager" decoding="async" fetchpriority="high"/>
+   <img src={roomVariants[1].src} srcset={roomSrcset} sizes="(max-width:640px) 440px, (max-width:1023px) calc(100vw - 32px), (max-width:1240px) calc(100vw - 44px), 1196px" width={room.width} height={room.height} alt="AI绘制的三位角色在奉仕部部室一起喝茶（高清修复版）" loading="eager" decoding="async" fetchpriority="high"/>
    <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-stage" data-no-swup class="club-scene-link">进入互动舞台 <span aria-hidden="true">↓</span></a> <a href="#club-cast" data-no-swup class="club-scene-link">查看角色档案 ↗</a> <a href="#club-correspondence" data-no-swup class="club-scene-link">部室通信 ↓</a></div>
    <div class="club-scene-caption"><span>総武高校</span><span>放課後 / AFTER SCHOOL</span></div>
   </header>
