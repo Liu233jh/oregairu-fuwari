@@ -2,7 +2,6 @@
 import { getCollection } from "astro:content";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
-import {Image} from "astro:assets";
 import quoteArt from "../assets/images/exhibition/quotes.webp";
 import {curatedCollection,retiredQuoteIds} from "../scripts/quote-curation";
 import {primaryQuoteRoles,quoteAvatarPath,sortQuoteReadingOrder} from "../scripts/quote-reading";
@@ -38,7 +37,7 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
  <div class="exhibit-page exhibit-content archive-quotes">
   <a class="exhibit-link" href={url("/")}>首页 / 语录档案</a>
   <header class="q-masthead">
-   <Image src={quoteArt} alt="" width={832} loading="eager" />
+   <img src={quoteArt.src} width={quoteArt.width} height={quoteArt.height} alt="" loading="eager" decoding="async" fetchpriority="high" />
    <div><p class="q-kicker">02 / THE WORDS · 语录档案</p><h1>那些留在青春里的话。</h1><p>听他们怎么说，从熟悉的角色开始。</p></div>
    <span class="q-masthead-mark">OREGAIRU<br/>QUOTATION ARCHIVE</span>
   </header>

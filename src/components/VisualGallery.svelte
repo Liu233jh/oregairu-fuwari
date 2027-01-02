@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount,tick} from "svelte";
- export let groups:{id:string;no:string;label:string;title:string;description:string;layout:string;items:{id:string;title:string;caption:string;thumb:string;medium:string;full:string;thumbWidth:number;mediumWidth:number;width:number;height:number;source:string}[]}[];
+ export let groups:{id:string;no:string;label:string;title:string;description:string;layout:string;items:{id:string;title:string;caption:string;thumb:string;medium:string;full:string;thumbWidth:number;mediumWidth:number;cardSrcset?:string;width:number;height:number;source:string}[]}[];
  let currentGroup=-1,currentIndex=-1,dialog:HTMLDialogElement,ready=false,trigger:HTMLElement|null=null;
  $: current=groups[currentGroup]?.items[currentIndex];
  $: count=groups[currentGroup]?.items.length||0;
@@ -23,7 +23,7 @@
    {#each group.items as item,i}
     <article class="visual-card">
      <a href={item.full} target="_blank" rel="noopener" data-no-swup on:click={e=>open(e,g,i)} aria-label={"查看："+item.title} class="visual-photo">
-      <img src={item.thumb} srcset={item.medium!==item.thumb?`${item.thumb} ${item.thumbWidth}w, ${item.medium} ${item.mediumWidth}w`:undefined} sizes={group.layout==="poster"?"(max-width:700px) 30vw, 25vw":"(max-width:700px) 46vw, 31vw"} width={item.width} height={item.height} alt={item.title} loading="lazy" decoding="async" fetchpriority="low" />
+      <img src={item.thumb} srcset={item.cardSrcset??(item.medium!==item.thumb?`${item.thumb} ${item.thumbWidth}w, ${item.medium} ${item.mediumWidth}w`:undefined)} sizes={group.layout==="poster"?"(max-width:700px) 30vw, (max-width:1240px) 31vw, 390px":"(max-width:700px) 46vw, (max-width:1240px) 31vw, 390px"} width={item.width} height={item.height} alt={item.title} loading="lazy" decoding="async" fetchpriority="low" />
       <span aria-hidden="true">↗</span>
      </a>
      <div class="visual-caption"><div><h3>{item.title}</h3><p>{item.caption}</p></div>{#if item.source}<a href={item.source} target="_blank" rel="noopener noreferrer" aria-label={item.title+"来源"}>来源 ↗</a>{/if}</div>

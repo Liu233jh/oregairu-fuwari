@@ -46,7 +46,11 @@ test('locked reauth cannot switch, register, reset, change email or auto-logout 
  assert.match(auth,/disabled=\{busy\|\|resetForUser\|\|!!reauthFor\}/);
  assert.match(auth,/\{#if !reauthFor&&!isRegistration&&!isReset&&!sent\}/);
  assert.match(auth,/\{#if reauthFor\}<button[^>]+on:click=\{closeAuth\}>取消验证，返回安全页/);
- assert.match(auth,/if\(!await ensureReauthIdentity\(\)\)return;\s*const r=await fetch\('\/api\/auth\/request-code'/);
+ const sendCode=auth.slice(auth.indexOf(' async function sendCode'),auth.indexOf(' async function finishAuth'));
+ const guard=sendCode.indexOf('if(!await ensureReauthIdentity())return;');
+ const fetchRequest=sendCode.indexOf("fetch('/api/auth/request-code'");
+ assert.ok(guard>=0 && guard<fetchRequest,'trusted current account must be checked before requesting an OTP');
+ assert.equal((sendCode.match(/fetch\(/g)||[]).length,1,'no second, automatic OTP fetch');
  assert.match(auth,/if\(!await ensureReauthIdentity\(\)\)return;\s*const r=await fetch\('\/api\/auth\/verify'/);
  assert.match(auth,/mode:reauthFor\?'login':mode,code,\.\.\.\(wantsPassword&&!reauthFor/);
  const close=auth.slice(auth.indexOf(' function closeAuth'),auth.indexOf(' const reauthError'));

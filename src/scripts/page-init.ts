@@ -97,7 +97,7 @@ function warmLive2D(href: string) {
 	// The unified stage owns its own near-viewport loading and role selection.
 	if (document.querySelector('.l2d-console[data-selectable="true"]')) return;
 	const connection = (navigator as any).connection;
-	if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
+	if (connection?.saveData || /(^|-)2g$|^3g$/.test(connection?.effectiveType || "")) return;
 	const map: Record<string,string> = { "/character/":"yukino", "/yui/":"yui", "/iroha/":"iroha" };
 	const key = Object.keys(map).find(k => href.endsWith(k));
 	if (!key || warmed.has(key)) return;

@@ -6,6 +6,25 @@ const REQUEST_EMAIL_MAX=40, REQUEST_IP_MAX=120;
 const rateError = (message, retryAfter) => json({error:message,reason:'send_rate_limited',retryAfter},429,{'retry-after':String(retryAfter)});
 const accepted = () => json({ok:true,retryAfter:SEND_COOLDOWN});
 const defaultHosts = ['oregairu.top', 'www.oregairu.top', 'oregairu-fuwari.pages.dev', 'preview.oregairu.top'];
+// Retry only a transient upstream failure, never a rejected/expired token.
+async function verifyTurnstile(secret,token,ip){
+ const idempotencyKey=crypto.randomUUID();
+ for(let attempt=0;attempt<2;attempt++){
+  const form=new FormData();form.set('secret',secret);form.set('response',token);form.set('idempotency_key',idempotencyKey);if(ip)form.set('remoteip',ip);
+  try{
+   const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:form,signal:AbortSignal.timeout(8000)});
+   if(!response.ok){if(response.status<500)return null;}
+   else{
+    const check=await response.json();
+    if(!check||typeof check!=='object'||typeof check.success!=='boolean')throw new Error('Unexpected verification response');
+    const transient=!check.success&&Array.isArray(check['error-codes'])&&check['error-codes'].includes('internal-error')&&!check['error-codes'].some(code=>['invalid-input-secret','missing-input-secret','invalid-input-response','missing-input-response','timeout-or-duplicate'].includes(code));
+    if(!transient||attempt===1)return check;
+   }
+  }catch{/* Only retry Siteverify, with the same idempotency key; never mail. */}
+  if(attempt===0)await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ return null;
+}
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'bad origin' }, 403);
   const body = await readJson(request,8192);
@@ -22,20 +41,14 @@ export async function onRequestPost({ request, env }) {
   const ip = request.headers.get('cf-connecting-ip') || '';
   try {
     if (!existingOnly) {
-      const form = new FormData();
-      form.set('secret', env.TURNSTILE_SECRET);
-      form.set('response', token);
-      if (ip) form.set('remoteip', ip);
-      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',
-        { method: 'POST', body: form, signal: AbortSignal.timeout(8000) });
-      if (!response.ok) return json({ error: '人机验证服务暂不可用' }, 503);
-      const check = await response.json().catch(() => ({}));
       // Do not silently accept a missing hostname or action.
       const hostname = new URL(request.url).hostname;
       const allowedHosts = new Set(typeof env.TURNSTILE_HOSTS === 'string' ? env.TURNSTILE_HOSTS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) : defaultHosts);
       if (!allowedHosts.has(hostname)) {
         return json({ error: '此访问域名尚未启用注册验证，请使用正式站或固定预览站。', reason: 'turnstile_host_not_allowed' }, 400);
       }
+      const check=await verifyTurnstile(env.TURNSTILE_SECRET,token,ip);
+      if(!check)return json({error:'人机验证服务连接不稳定，请重新验证后重试。',reason:'turnstile_service_unavailable'},503);
       if (!check.success) {
         if (Array.isArray(check['error-codes']) && check['error-codes'].some(x => x === 'invalid-input-secret' || x === 'missing-input-secret' || x === 'internal-error'))
           return json({error:'人机验证服务暂不可用，请稍后重试或联系站长。',reason:'turnstile_service_unavailable'},503);

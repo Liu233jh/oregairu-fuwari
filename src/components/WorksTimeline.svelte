@@ -31,7 +31,7 @@
  let idleId:number|undefined;
  function allowWarm(){
   const c=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-  return !document.hidden && !c?.saveData && !/(^|-)2g$/.test(c?.effectiveType||"");
+  return !document.hidden && !c?.saveData && !/(^|-)2g$|^3g$/.test(c?.effectiveType||"");
  }
  function warmFirstRow(){
   if(warmStarted||tab==="novel"||!allowWarm())return;

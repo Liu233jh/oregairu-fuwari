@@ -611,3 +611,31 @@ test('ambiguous mail timeout keeps the received code usable and does not claim d
  const result=await call(verify,env,'/api/auth/verify','POST',{email,mode:'register',code:fullwidth});
  assert.equal(result.d.user.email,email);
 });
+
+test('temporary Siteverify network error retries same token and same idempotency key, sends email only once',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());const seen=[];let sentMail=0;
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url)==='https://challenges.cloudflare.com/turnstile/v0/siteverify'){
+   seen.push([opts.body.get('response'),opts.body.get('idempotency_key')]);
+   if(seen.length===1)throw Error('synthetic transient outage');
+   return Response.json({success:true,hostname:'oregairu.top',action:'login'});
+  }
+  if(String(url)==='https://api.resend.com/emails'){sentMail++;return Response.json({id:'fixture'});}
+  throw Error('unexpected network');
+ };t.after(()=>{globalThis.fetch=originalFetch});
+ await call(send,env,'/api/auth/request-code','POST',{email:'retry-ts@example.invalid',mode:'register',turnstile:'valid'});
+ assert.equal(seen.length,2);assert.equal(seen[0][0],'valid');assert.match(seen[0][1],/^[0-9a-f-]{36}$/i);assert.deepEqual(seen[0],seen[1]);assert.equal(sentMail,1);assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,1);
+});
+test('Siteverify invalid challenge is never retried and temporary outage exhausts safely',async t=>{
+ const {db,env}=fixture();t.after(()=>db.close());let result='invalid',verifyCalls=0,mailCalls=0;
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url)==='https://challenges.cloudflare.com/turnstile/v0/siteverify'){
+   verifyCalls++;return result==='invalid'?Response.json({success:false,'error-codes':['invalid-input-response']}):new Response('',{status:502});
+  }
+  if(String(url)==='https://api.resend.com/emails'){mailCalls++;return Response.json({id:'fixture'});}
+  throw Error('unexpected network');
+ };t.after(()=>{globalThis.fetch=originalFetch});
+ const path='/api/auth/request-code',body={email:'deny-ts@example.invalid',mode:'register',turnstile:'invalid'};
+ assert.equal((await call(send,env,path,'POST',body,null,400)).d.reason,'turnstile_failed');assert.equal(verifyCalls,1);
+ result='outage';assert.equal((await call(send,env,path,'POST',body,null,503)).d.reason,'turnstile_service_unavailable');assert.equal(verifyCalls,3);assert.equal(mailCalls,0);assert.equal(db.prepare('SELECT count(*) n FROM login_codes').get().n,0);
+});

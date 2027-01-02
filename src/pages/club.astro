@@ -31,7 +31,7 @@ const activities = [
  <div class="exhibit-page exhibit-content club-page">
   <a class="exhibit-link" href={url("/")}>首页 / 奉仕部</a>
   <header class="club-scene mt-4">
-   <Image src={room} alt="AI绘制的三位角色在奉仕部部室一起喝茶" width={832} loading="eager"/>
+   <img src={room.src} width={room.width} height={room.height} alt="AI绘制的三位角色在奉仕部部室一起喝茶" loading="eager" decoding="async" fetchpriority="high"/>
    <div class="club-intro"><p class="club-kicker">03 / THE CLUBROOM</p><h1>今天，也来奉仕部坐坐吧。</h1><p>放学后的部室，一杯茶，和三位熟悉的角色。</p><a href="#club-stage" data-no-swup class="club-scene-link">进入互动舞台 <span aria-hidden="true">↓</span></a> <a href="#club-cast" data-no-swup class="club-scene-link">查看角色档案 ↗</a> <a href="#club-correspondence" data-no-swup class="club-scene-link">部室通信 ↓</a></div>
    <div class="club-scene-caption"><span>総武高校</span><span>放課後 / AFTER SCHOOL</span></div>
   </header>

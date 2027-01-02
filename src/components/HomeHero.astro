@@ -30,7 +30,7 @@ import wideArt from "../assets/images/wide-art.webp";
 import wallpaperData from "../data/hero-wallpapers.json";
 
 const wallpapers = wallpaperData;
-const wideImgs = await Promise.all([960,1600].map(width=>getImage({src:wideArt,width,format:"webp",quality:60})));
+const wideImgs = await Promise.all([960,1600].map(width=>getImage({src:wideArt,width,format:"webp",quality:85})));
 const TITLE = "我的青春恋爱物语果然有问题";
 const SUBTITLE = "青春是一场谎言、一种罪恶。";
 
@@ -176,7 +176,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 		<button type="button" class="wa-frame" popovertarget="wa-lightbox" aria-label="放大查看全员群像">
 			<img
 				src={wideImgs[0].src}
-				srcset={`${wideImgs[0].src} 960w, ${wideImgs[1].src} 1600w`}
+				srcset={`${wideImgs[0].src} 960w, ${wideImgs[1].src} 1600w, ${wideArt.src} ${wideArt.width}w`}
 				sizes="100vw"
 				width={wideArt.width}
 				height={wideArt.height}
@@ -187,7 +187,7 @@ const PETALS = Array.from({ length: 26 }, () => {
 			<span class="wa-hint"><Icon name="fa6-solid:magnifying-glass-plus" /> 点击放大</span>
 		</button>
 		<div id="wa-lightbox" popover="auto" class="wa-lightbox">
-			<img src={wideImgs[1].src} loading="lazy" decoding="async" alt="春物全员群像（放大）" />
+			<img src={wideArt.src} width={wideArt.width} height={wideArt.height} loading="lazy" decoding="async" alt="春物全员群像（放大）" />
 			<button
 				type="button"
 				class="wa-close"

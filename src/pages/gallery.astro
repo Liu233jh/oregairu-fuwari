@@ -3,7 +3,6 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 import VisualGallery from "../components/VisualGallery.svelte";
 import {getImage} from "astro:assets";
 import {url} from "../utils/url-utils";
-import hero from "../assets/images/hero-full.webp";
 import wide from "../assets/images/wide-art.webp";
 import works from "../assets/images/exhibition/works.webp";
 import quotes from "../assets/images/exhibition/quotes.webp";
@@ -14,14 +13,18 @@ import art2 from "../assets/images/timeline/season-2.webp";
 import art3 from "../assets/images/timeline/season-3.webp";
 import data from "../data/hero-wallpapers.json";
 import {seasons} from "../data/works-timeline";
-const sakura = await getImage({src:hero,width:1280,format:"webp",quality:56});
-const sakuraLarge = await getImage({src:hero,width:1920,format:"webp",quality:56});
-const wallpaper = data.map((item,i)=>({
+const wallpaper = data.map(item=>({
  id:item.id,title:item.title,caption:"站长提供的静态壁纸 · 创意工坊来源",
- thumb:url(item.thumb),medium:i?url(item.desktop):sakura.src,full:i?url(item.large):sakuraLarge.src,
- thumbWidth:288,mediumWidth:1280,width:1920,height:1080,source:`https://steamcommunity.com/sharedfiles/filedetails/?id=${item.workshop}`
+ thumb:url(item.thumb),medium:url(item.desktop),full:url(item.large),
+ thumbWidth:288,mediumWidth:item.desktopWidth,width:item.desktopWidth,height:1080,
+ cardSrcset:`${url(item.thumb)} 288w, ${url(`/hero-wallpapers/v1/${item.id}-gallery-640-v1.webp`)} 640w, ${url(`/hero-wallpapers/v1/${item.id}-gallery-960-v1.webp`)} 960w, ${url(item.desktop)} ${item.desktopWidth}w`,
+ source:`https://steamcommunity.com/sharedfiles/filedetails/?id=${item.workshop}`
 }));
-const posters = [art1,art2,art3].map((art,i)=>({id:seasons[i].id,title:seasons[i].subtitle,caption:seasons[i].year+" · 动画主视觉",thumb:art.src,medium:art.src,full:art.src,thumbWidth:art.width,mediumWidth:art.width,width:art.width,height:art.height,source:seasons[i].source}));
+const posters = await Promise.all([art1,art2,art3].map(async (art,i)=>{
+ const [thumb,medium]=await Promise.all([getImage({src:art,width:Math.min(240,art.width),format:"webp",quality:83}),getImage({src:art,width:Math.min(480,art.width),format:"webp",quality:83})]);
+ return {id:seasons[i].id,title:seasons[i].subtitle,caption:seasons[i].year+" · 动画主视觉",thumb:thumb.src,medium:art.src,full:art.src,thumbWidth:Number(thumb.attributes.width),mediumWidth:art.width,width:art.width,height:art.height,
+ cardSrcset:[{src:thumb.src,w:Number(thumb.attributes.width)},{src:medium.src,w:Number(medium.attributes.width)},{src:art.src,w:art.width}].filter((v,j,a)=>a.findIndex(x=>x.w===v.w)===j).map(v=>`${v.src} ${v.w}w`).join(", "),source:seasons[i].source};
+}));
 const images = [
  {id:"all-cast",title:"全员群像",image:wide,caption:"伊緒直道 · 原作漫画版画师，本站既有群像素材"},
  {id:"work",title:"作品档案",image:works,caption:"本站 AI 绘制同人展区配图"},
@@ -30,8 +33,8 @@ const images = [
  {id:"journal",title:"春学专栏",image:journal,caption:"本站 AI 绘制同人展区配图"}
 ];
 const illustrations = await Promise.all(images.map(async item=>{
- const [thumb,medium]=await Promise.all([getImage({src:item.image,width:Math.min(400,item.image.width),format:"webp",quality:68}),getImage({src:item.image,width:Math.min(1200,item.image.width),format:"webp",quality:80})]);
- return {id:item.id,title:item.title,caption:item.caption,thumb:thumb.src,medium:medium.src,full:medium.src,thumbWidth:Number(thumb.attributes.width),mediumWidth:Number(medium.attributes.width),width:Number(medium.attributes.width),height:Number(medium.attributes.height),source:""};
+ const [thumb,medium]=await Promise.all([getImage({src:item.image,width:Math.min(400,item.image.width),format:"webp",quality:84}),getImage({src:item.image,width:Math.min(1200,item.image.width),format:"webp",quality:86})]);
+ return {id:item.id,title:item.title,caption:item.caption,thumb:thumb.src,medium:medium.src,full:item.image.src,thumbWidth:Number(thumb.attributes.width),mediumWidth:Number(medium.attributes.width),width:item.image.width,height:item.image.height,cardSrcset:[{src:thumb.src,w:Number(thumb.attributes.width)},{src:medium.src,w:Number(medium.attributes.width)},{src:item.image.src,w:item.image.width}].reverse().filter((v,j,a)=>a.findIndex(x=>x.w===v.w)===j).sort((a,b)=>a.w-b.w).map(v=>`${v.src} ${v.w}w`).join(", "),source:""};
 }));
 const groups=[
  {id:"wallpapers",no:"01",label:"SCREEN / WALLPAPER",title:"青春的六个瞬间",description:"从首页走进每幅画面。保留横屏原构图，点按放大查看。",layout:"wide",items:wallpaper},

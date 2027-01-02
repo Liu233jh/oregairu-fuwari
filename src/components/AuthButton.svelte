@@ -68,16 +68,30 @@
   if(busy||waitSeconds>0||mode==='password'||(sent&&!resending))return;
   email=cleanEmail();if(!emailValid()){msg='请输入正确的邮箱地址。';return;}
   if(isRegistration&&!tsToken){msg='请先完成人机验证。';return;}
-  busy=true;msg='';notice='';accountHint='';let success=false;
+  if(navigator.onLine===false){msg='网络暂时断开，恢复连接后可继续，邮箱不会清空。';return;}
+  busy=true;msg='';notice='';accountHint='';let success=false,requestStarted=false,slowTimer,deadline;
   try{
    if(!await ensureReauthIdentity())return;
-   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:cleanEmail(),mode:reauthFor?'login':mode,turnstile:tsToken})});
+   const controller=new AbortController();
+   slowTimer=setTimeout(()=>{if(busy)notice='网络较慢，正在确认验证码发送状态，请稍候。'},8000);
+   deadline=setTimeout(()=>controller.abort(),35000);
+   requestStarted=true;
+   const r=await fetch('/api/auth/request-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:cleanEmail(),mode:reauthFor?'login':mode,turnstile:tsToken}),signal:controller.signal});
    const d=await r.json();
+   notice='';
    if(r.ok&&d.ok){success=true;sent=true;resending=false;setCooldown(Number(d.retryAfter)||30);code='';notice=d.delivery==='unconfirmed'?'发信状态暂未确认。如果已收到验证码可直接输入；也可稍后重发。':isRegistration?'注册验证码已发送，10 分钟内有效。':'验证码已发送，请查收最新邮件。';}
    else if(!reauthFor&&(d.reason==='account_not_registered'||d.reason==='account_already_registered')){sent=false;resending=false;code='';accountHint=d.reason;msg='';focusEntry();}
    else {msg=d.error||'暂时无法发送，请重试。';if(r.status===429&&Number(d.retryAfter)>0)setCooldown(d.retryAfter);}
-  }catch{msg='网络连接异常，请稍后重试。';}
-  finally{tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
+  }catch{
+   notice='';
+   if(isRegistration&&requestStarted){
+    // The request may already have reached the server. Never automatically
+    // send another email; preserve access to any OTP that did arrive.
+    success=true;sent=true;resending=false;setCooldown(30);code='';
+    notice='暂未确认邮件是否发送成功。若已收到验证码，可以直接输入；也可稍后手动重发。';
+   }else msg='网络连接异常，请稍后重试。';
+  }
+  finally{clearTimeout(slowTimer);clearTimeout(deadline);tsToken='';if(!success)widget?.reset();busy=false;if(success)focusEntry();}
  }
  async function finishAuth(d){
   const securityFlow=reauthFor;

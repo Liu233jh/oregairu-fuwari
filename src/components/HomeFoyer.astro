@@ -2,7 +2,6 @@
 import { url } from "../utils/url-utils";
 import { getCollection } from "astro:content";
 import {curatedCollection} from "../scripts/quote-curation";
-import { Image } from "astro:assets";
 import CharacterCast from "./CharacterCast.astro";
 import { Icon } from "astro-icon/components";
 import night from "../assets/images/exhibition/journal.webp";
@@ -37,7 +36,7 @@ const doors = [
     <header class="foyer-section-label"><div><p class="foyer-eyebrow"><span></span> EXPLORE THE ARCHIVE</p><h2>展馆导览</h2></div><span class="foyer-edition">04 / EXHIBITIONS</span></header>
     <div class="foyer-doors" data-image-cohort>
       {doors.map(d=><a class:list={["foyer-door", {"foyer-door-scene":!!d.art}, "door-"+d.n]} href={url(d.href)}>
-        {d.art&&<Image class="foyer-door-art" src={d.art} width={832} format="webp" quality={83} alt="" loading="lazy"/>}
+        {d.art&&<img class="foyer-door-art" src={d.art.src} width={d.art.width} height={d.art.height} alt="" loading="lazy" decoding="async"/>}
         <div class="foyer-door-top"><span>{d.n} / {d.en}</span><span class="foyer-icon" aria-hidden="true"><Icon name={d.icon} /></span></div>
         <div class="foyer-door-copy"><span class="foyer-door-label">{d.mark}</span><h3>{d.title}</h3><p>{d.desc}</p><span class="foyer-door-link">{d.note} →</span></div>
       </a>)}

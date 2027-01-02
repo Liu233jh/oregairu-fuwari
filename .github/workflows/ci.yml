@@ -43,6 +43,7 @@ jobs:
             python -m playwright install --with-deps chromium --only-shell
           fi
       - run: python scripts/browser-regression.py
+      - run: python scripts/turnstile-weaknet-browser.py
       - run: python scripts/admin-interaction-regression.py
       - run: python scripts/article-writing-browser.py
       - run: python scripts/navigation-performance.py
