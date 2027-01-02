@@ -4,34 +4,29 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import quoteArt from "../assets/images/exhibition/quotes.webp";
 import {curatedCollection,retiredQuoteIds} from "../scripts/quote-curation";
-import {primaryQuoteRoles,quoteAvatarPath,sortQuoteReadingOrder} from "../scripts/quote-reading";
+import {quoteRoles,quoteRoleNames,quoteAvatarPath,sortQuoteReadingOrder} from "../scripts/quote-reading";
 import {url} from "../utils/url-utils";
 import quoteProvenance from "../data/quote-provenance.json";
 import {quoteSpoilerRequirement} from "../scripts/spoiler-policy";
 import "../styles/quote-share.css";
-import {quoteId,type Provenance,provenanceStatus} from "../scripts/quote-provenance";
+import {quoteId,type Provenance,provenanceStatus,quoteAttributionPending} from "../scripts/quote-provenance";
 
 const quotes=curatedCollection(await getCollection("quotes"));
-const CHAR_NAMES:Record<string,string>={
-	yukino:"雪之下雪乃",yui:"由比滨结衣",hachiman:"比企谷八幡",iroha:"一色彩羽",
-	totsuka:"户冢彩加",kawasaki:"川崎沙希",ebina:"海老名姬菜",zaimokuza:"材木座义辉",
-	hiratsuka:"平冢静",haruno:"雪之下阳乃",hayama:"叶山隼人",miura:"三浦优美子",
-	komachi:"比企谷小町",sagami:"相模南",meguri:"城廻巡","yukino-mother":"雪之下母亲",unknown:"未识别",
-};
-const SHORT_NAMES:Record<string,string>={all:"全部",hachiman:"八幡",yukino:"雪乃",yui:"结衣",iroha:"一色"};
+const CHAR_NAMES:Record<string,string>=quoteRoleNames;
+const SHORT_NAMES:Record<string,string>={hachiman:"八幡",yukino:"雪乃",yui:"结衣",iroha:"一色",komachi:"小町",hiratsuka:"平冢静",haruno:"阳乃",hayama:"叶山",totsuka:"彩加",miura:"优美子",ebina:"海老名",kawasaki:"沙希"};
 const charCount:Record<string,number>={},themeCount:Record<string,number>={};
 for(const q of quotes){
 	const c=q.data.character||"unknown";
 	charCount[c]=(charCount[c]||0)+1;
 	for(const theme of q.data.themes||[])themeCount[theme]=(themeCount[theme]||0)+1;
 }
-const chars=Object.entries(charCount).sort((a,b)=>b[1]-a[1]);
+const chars=quoteRoles.map(role=>[role,charCount[role]||0] as const);
 const themes=Object.entries(themeCount).sort((a,b)=>b[1]-a[1]);
 const initialItems=sortQuoteReadingOrder(quotes.map((q,i)=>({
  id:quoteId(q.id),i:i+1,text:q.data.text,char:q.data.character||"unknown",charName:q.data.characterName||CHAR_NAMES[q.data.character]||"（未识别）",themes:q.data.themes||[],featured:q.data.featured===true,note:q.data.note||"",volume:q.data.volume||0,
  provenance:(quoteProvenance as Record<string,Provenance>)[quoteId(q.id)]||{status:"pending",reason:""}
 }))).slice(0,24);
-const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c]);
+
 ---
 <MainGridLayout exhibit={true} title="语录档案" description="从春物人物出发，阅读、检索和收藏语录">
  <div class="exhibit-page exhibit-content archive-quotes">
@@ -42,12 +37,16 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
    <span class="q-masthead-mark">OREGAIRU<br/>QUOTATION ARCHIVE</span>
   </header>
   <section class="q-characters" aria-labelledby="q-role-title">
-   <div class="q-role-heading"><h2 id="q-role-title">想听谁的话？</h2><span>按角色浏览 · {quotes.length} 条馆藏</span></div>
-   <div id="char-filter" class="q-role-rail" data-image-cohort role="group" aria-label="主要角色">
-    {quickRoles.map(role=><button type="button" class:list={["q-role",{"active":role==="all"}]} data-role={role} data-quote-control disabled title={role==="all"?"全部角色":CHAR_NAMES[role]} aria-label={"查看"+(role==="all"?"全部角色":CHAR_NAMES[role])+"语录"} aria-pressed={role==="all"?"true":"false"}>
-     <img src={url(quoteAvatarPath(role)!)} alt="" width="50" height="50" decoding="async" />
-     <span class="q-role-copy"><strong>{SHORT_NAMES[role]}</strong><small>{role==="all"?quotes.length:charCount[role]} 条</small></span>
-    </button>)}
+   <div id="char-filter" class="q-role-browser" role="group" aria-label="十二位角色">
+    <div class="q-role-heading"><div><p class="q-role-kicker">CHARACTERS / 01—12</p><h2 id="q-role-title">想听谁的话？</h2><p class="q-role-subtitle">十二位角色 · 按人物阅读精选语录</p></div>
+     <button type="button" class="q-all-role active" data-role="all" data-quote-control disabled aria-pressed="true" aria-label="查看全部角色语录"><Icon name="fa6-solid:book-open" aria-hidden="true"/><span>全部角色 <small>{quotes.length} 条</small></span></button>
+    </div>
+    <div class="q-role-rail" data-image-cohort>
+     {quoteRoles.map(role=><button type="button" class="q-role" data-role={role} data-quote-control disabled title={CHAR_NAMES[role]} aria-label={"查看"+CHAR_NAMES[role]+"语录"} aria-pressed="false">
+      <img src={url(quoteAvatarPath(role)!)} alt="" width="50" height="50" decoding="async" />
+      <span class="q-role-copy"><strong><span class="q-full-name">{CHAR_NAMES[role]}</span><span class="q-short-name" aria-hidden="true">{SHORT_NAMES[role]}</span></strong><small>{charCount[role]?charCount[role]+" 条":"待补录"}</small></span>
+     </button>)}
+    </div>
    </div>
   </section>
   <section class="q-toolbar" aria-label="语录筛选">
@@ -59,11 +58,11 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
     <div class="q-search-wrap"><Icon name="fa6-solid:magnifying-glass" aria-hidden="true"/><input aria-label="搜索语录" id="q-search" data-quote-control disabled type="search" placeholder="搜索语句、角色、主题…" autocomplete="off"/><button type="button" id="q-clear" class="chip hidden" aria-label="清除搜索">✕</button></div>
    </div>
    <div class="q-filter-row">
-    <label>角色 <select id="q-char-select" aria-label="筛选角色" data-quote-control disabled><option value="all">全部角色</option>{chars.map(([c,n])=><option value={c}>{CHAR_NAMES[c]||c} · {n}</option>)}</select></label>
+    <label>角色 <select id="q-char-select" aria-label="筛选角色" data-quote-control disabled><option value="all">全部角色</option>{chars.map(([c,n])=><option value={c}>{CHAR_NAMES[c]||c} · {n?n+" 条":"待补录"}</option>)}</select></label>
     <label>主题 <select id="q-theme-select" aria-label="筛选主题" data-quote-control disabled><option value="all">全部主题</option>{themes.map(([t,n])=><option value={t}>{t} · {n}</option>)}</select></label>
     <details class="q-advanced" id="q-advanced">
      <summary><Icon name="fa6-solid:sliders" aria-hidden="true" /> <span id="q-source-summary">出处筛选</span></summary>
-     <label>按校对状态筛选<select id="q-source-filter" aria-label="筛选出处校对状态" data-quote-control disabled><option value="all">全部出处</option><option value="verified">官方出处已核</option><option value="edition">民间译本已核</option><option value="pending">出处待核精选</option></select></label>
+     <label>按校对状态筛选<select id="q-source-filter" aria-label="筛选出处校对状态" data-quote-control disabled><option value="all">全部出处</option><option value="verified">官方出处已核</option><option value="edition">民间译本已核</option><option value="pending">原典待核（含短摘）</option></select></label>
      <p>语录来源可在每张卡片内展开查看；民间译本核对并不等于官方中译认证。</p>
     </details>
    </div>
@@ -76,16 +75,21 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
     {initialItems.map(it=><blockquote class="quote-card" data-char={it.char} data-tier={provenanceStatus(it.provenance)} data-spoiler-initial-risk={quoteSpoilerRequirement(it).kind!=="safe"?"true":undefined}>
      <div class="q-card-top"><button type="button" class="q-char-btn" disabled>
       {quoteAvatarPath(it.char)?<img class="q-card-avatar" src={url(quoteAvatarPath(it.char)!)} alt="" width="34" height="34" loading="lazy" decoding="async"/>:<span class="q-card-avatar" aria-hidden="true">言</span>}
-      <span class="q-char-copy"><strong>{it.charName}</strong><small>{[...it.themes.slice(0,2),...(["verified","edition"].includes(provenanceStatus(it.provenance))?[]:["归属待核"])].join(" · ")}</small></span>
+      <span class="q-char-copy"><strong>{it.charName}</strong><small>{[...it.themes.slice(0,2),...(it.provenance?.excerpt?["短摘 · 原典待核"]:quoteAttributionPending(it.provenance)?["归属待核"]:[])].join(" · ")}</small></span>
      </button></div>
      <p>「{it.text}」</p><footer><div class="q-card-line"><span class="q-source"><span class="q-static-source">出处说明 ▾</span></span><div class="q-card-actions"><button type="button" class="q-share-btn" disabled>复制链接</button><button type="button" class="q-fav-btn" disabled>☆ 收藏</button></div></div></footer>
     </blockquote>)}
    </div>
    <button type="button" id="q-load-retry" class="chip hidden">重新加载语录</button>
-   <div id="q-empty" class="hidden text-center py-12 text-50"><Icon name="fa6-solid:book-open" class="text-3xl mb-3"/><p class="mb-3" id="q-empty-text">没有符合条件的语录</p><button type="button" id="q-spoiler-reveal" hidden>仅查看此条</button><button type="button" id="q-empty-reset" class="chip">返回全部语录</button></div>
+   <div id="q-empty" class="hidden text-center py-12 text-50"><Icon name="fa6-solid:book-open" class="text-3xl mb-3"/><p class="mb-3" id="q-empty-text">没有符合条件的语录</p><button type="button" id="q-spoiler-reveal" hidden>仅查看此条</button><a id="q-related-scene" href={url("/quotes/")} class="chip" hidden>浏览同场景精选 ↗</a>
+   <div id="q-role-guide" class="q-pending-role" hidden>
+    <img src={url(quoteAvatarPath("kawasaki")!)} width="58" height="58" loading="lazy" decoding="async" alt="川崎沙希"/>
+    <div><small>名场面线索 · 并非语录原文</small><h3>川崎沙希 · 家人的委托</h3><p>第一季第5话，川崎大志托小町了解姐姐的近况，奉仕部由此接触川崎沙希的故事。这里先保留场景索引，等待正式字幕核验。</p><a href="https://www.tbs.co.jp/anime/oregairu/1st/chara/" target="_blank" rel="noopener noreferrer">官方角色资料 ↗</a> · <a href={url("/works/#s1")}>作品档案 ↗</a></div>
+   </div>
+   <button type="button" id="q-empty-reset" class="chip">返回全部语录</button></div>
    <nav id="q-pager" class="flex items-center justify-center gap-2 mt-6 mb-4 flex-wrap" aria-label="语录分页"></nav>
   </div>
-  <footer class="q-archive-note"><div><strong>馆藏编辑说明</strong><p>从历史 450 条录入筛选出 {quotes.length} 条，移出 {retiredQuoteIds.length} 条重复、普通对白及不可靠整理。未核实不等于虚假；民间译本核对不等于官方中文译文认证。</p></div><a href={url("/posts/how-quotes-were-built/")}>查看建库与校对记录 ↗</a></footer>
+  <footer class="q-archive-note"><div><strong>馆藏编辑说明</strong><p>从历史 450 条录入及本轮经审核的短摘中选出 {quotes.length} 条，归档 {retiredQuoteIds.length} 条旧记录（含普通对白、边缘角色与同场景备选）。十二位角色均可浏览；待核原文的场景不冒充语录。民间译本及二手短摘不等于官方字幕认证。</p></div><a href={url("/posts/how-quotes-were-built/")}>查看建库与校对记录 ↗</a></footer>
  </div>
 </MainGridLayout>
 <style>
@@ -97,15 +101,29 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
  .q-masthead h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:850;letter-spacing:-.04em;margin:.35rem 0;line-height:1.2}
  .q-masthead div>p:last-child{font-size:.82rem;line-height:1.5;color:#edf4fb}
  .q-masthead-mark{position:absolute;right:1.2rem;bottom:.8rem;font-size:.62rem;letter-spacing:.12em;font-weight:750;color:#e8f0ff;text-align:right}
- .q-role-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin:.2rem 0 .55rem}
- .q-role-heading h2{font-size:1.15rem;font-weight:800;line-height:1.3}
- .q-role-heading>span{font-size:.72rem;color:var(--text-75)}
- .q-role-rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+ .q-role-browser{display:grid;gap:.65rem}
+ .q-role-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.2rem 0 .1rem}
+ .q-role-heading h2{font-size:1.22rem;font-weight:800;line-height:1.3}
+ .q-role-kicker{font-size:.59rem;letter-spacing:.12em;color:var(--q-ink);font-weight:750;margin-bottom:.15rem}
+ .q-role-subtitle{font-size:.72rem;color:var(--text-75);margin-top:.18rem}
+ .q-all-role{display:flex;align-items:center;gap:.55rem;min-height:42px;padding:.48rem .78rem;border:1px solid var(--q-line);border-radius:.65rem;background:var(--card-bg);color:var(--text-90);flex:none;font-size:.79rem;font-weight:750}
+ .q-all-role small{font-size:.67rem;font-weight:500;margin-left:.25rem;color:var(--text-75)}
+ .q-all-role.active{color:var(--q-ink);border-color:var(--primary);background:color-mix(in oklab,var(--primary) 9%,var(--card-bg))}
+ .q-all-role:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+ .q-role-rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem}
+ .q-short-name{display:none!important}
+ .q-pending-role{display:flex;align-items:flex-start;text-align:left;gap:.75rem;max-width:32rem;margin:.75rem auto 1rem;padding:1rem;border:1px solid var(--q-line);border-radius:.8rem;background:var(--card-bg)}
+ .q-pending-role[hidden],#q-related-scene[hidden]{display:none!important}
+ .q-pending-role>img{border-radius:50%;flex:none}
+ .q-pending-role small{font-size:.69rem;color:var(--q-ink)}
+ .q-pending-role h3{font-size:.93rem;font-weight:750;color:var(--text-90);margin:.2rem 0}
+ .q-pending-role p{font-size:.78rem;line-height:1.65;margin:.2rem 0 .45rem}
+ .q-pending-role a{font-size:.74rem;color:var(--q-ink);text-decoration:underline}
  .q-role{display:flex;align-items:center;justify-content:flex-start;gap:.55rem;padding:.55rem .65rem;min-width:0;border:1px solid var(--q-line);background:var(--card-bg);border-radius:.68rem;text-align:left;cursor:pointer;transition:background .18s,border-color .18s;color:var(--text-90)}
- .q-role img{width:3.1rem;height:3.1rem;object-fit:cover;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--card-bg),0 0 0 3px var(--q-line)}
+ .q-role img{width:2.72rem;height:2.72rem;object-fit:cover;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--card-bg),0 0 0 3px var(--q-line)}
  .q-role-copy{min-width:0}
- .q-role-copy strong,.q-role-copy small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .q-role-copy strong{font-size:.9rem;font-weight:800;color:inherit}
+ .q-role-copy strong,.q-role-copy small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-full-name{display:block}
+ .q-role-copy strong{font-size:.78rem;font-weight:800;color:inherit}
  .q-role-copy small{font-size:.71rem;color:var(--text-75);margin-top:.12rem}
  .q-role.active{background:color-mix(in oklab,var(--primary) 9%,var(--card-bg));border-color:var(--primary);box-shadow:inset 0 -2px 0 var(--primary);color:var(--q-ink)}
  .q-role:hover{border-color:var(--primary)}
@@ -169,12 +187,13 @@ const quickRoles=["all",...primaryQuoteRoles].filter(c=>c==="all"||!!charCount[c
  :global(.archive-quotes .q-mark){background:color-mix(in oklab,var(--action-bg) 24%,transparent);color:inherit;border-radius:2px}
  .q-archive-note{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;border-top:1px solid var(--q-line);padding:.85rem .1rem;color:var(--text-75);font-size:.73rem;line-height:1.55}
  .q-archive-note strong{font-size:.8rem;color:var(--text-90)}.q-archive-note a{color:var(--q-ink);font-weight:750}
+ @media(min-width:761px) and (max-width:1050px){.q-role-rail{grid-template-columns:repeat(4,minmax(0,1fr))}}
  @media(max-width:760px){
   .q-masthead{min-height:6.4rem;padding:.7rem .85rem;margin:.4rem 0 .6rem}
   .q-masthead-mark{display:none}.q-masthead h1{font-size:1.7rem}
-  .q-role-rail{gap:.32rem}.q-role{gap:.3rem;flex-direction:column;align-items:center;text-align:center;padding:.48rem .12rem .42rem}
+  .q-role-rail{grid-template-columns:repeat(4,minmax(0,1fr));gap:.32rem}.q-role{gap:.3rem;flex-direction:column;align-items:center;text-align:center;padding:.48rem .12rem .42rem}
   .q-role img{width:2.55rem;height:2.55rem}.q-role-copy strong{font-size:.74rem}.q-role-copy small{font-size:.64rem;margin-top:.04rem}
-  .q-role-heading{margin:0 0 .4rem}.q-role-heading h2{font-size:1.05rem}.q-role-heading>span{font-size:.63rem}
+  .q-role-heading{margin:0 0 .12rem}.q-role-heading h2{font-size:1.05rem}.q-role-subtitle{font-size:.65rem}.q-role-kicker{font-size:.55rem}.q-all-role{font-size:.71rem;padding:.42rem .55rem;gap:.35rem}.q-all-role small{display:block;margin-left:0}.q-full-name{display:none!important}.q-short-name{display:block!important}
   .q-tool-top{flex-wrap:wrap;gap:.42rem}.q-search-wrap{flex:1 1 100%;min-height:36px}.q-scopes .chip{min-height:35px}
   .q-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
   .q-filter-row>label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem;font-size:.67rem}

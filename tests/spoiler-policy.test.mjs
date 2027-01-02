@@ -28,3 +28,13 @@ test("verified opening is safe; multi-volume or malformed source is unconfirmed"
  assert.equal(quoteRelatedLinks(q).length,3);
  assert.deepEqual(quoteRelatedLinks({id:"q0000",provenance:{status:"edition",location:"第2卷或第3卷",reason:""}}),[]);
 });
+
+test("rechecked secondary scene uses exact episode gating without upgrading to original source verification",()=>{
+ const item={id:"q0502",provenance:{status:"pending",attributionReviewed:true,excerpt:true,episodeKey:"s2-2",sourceUrl:"https://example.test/scene",reason:"secondary excerpt"}};
+ const r=quoteSpoilerRequirement(item);
+ assert.equal(isSpoilerVisible(r,set(),true),false);
+ assert.equal(isSpoilerVisible(r,set("s1-2"),true),false);
+ assert.equal(isSpoilerVisible(r,set("s2-2"),true),true);
+ assert.match(quoteRelatedLinks(item)[0].path,/works\/#s2/);
+ assert.equal(isSpoilerVisible(quoteSpoilerRequirement({id:"q0502",provenance:{status:"pending",episodeKey:"s2-2",reason:"unverified"}}),set("s2-2"),true),false);
+});

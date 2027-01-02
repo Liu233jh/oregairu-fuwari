@@ -12,6 +12,7 @@ assert.equal(quotes.items.length,quotes.total);
 assert.ok(quotes.items.length>0);
 const audit=JSON.parse(readFileSync('src/data/quote-provenance.json','utf8'));
 const curation=JSON.parse(readFileSync('src/data/quote-curation.json','utf8'));
+assert.equal(quotes.version,curation.version,"Quote data cache version must match compiled archive");
 assert.deepEqual(quotes.items.map(q=>q.id).sort(),curation.active.slice().sort(),'Built quote IDs must match curated exhibition');
 assert.equal(quotes.retiredCount,Object.keys(curation.retired).length);
 const rank={verified:0,edition:1,pending:2};

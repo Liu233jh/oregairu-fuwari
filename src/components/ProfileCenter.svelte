@@ -49,8 +49,8 @@
   if(quoteLoaded||quoteLoading||quotesError||!quoteIds.length)return;
   quoteLoading=true;
   try{
-   const [qr,curation]=await Promise.all([fetch(url('/quotes-data.json')),import('../scripts/quote-curation')]);if(!qr.ok)throw Error('quotes unavailable');
-   const qd=await qr.json();if(!Array.isArray(qd.items))throw Error('quotes unavailable');
+   const [loader,curation]=await Promise.all([import('../scripts/quote-data'),import('../scripts/quote-curation')]);
+   const qd=await loader.loadQuoteData();
    if(epoch!==loadEpoch)return;
    activeQuoteIds=new Set(curation.curatedQuoteIds);
    const items=new Map(qd.items.filter(q=>isCuratedQuoteId(q.id)).map(q=>[q.id,q]));

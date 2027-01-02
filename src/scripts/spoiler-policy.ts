@@ -34,13 +34,21 @@ function verifiedVolume(p?:Provenance){
  const choices=[...new Set(matches)];
  return choices.length===1&&validVolumes.has(choices[0])?choices[0]:null;
 }
+function reviewedEpisode(p?:Provenance){
+ const key=p?.episodeKey;
+ return p?.attributionReviewed&&p?.sourceUrl&&key&&all.includes(key)?key:null;
+}
 export function quoteSpoilerRequirement(q:QuoteRef):SpoilerRequirement{
  if(opening.has(q.id)&&q.provenance?.status==="verified")return SAFE;
+ const episode=reviewedEpisode(q.provenance);
+ if(episode)return {kind:"progress",anyOf:[[episode]]};
  const volume=verifiedVolume(q.provenance);
  if(volume)return {kind:"progress",anyOf:[["v-"+volume]]};
  return general.has(q.id)&&q.provenance?.status==="pending"?SAFE:UNKNOWN;
 }
 export function quoteRelatedLinks(q:QuoteRef):{path:string;label:string}[]{
+ const episode=reviewedEpisode(q.provenance);
+ if(episode){const [,s,n]=episode.match(/^s(\d+)-(\d+)$/)!;return [{path:"/works/#s"+s,label:"作品档案 · 第"+s+"季第"+n+"话（场景复核）"},{path:"/posts/season-"+s+"/",label:"同阶段解读 · 第"+s+"季（含剧透）"}];}
  const volume=verifiedVolume(q.provenance); if(!volume)return [];
  const links=[{path:"/works/?view=novel#volume-"+volume,label:"作品档案 · 第"+volume+"卷"}];
  if(q.id==="f0000"&&q.provenance?.status==="verified")links.push({path:"/works/#s1",label:"作品档案 · 第1季第1话开篇"});

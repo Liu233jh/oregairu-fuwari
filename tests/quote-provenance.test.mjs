@@ -60,4 +60,4 @@ test("exact duplicate strings and external-work / commentary risks remain flagge
   assert.equal(records.f0009.status,"paraphrase");
 });
 
-test("current audit distinguishes official from private translation and preserves all 450 IDs",()=>{const counts={};for(const p of Object.values(records))counts[p.status]=(counts[p.status]||0)+1;assert.deepEqual(counts,{verified:4,pending:358,edition:64,paraphrase:12,duplicate:12});});
+test("current audit distinguishes official from private translation and preserves all 450 historical IDs and seven rechecked excerpts",()=>{const counts={};for(const p of Object.values(records))counts[p.status]=(counts[p.status]||0)+1;assert.deepEqual(counts,{verified:4,pending:365,edition:64,paraphrase:12,duplicate:12});});

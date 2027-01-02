@@ -7,6 +7,11 @@ export type Provenance = {
  location?: string;
  duplicateOf?: string;
  matchType?: "exact" | "variant";
+ /** Editorial scene/speaker confirmation via attributed secondary sources only. */
+ attributionReviewed?: boolean;
+ excerpt?: boolean;
+ episodeKey?: string;
+ reviewCandidate?: string;
 };
 export type QuoteItem = {
  id: string;
@@ -30,7 +35,14 @@ export function provenanceStatus(p?: Provenance): ProvenanceStatus {
 export function provenanceFilter(value: string | null): ProvenanceFilter {
  return provenanceStatuses.includes(value as ProvenanceStatus) ? value as ProvenanceStatus : "all";
 }
-export function provenanceLabel(p?: Provenance) { return labels[provenanceStatus(p)]; }
+export function provenanceLabel(p?: Provenance) {
+ if(provenanceStatus(p)==="pending"&&p?.excerpt)return "短摘 · 原典待核";
+ if(provenanceStatus(p)==="pending"&&p?.attributionReviewed)return "角色已复核 · 原典待核";
+ return labels[provenanceStatus(p)];
+}
+export function quoteAttributionPending(p?: Provenance) {
+ return !["verified","edition"].includes(provenanceStatus(p))&&!p?.attributionReviewed;
+}
 export function countProvenance(items: readonly {provenance?: Provenance}[]): Record<ProvenanceStatus, number> {
  const counts = {verified:0,edition:0,pending:0,paraphrase:0,duplicate:0};
  for (const item of items) counts[provenanceStatus(item.provenance)]++;

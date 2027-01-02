@@ -6,8 +6,8 @@ function visibleQuote(q:QuoteItem){return isSpoilerVisible(quoteSpoilerRequireme
 import { url } from "../utils/url-utils";
 import {loadQuoteData} from "./quote-data";
 import {escapeHtml, highlightQuote} from "./quote-highlight";
-import {canonicalQuoteId,isCuratedQuoteId} from "./quote-curation";
-import {quoteAvatarPath,quoteReadingScope,sortQuoteReadingOrder} from "./quote-reading";
+import {canonicalQuoteId,isCuratedQuoteId,sceneRepresentative} from "./quote-curation";
+import {quoteAvatarPath,quoteReadingScope,sortQuoteReadingOrder,quoteRoles,quoteRoleNames} from "./quote-reading";
 /**
  * 语录页逻辑
  *
@@ -19,7 +19,7 @@ import {quoteAvatarPath,quoteReadingScope,sortQuoteReadingOrder} from "./quote-r
  * 避免模块里硬编码 319 条语录。
  */
 
-import {provenanceLabel, provenanceStatus, provenanceFilter, countProvenance, sourceDetails, sourceLink, type QuoteItem, type ProvenanceFilter} from "./quote-provenance";
+import {provenanceLabel, provenanceStatus, provenanceFilter, countProvenance, sourceDetails, sourceLink, quoteAttributionPending, type QuoteItem, type ProvenanceFilter} from "./quote-provenance";
 
 type State = { scope: string; char: string; theme: string; q: string; page: number; quote: string; source: ProvenanceFilter };
 
@@ -73,7 +73,7 @@ const PAGE_SIZE = 24;
 let bound = false;
 let state: State = { scope: "all", char: "all", theme: "all", q: "", page: 1, quote: "", source: "all" };
 let allItems: QuoteItem[] = [];
-let charNames: Record<string, string> = {};
+let charNames: Record<string, string> = {...quoteRoleNames};
 
 let grid: HTMLElement | null = null;
 let emptyBox: HTMLElement | null = null;
@@ -94,6 +94,11 @@ function readURL() {
 	state.theme = p.get("theme") || "all";
 	state.q = p.get("q") || "";
 	state.page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
+ if(state.quote){
+  const item=allItems.find(it=>it.id===state.quote);
+  if(item){state.char=item.char;state.scope="all";state.source="all";state.theme="all";state.q="";state.page=1;}
+ }
+
 	if (searchInput) searchInput.value = state.q;
 	const advanced=document.getElementById("q-advanced") as HTMLDetailsElement|null;
 	if(advanced && state.source!=="all") advanced.open=true;
@@ -152,7 +157,7 @@ function renderPager(totalPages: number) {
 
 function sourceMarkup(it: QuoteItem,open=false) {
  const p=it.provenance,status=provenanceStatus(p),link=sourceLink(p);
- const details=status==="verified"?sourceDetails(p):status==="edition"?(sourceDetails(p)||"译本已核"):"原典暂未定位 · 旧录入归属待核";
+ const details=status==="verified"||status==="edition"||p?.attributionReviewed?(sourceDetails(p)||"待核出处"):"原典暂未定位 · 旧录入归属待核";
  const brief=escapeHtml(details);
  const label=escapeHtml(provenanceLabel(p));
  return '<details class="q-source" data-qproof="'+escapeHtml(it.id)+'" '+(open?'open':'')+'><summary>出处说明</summary><strong class="q-source-status">'+label+'</strong><span class="q-source-detail">'+
@@ -164,9 +169,9 @@ function sourceMarkup(it: QuoteItem,open=false) {
 function cardMarkup(it:QuoteItem,kw:string,open=false){
  const status=provenanceStatus(it.provenance),avatar=quoteAvatarPath(it.char);
  const avatarMarkup=avatar?'<img class="q-card-avatar" src="'+escapeHtml(url(avatar))+'" alt="" width="34" height="34" loading="lazy" decoding="async"/>':'<span class="q-card-avatar" aria-hidden="true">言</span>';
- const attribution=status==="verified"||status==="edition"?"":"（归属待核）";
+ const attribution=quoteAttributionPending(it.provenance)?"（归属待核）":"";
  return `<blockquote class="quote-card" data-char="${escapeHtml(it.char)}" data-tier="${status}">
- <div class="q-card-top"><button type="button" class="q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="查看该角色语录${attribution}">${avatarMarkup}<span class="q-char-copy"><strong>${escapeHtml(it.charName)}</strong><small>${escapeHtml([...(it.themes||[]).slice(0,2),...(attribution?["归属待核"]:[])].join(" · "))}</small></span></button></div>
+ <div class="q-card-top"><button type="button" class="q-char-btn" data-jump-char="${escapeHtml(it.char)}" title="查看该角色语录${attribution}">${avatarMarkup}<span class="q-char-copy"><strong>${escapeHtml(it.charName)}</strong><small>${escapeHtml([...(it.themes||[]).slice(0,2),...(it.provenance?.excerpt?["短摘 · 原典待核"]:attribution?["归属待核"]:[])].join(" · "))}</small></span></button></div>
  <p>「${highlightQuote(it.text,kw)}」</p>
  <footer><div class="q-card-line">${sourceMarkup(it,open)}<div class="q-card-actions">${quoteShareMarkup(it.id)}${favoriteMarkup(it)}</div></div></footer></blockquote>`;
 }
@@ -224,7 +229,7 @@ function render() {
   sourceSelect.value=state.source;
   for(const option of Array.from(sourceSelect.options)){
    const filter=provenanceFilter(option.value);
-   option.textContent=filter==="all"?"全部出处":(filter==="pending"?"待核精选":filter==="verified"?"官方已核":"译本已核")+" ("+counts[filter]+")";
+   option.textContent=filter==="all"?"全部出处":(filter==="pending"?"原典待核（含短摘）":filter==="verified"?"官方已核":"译本已核")+" ("+counts[filter]+")";
   }
 
  }
@@ -236,7 +241,14 @@ function render() {
  const favStatus=document.getElementById("q-fav-status");
  if(favStatus)favStatus.textContent=favoriteNotice|| (favoriteState==="ready"?(favoriteIds.size>activeFavs?"收藏已同步；历史条目可在个人中心管理。":"收藏已与本账户同步。"):favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后，收藏将同步至个人中心。":"暂时无法读取收藏，点击收藏重试。");
  const emptyText=document.getElementById("q-empty-text");
- if(emptyText) emptyText.textContent=hidden?"这部分语录可能包含尚未阅读的剧情。":state.quote&&!isCuratedQuoteId(state.quote)?"这条历史语录已移出公开展柜。":state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":"没有符合条件的语录";
+ const noRole=state.char!=="all"&&quoteRoles.some(role=>role===state.char)&&!allItems.some(it=>it.char===state.char);
+ const relatedScene=state.quote?sceneRepresentative(state.quote):"";
+ const sceneLink=document.getElementById("q-related-scene") as HTMLAnchorElement|null;
+ if(sceneLink){sceneLink.hidden=!relatedScene;sceneLink.href=relatedScene?url("/quotes/?quote="+encodeURIComponent(relatedScene)):url("/quotes/");}
+ const roleGuide=document.getElementById("q-role-guide");
+ if(roleGuide)roleGuide.hidden=!(!state.quote&&noRole&&state.scope==="all");
+
+ if(emptyText) emptyText.textContent=hidden?"这部分语录可能包含尚未阅读的剧情。":state.quote&&!isCuratedQuoteId(state.quote)?(relatedScene?"这条历史语录已归档，同一场景保留一条精选；原档案编号及原收藏保留。":"这条历史语录已移出公开展柜；原收藏仍可在个人中心管理。"):state.scope==="favorites" ? favoriteState==="loading"?"正在读取收藏…":favoriteState==="guest"?"登录后即可查看自己的语录收藏。":favoriteState==="error"?"收藏暂时无法读取，请重试。":favoriteIds.size?"没有符合筛选条件的收藏；已移出的旧收藏可在个人中心管理。":"还没有收藏语录，点击卡片上的☆开始收藏。":noRole?(charNames[state.char]||"该角色")+"的语录正在核对原典，暂不以普通对白或主题整理冒充语录。":"没有符合条件的语录";
  renderPager(totalPages);
 
 	document.querySelectorAll("#scope-filter .chip").forEach((b) => {
@@ -250,7 +262,7 @@ function render() {
 		b.setAttribute("aria-pressed",String(active));
 	});
 	const roleSelect=document.getElementById("q-char-select") as HTMLSelectElement|null;
- if(roleSelect)roleSelect.value=state.char;
+ if(roleSelect)roleSelect.value=quoteRoles.some(role=>role===state.char)?state.char:"all";
  const themeSelect=document.getElementById("q-theme-select") as HTMLSelectElement|null;
  if(themeSelect)themeSelect.value=state.theme;
 }
@@ -287,7 +299,7 @@ export async function initQuotes() {
 		try {
 			const data = await loadQuoteData();
 			allItems = sortQuoteReadingOrder((data.items || []).filter(it=>isCuratedQuoteId(it.id)));
-			charNames = data.charNames || {};
+			charNames = {...quoteRoleNames,...(data.charNames || {})};
 		} catch (err) {
 			console.error("[quotes] 数据加载失败", err);
 			if (!targetGrid.isConnected || grid!==targetGrid) return;
@@ -306,7 +318,7 @@ export async function initQuotes() {
 	// 数据就绪后才打标记
 	grid.dataset.qInit = "1";
  revealedQuote="";
- bindQuoteSharing(id=>{const item=allItems.find(q=>q.id===canonicalQuoteId(id));if(!item||!isCuratedQuoteId(item.id)||!visibleQuote(item))return;return {id:item.id,text:item.text,charName:item.charName,provenanceLabel:provenanceLabel(item.provenance),attributionPending:!["verified","edition"].includes(provenanceStatus(item.provenance))};},url('/quotes/'));
+ bindQuoteSharing(id=>{const item=allItems.find(q=>q.id===canonicalQuoteId(id));if(!item||!isCuratedQuoteId(item.id)||!visibleQuote(item))return;return {id:item.id,text:item.text,charName:item.charName,provenanceLabel:provenanceLabel(item.provenance),attributionPending:quoteAttributionPending(item.provenance)};},url('/quotes/'));
  grid.setAttribute("aria-busy","false");
 	document.querySelectorAll<HTMLButtonElement|HTMLSelectElement|HTMLInputElement>(".archive-quotes [data-quote-control]").forEach(el=>el.disabled=false);
 

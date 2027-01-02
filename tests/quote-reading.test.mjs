@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
-import {sortQuoteReadingOrder,primaryQuoteRoles,quoteAvatarPath,quoteReadingScope} from "../src/scripts/quote-reading.ts";
+import {sortQuoteReadingOrder,primaryQuoteRoles,quoteRoles,quoteRoleNames,quoteAvatarPath,quoteReadingScope} from "../src/scripts/quote-reading.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const active=JSON.parse(read("src/data/quote-curation.json")).active;
 const provenance=JSON.parse(read("src/data/quote-provenance.json"));
@@ -30,7 +30,8 @@ test("sparse role lists and empty data remain deterministic",()=>{
  assert.deepEqual(sortQuoteReadingOrder(rows).map(r=>r.id),["c","a","b"]);
 });
 test("role portraits reuse existing assets only; unsupported characters are neutral",()=>{
- for(const role of ["all",...primaryQuoteRoles,"hiratsuka","haruno","komachi","miura","ebina","hayama","totsuka","kawasaki"]){
+ assert.equal(quoteRoles.length,12);assert.equal(Object.keys(quoteRoleNames).length,12);
+ for(const role of ["all",...quoteRoles]){
   const path=quoteAvatarPath(role);
   assert.ok(path.startsWith("/avatars/"));
   assert.ok(existsSync(new URL("../public"+path,import.meta.url)),path);
@@ -51,4 +52,21 @@ test("reader presents direct role browsing, preserves filters/deep links and def
  assert.match(script,/canonicalQuoteId\(p.get\("quote"\)/);assert.match(script,/p.get\("char"\)/);assert.match(script,/p.get\("theme"\)/);assert.match(script,/p.get\("q"\)/);assert.match(script,/p.get\("page"\)/);
  assert.match(script,/quoteReadingScope\(p\)/);assert.match(script,/api\/quote-favorites/);assert.match(script,/sortQuoteReadingOrder\(/);assert.match(script,/state.source !== "all" && provenanceStatus\(it.provenance\) !== state.source/);
  assert.match(script,/grid.innerHTML=pageItems.map/);assert.match(script,/grid.dataset.qInit = "1"/);
+});
+
+test("all twelve roles are available in SSR and a zero-count role has a clearly labelled scene guide instead of fabricated quotes",()=>{
+ const page=read("src/pages/quotes.astro"),script=read("src/scripts/quotes-page.ts"),api=read("src/pages/quotes-data.json.ts");
+ assert.match(page,/quoteRoles.map/);assert.match(page,/待补录/);
+ assert.match(page,/名场面线索 · 并非语录原文/);assert.match(script,/暂不以普通对白或主题整理冒充语录/);
+ assert.match(api,/Object.fromEntries\(quoteRoles.map/);
+ assert.match(script,/sceneRepresentative\(state.quote\)/);
+ assert.match(script,/if\(item\)\{state.char=item.char/);
+});
+
+test("versioned JSON retrieval cannot silently mix stale data with a new curated archive",()=>{
+ const loader=read("src/scripts/quote-data.ts"),api=read("src/pages/quotes-data.json.ts"),profile=read("src/components/ProfileCenter.svelte");
+ assert.match(loader,/encodeURIComponent\(quoteArchiveVersion\)/);
+ assert.match(loader,/data.version!==quoteArchiveVersion/);
+ assert.match(api,/version:quoteArchiveVersion/);
+ assert.match(profile,/loader.loadQuoteData\(\)/);
 });

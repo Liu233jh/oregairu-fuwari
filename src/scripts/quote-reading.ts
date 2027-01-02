@@ -2,7 +2,13 @@ import type { QuoteItem } from "./quote-provenance";
 
 /** Primary cast is shown first in the reader's role index, not by source status. */
 export const primaryQuoteRoles = ["hachiman", "yukino", "yui", "iroha"] as const;
-const portraitKeys = new Set(["club","hachiman","yukino","yui","iroha","komachi","hiratsuka","haruno","hayama","totsuka","miura","ebina","kawasaki"]);
+export const quoteRoleNames = {
+ hachiman:"比企谷八幡",yukino:"雪之下雪乃",yui:"由比滨结衣",iroha:"一色彩羽",
+ komachi:"比企谷小町",hiratsuka:"平冢静",haruno:"雪之下阳乃",hayama:"叶山隼人",
+ totsuka:"户冢彩加",miura:"三浦优美子",ebina:"海老名姬菜",kawasaki:"川崎沙希"
+} as const;
+export const quoteRoles = Object.freeze(Object.keys(quoteRoleNames) as (keyof typeof quoteRoleNames)[]);
+const portraitKeys = new Set<string>(["club",...quoteRoles]);
 export function quoteAvatarPath(role: string): string | null {
 	const key = role==="all"?"club":role;
 	if(!portraitKeys.has(key)) return null;

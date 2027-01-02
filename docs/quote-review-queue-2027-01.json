@@ -1,0 +1,684 @@
+{
+  "note": "场景索引，不是语录原句，未进入公开数据和搜索；仅供下一轮人工核验",
+  "candidates": [
+    {
+      "candidateId": "N002",
+      "character": "hachiman",
+      "topic": "害怕温柔女孩：把善意误解为好感",
+      "locationHint": "第一季第5话",
+      "sourceCodes": "D,U,V,I",
+      "sourceName": "八幡与雪乃语录合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N003",
+      "character": "hachiman",
+      "topic": "无法像游戏一样重新开始的人生",
+      "locationHint": "第二季第5话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N004",
+      "character": "hachiman",
+      "topic": "为了表面关系而隐瞒真心",
+      "locationHint": "第二季第2话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N005",
+      "character": "hachiman",
+      "topic": "哪怕方法有效，自我牺牲也未必足够",
+      "locationHint": "第二季第7话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N006",
+      "character": "hachiman",
+      "topic": "发现答案错误后重新作答",
+      "locationHint": "第二季第13话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N007",
+      "character": "hachiman",
+      "topic": "即使可能被误会也仍要表达",
+      "locationHint": "第三季第1话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N008",
+      "character": "hachiman",
+      "topic": "即使对方能独立，也愿意伸出援手",
+      "locationHint": "第三季第12话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N040",
+      "character": "hachiman",
+      "topic": "孤独本身不是错误，被恶意排斥才是",
+      "locationHint": "第一季第7话",
+      "sourceCodes": "B,AM,AB",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N041",
+      "character": "hachiman",
+      "topic": "逃避未必是弱者的错",
+      "locationHint": "第一季第8话",
+      "sourceCodes": "B,AB",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N042",
+      "character": "hachiman",
+      "topic": "明知关系不真诚仍想伸手帮助的心意",
+      "locationHint": "第一季第8话",
+      "sourceCodes": "B,AB",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N043",
+      "character": "hachiman",
+      "topic": "沟通不是单方向的自我满足，理解他人需要努力",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,O,S",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N044",
+      "character": "hachiman",
+      "topic": "为了维持表面和平而背弃自己的真心",
+      "locationHint": "第三季第9话",
+      "sourceCodes": "A",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N031",
+      "character": "hachiman",
+      "topic": "不擅长沟通的人如何理解彼此",
+      "locationHint": "第三季第7话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N045",
+      "character": "hachiman",
+      "topic": "身份不能简单由他人定义",
+      "locationHint": "第二季第12话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N009",
+      "character": "yukino",
+      "topic": "拒绝为了融入群体而改变自我",
+      "locationHint": "第一季第1话",
+      "sourceCodes": "A,B,K",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N011",
+      "character": "yukino",
+      "topic": "努力依靠自己的力量，又接受适当协助",
+      "locationHint": "第三季第4话",
+      "sourceCodes": "A,K",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N012",
+      "character": "yukino",
+      "topic": "在满意的相处时光之后作出艰难选择",
+      "locationHint": "第三季第8话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N013",
+      "character": "yukino",
+      "topic": "终于明确表达自己的心意",
+      "locationHint": "第三季第12话",
+      "sourceCodes": "A,I,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N046",
+      "character": "yukino",
+      "topic": "奉仕部应当帮助他人学会自立",
+      "locationHint": "第一季第1话",
+      "sourceCodes": "B,AQ",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N047",
+      "character": "yukino",
+      "topic": "出于真心伸出援手不取决于熟悉程度",
+      "locationHint": "第一季第7话",
+      "sourceCodes": "AM,AB",
+      "sourceName": "第七话露营观后感",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N032",
+      "character": "yukino",
+      "topic": "文化祭后重新认识八幡",
+      "locationHint": "第一季第12话",
+      "sourceCodes": "A,B,K",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N014",
+      "character": "yui",
+      "topic": "指出八幡忽略了他人的感受",
+      "locationHint": "第二季第2话",
+      "sourceCodes": "P,A,J",
+      "sourceName": "春物活动声优对谈：印象深刻的台词",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N015",
+      "character": "yui",
+      "topic": "不会理解也不能因此停止尝试",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,B,J",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N016",
+      "character": "yui",
+      "topic": "想拥有全部，并承认自己有私心",
+      "locationHint": "第二季第13话",
+      "sourceCodes": "A,B,J",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N017",
+      "character": "yui",
+      "topic": "不想让这段关系就此结束",
+      "locationHint": "第三季第6话",
+      "sourceCodes": "P,A",
+      "sourceName": "春物活动声优对谈：印象深刻的台词",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N048",
+      "character": "yui",
+      "topic": "不再一味配合别人，而开始表达自己的想法",
+      "locationHint": "第一季第2话",
+      "sourceCodes": "B,A",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N050",
+      "character": "yui",
+      "topic": "最后仍想继续珍惜朋友关系",
+      "locationHint": "第三季第12话",
+      "sourceCodes": "B,A",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N033",
+      "character": "yui",
+      "topic": "主动想要和朋友在一起是自然的",
+      "locationHint": "第二季第11话",
+      "sourceCodes": "B,T",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N018",
+      "character": "iroha",
+      "topic": "受到八幡影响，也开始追求真实关系",
+      "locationHint": "第二季第10话",
+      "sourceCodes": "C,P,M",
+      "sourceName": "角色一色彩羽名言",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N019",
+      "character": "iroha",
+      "topic": "别人和自己的心意要分别判断",
+      "locationHint": "第三季第5话",
+      "sourceCodes": "C,B",
+      "sourceName": "角色一色彩羽名言",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N051",
+      "character": "iroha",
+      "topic": "人没有绝对不麻烦的，相处本就是选择",
+      "locationHint": "第二季OVA",
+      "sourceCodes": "A,C",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-exact-source-recheck"
+    },
+    {
+      "candidateId": "N052",
+      "character": "komachi",
+      "topic": "不要只顾着替亲人承担，也要理解亲人想照顾你的心情",
+      "locationHint": "第一季第5话",
+      "sourceCodes": "AI,AF,AB",
+      "sourceName": "比企谷小町动画名台词",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N053",
+      "character": "komachi",
+      "topic": "希望哥哥珍惜自己的两位朋友",
+      "locationHint": "第二季第5话",
+      "sourceCodes": "AI,AH",
+      "sourceName": "比企谷小町动画名台词",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N054",
+      "character": "komachi",
+      "topic": "对哥哥长期付出的感谢",
+      "locationHint": "第三季第1话",
+      "sourceCodes": "AJ,AO,AP",
+      "sourceName": "第三季第1话小町描写",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N055",
+      "character": "komachi",
+      "topic": "一起度过的时间比礼物更重要",
+      "locationHint": "第一季第7话",
+      "sourceCodes": "AI,B",
+      "sourceName": "比企谷小町动画名台词",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N020",
+      "character": "hiratsuka",
+      "topic": "责备也是因为在意对方",
+      "locationHint": "第二季第1话",
+      "sourceCodes": "A,L",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N021",
+      "character": "hiratsuka",
+      "topic": "自我牺牲可能无法真正拯救重要的人",
+      "locationHint": "第二季第3话",
+      "sourceCodes": "A,L",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N022",
+      "character": "hiratsuka",
+      "topic": "心理与感情并不等同",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,L,X",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N024",
+      "character": "hiratsuka",
+      "topic": "珍视一个人可能意味着承受伤害的风险",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,L,X",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N025",
+      "character": "hiratsuka",
+      "topic": "抓住只有当下才拥有的时间",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,L,X",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N026",
+      "character": "hiratsuka",
+      "topic": "不断思考、挣扎，寻找真实关系",
+      "locationHint": "第二季第8话",
+      "sourceCodes": "A,L,X",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N027",
+      "character": "hiratsuka",
+      "topic": "不能仅用一个词定义复杂的感情",
+      "locationHint": "第三季第11话",
+      "sourceCodes": "A,L,W",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N028",
+      "character": "hiratsuka",
+      "topic": "如果一个词不够，就用更多语言与行动表达",
+      "locationHint": "第三季第11话",
+      "sourceCodes": "A,L,W",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N056",
+      "character": "hiratsuka",
+      "topic": "不必强迫大家都成为朋友，但要学会与不同的人相处",
+      "locationHint": "第一季第7话",
+      "sourceCodes": "B,AM",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N057",
+      "character": "hiratsuka",
+      "topic": "即便站在低处，也有理解困境中他人的能力",
+      "locationHint": "第一季第8话",
+      "sourceCodes": "B,AB",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N058",
+      "character": "hiratsuka",
+      "topic": "正因社会并不总是善良和正确，善良之人才更难生活",
+      "locationHint": "第一季第2话",
+      "sourceCodes": "B,A",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N034",
+      "character": "hiratsuka",
+      "topic": "与其测量人与人的距离，不如亲自走过去",
+      "locationHint": "第二季第12话",
+      "sourceCodes": "A,B,O",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N035",
+      "character": "hiratsuka",
+      "topic": "成年人也不断作出选择、尝试并失败",
+      "locationHint": "第三季第5话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N029",
+      "character": "haruno",
+      "topic": "是否存在真正的关系",
+      "locationHint": "第二季第12话",
+      "sourceCodes": "A,N",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N030",
+      "character": "haruno",
+      "topic": "自己也在寻找真正的东西",
+      "locationHint": "第三季第8话",
+      "sourceCodes": "A,B,N",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N037",
+      "character": "haruno",
+      "topic": "无法真正放松或沉醉的疏离感",
+      "locationHint": "第三季第2话",
+      "sourceCodes": "A,N",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N059",
+      "character": "hayama",
+      "topic": "珍惜群体相处的时间，害怕失去现有关系",
+      "locationHint": "第二季第2话",
+      "sourceCodes": "B,AC",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N060",
+      "character": "hayama",
+      "topic": "承认自己并不是八幡想象中那么好的人",
+      "locationHint": "第二季第7话（集数待复核）",
+      "sourceCodes": "B,O",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N036",
+      "character": "hayama",
+      "topic": "不愿意输给八幡的真实原因",
+      "locationHint": "第二季第11话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N061",
+      "character": "hayama",
+      "topic": "承认过去没能帮助别人，避免再犯",
+      "locationHint": "第一季第7–8话",
+      "sourceCodes": "AM,AB",
+      "sourceName": "第七话露营观后感",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N039",
+      "character": "totsuka",
+      "topic": "认可八幡即使辛苦也愿意努力",
+      "locationHint": "第二季第7话",
+      "sourceCodes": "A,B",
+      "sourceName": "星云质心：动画版摘抄",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N063",
+      "character": "miura",
+      "topic": "真正想了解叶山的选择，而不是只听别人猜测",
+      "locationHint": "第二季第11话",
+      "sourceCodes": "AG",
+      "sourceName": "第二季第十一话剧情",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N064",
+      "character": "miura",
+      "topic": "对同伴被排斥原因的观察",
+      "locationHint": "第一季第7话",
+      "sourceCodes": "AN,B",
+      "sourceName": "第七话人际关系分析",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N066",
+      "character": "ebina",
+      "topic": "明知自己无法顺利建立恋爱关系，选择保持距离",
+      "locationHint": "第二季第2话",
+      "sourceCodes": "AC,AD,B",
+      "sourceName": "海老名屋顶对话解析",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N067",
+      "character": "ebina",
+      "topic": "看似和睦的群体背后仍可能存在排斥",
+      "locationHint": "第一季第8话",
+      "sourceCodes": "B,AB",
+      "sourceName": "动漫角色名言合集",
+      "status": "needs-original-text"
+    },
+    {
+      "candidateId": "N068",
+      "character": "kawasaki",
+      "topic": "宁愿独自兼职承担升学开销，也不愿给亲人添负担",
+      "locationHint": "第一季第5话",
+      "sourceCodes": "AE,AF,AB",
+      "sourceName": "川崎沙希人物考察",
+      "status": "needs-original-text"
+    }
+  ],
+  "sources": {
+    "A": {
+      "label": "星云质心：动画版摘抄",
+      "url": "https://wjd1005.github.io/posts/c917e945/index.html"
+    },
+    "B": {
+      "label": "动漫角色名言合集",
+      "url": "https://animemanga33.com/archives/12413"
+    },
+    "C": {
+      "label": "角色一色彩羽名言",
+      "url": "https://animemanga33.com/archives/23418"
+    },
+    "D": {
+      "label": "八幡与雪乃语录合集",
+      "url": "https://read01.com/Dnk4dgB.html"
+    },
+    "I": {
+      "label": "春物名台词30选",
+      "url": "https://mo-la.jp/trend/119000/"
+    },
+    "J": {
+      "label": "角色名台词专题",
+      "url": "https://moemee.jp/post/7432/2/"
+    },
+    "K": {
+      "label": "雪之下雪乃角色名言",
+      "url": "https://u-anime.net/yukinoshita-yukino/"
+    },
+    "L": {
+      "label": "平冢静角色名言",
+      "url": "https://u-anime.net/hiratsuka-shizuka/"
+    },
+    "M": {
+      "label": "一色彩羽角色名言",
+      "url": "https://u-anime.net/issiki-iroha/"
+    },
+    "N": {
+      "label": "雪之下阳乃角色名言",
+      "url": "https://u-anime.net/yukinoshita-haruno/"
+    },
+    "O": {
+      "label": "春物名台词分角色整理",
+      "url": "https://wasablo.com/oregairu-quotations/"
+    },
+    "P": {
+      "label": "春物活动声优对谈：印象深刻的台词",
+      "url": "https://www.animatetimes.com/news/details.php?id=1679892561"
+    },
+    "S": {
+      "label": "真物场景译词讨论",
+      "url": "https://www.bilibili.com/read/cv7495685/"
+    },
+    "T": {
+      "label": "结衣名言投票",
+      "url": "https://meigenkakugen.net/%E7%94%B1%E6%AF%94%E3%83%B6%E6%B5%9C%E7%B5%90%E8%A1%A3/"
+    },
+    "U": {
+      "label": "温柔女孩独白场景",
+      "url": "https://www.youtube.com/watch?v=KSwzk8jQHDo"
+    },
+    "V": {
+      "label": "温柔女孩场景分析",
+      "url": "https://urotanblog.com/oregairu-2327"
+    },
+    "W": {
+      "label": "平冢老师第三季关键对话",
+      "url": "https://www.youtube.com/watch?v=yAjb2u6Yp20"
+    },
+    "X": {
+      "label": "平冢老师第二季关键对话",
+      "url": "https://www.youtube.com/watch?v=Wvw42HnzEI0"
+    },
+    "AB": {
+      "label": "TBS 第一季分集剧情",
+      "url": "https://www.tbs.co.jp/anime/oregairu/1st/story/"
+    },
+    "AC": {
+      "label": "海老名屋顶对话解析",
+      "url": "https://blog.livedoor.jp/ota821/archives/73967551.html"
+    },
+    "AD": {
+      "label": "海老名告白场景考察",
+      "url": "https://error-of-consideration.hatenablog.com/entry/oregairu.zoku2-season2-kousatu2_1"
+    },
+    "AE": {
+      "label": "川崎沙希人物考察",
+      "url": "https://moemee.jp/post/10828/"
+    },
+    "AF": {
+      "label": "第一季第五话观后分析",
+      "url": "https://www.kurobook.net/entry/%E3%82%A2%E3%83%8B%E3%83%A1%E3%80%8C%E4%BF%BA%E3%82%AC%E3%82%A4%E3%83%AB%E3%80%8D5"
+    },
+    "AG": {
+      "label": "第二季第十一话剧情",
+      "url": "https://www.tbs.co.jp/anime/oregairu/2nd/story/story11.html"
+    },
+    "AH": {
+      "label": "比企谷小町名言",
+      "url": "https://u-anime.net/hikigaya-komachi/"
+    },
+    "AI": {
+      "label": "比企谷小町动画名台词",
+      "url": "https://animemanga33.com/archives/19294"
+    },
+    "AJ": {
+      "label": "第三季第1话小町描写",
+      "url": "https://www.x-researcher.com/entry/2020/07/11/003045"
+    },
+    "AM": {
+      "label": "第七话露营观后感",
+      "url": "https://note.com/lovely_gerbil312/n/n0452fc64752b"
+    },
+    "AN": {
+      "label": "第七话人际关系分析",
+      "url": "https://kaityou-osusume.seesaa.net/article/368034663.html"
+    },
+    "AO": {
+      "label": "第三季第一话观后感",
+      "url": "https://many-anime.com/archives/28651"
+    },
+    "AP": {
+      "label": "第三季第1话解析",
+      "url": "https://xaircraft.jp/oregairu3-1"
+    },
+    "AQ": {
+      "label": "春物第一季角色档案",
+      "url": "https://www.tbs.co.jp/anime/oregairu/1st/chara/"
+    }
+  }
+}
